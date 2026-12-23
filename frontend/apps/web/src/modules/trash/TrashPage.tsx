@@ -1,19 +1,21 @@
 import { useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, EmptyState, Icon, PageHeader, Skeleton, useToast } from '@orvya/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, Dropdown, EmptyState, Icon, PageHeader, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
+import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 
-export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION';
+export type TrashType = 'CONTACT' | 'MATTER' | 'CONSULTATION' | 'DOCUMENT';
 interface TrashItem {
   id: string;
   type: TrashType;
   title: string;
   subtitle: string | null;
   deletedAt: string;
-  purgeAt: string;
+  /** `null` no documento excluído antes de existir a lixeira de documentos: a rotina diária não o apaga. */
+  purgeAt: string | null;
   deletedByName: string | null;
 }
 
@@ -21,15 +23,17 @@ const TABS: { key: TrashType; label: string }[] = [
   { key: 'CONTACT', label: 'Contatos' },
   { key: 'MATTER', label: 'Processos' },
   { key: 'CONSULTATION', label: 'Atendimentos' },
+  { key: 'DOCUMENT', label: 'Documentos' },
 ];
 const LIST_KEY: Record<TrashType, string> = {
   CONTACT: 'contacts',
   MATTER: 'matters',
   CONSULTATION: 'consultations',
+  DOCUMENT: 'documents',
 };
 
 /**
- * Lixeira de contatos, processos e atendimentos: o que foi excluído nos últimos 30 dias, com "Restaurar". Depois de 30
+ * Lixeira de contatos, processos, atendimentos e documentos: o que foi excluído nos últimos 30 dias, com "Restaurar". Depois de 30
  * dias, a rotina diária apaga de vez.
  */
 export default function TrashPage() {
@@ -38,9 +42,18 @@ export default function TrashPage() {
   const perms = usePerms();
   const [sp, setSp] = useSearchParams();
   const type = (TABS.find((t) => t.key === sp.get('type'))?.key ?? 'CONTACT') as TrashType;
-  const q = useQuery({
+  const {
+    query: q,
+    rows: items,
+    pagination,
+  } = usePagedQuery({
     queryKey: ['trash', type],
-    queryFn: ({ signal }) => api.get<TrashItem[]>('/trash', { type }, { signal }),
+    queryFn: async (page, signal, offset) =>
+      toCursorPage(
+        await api.get<TrashItem[] | CursorPage<TrashItem>>('/trash', { type, ...page }, { signal }),
+        offset,
+        page.limit,
+      ),
   });
   const restore = useMutation({
     mutationFn: (item: TrashItem) =>
@@ -58,12 +71,11 @@ export default function TrashPage() {
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
-  const items = q.data ?? [];
   return (
     <>
       <PageHeader
         title="Lixeira"
-        subtitle="Contatos, processos e atendimentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
+        subtitle="Contatos, processos, atendimentos e documentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez."
       />
       {/* Tipo de registro numa lista suspensa, no formato dos filtros com lista (desde 16/12/2026; antes, abas). */}
       <Dropdown
@@ -86,44 +98,55 @@ export default function TrashPage() {
       <div className="pt-4">
         {q.isLoading ? (
           <Skeleton height={56} count={4} />
+        ) : type === 'DOCUMENT' && q.error instanceof ApiError && q.error.status === 422 ? (
+          // A tela pode entrar no ar antes da API, que ainda recusa este tipo. A exclusão já fica registrada.
+          <EmptyState
+            compact
+            illustration="empty"
+            title="A lixeira de documentos ainda não está disponível"
+            description="Os documentos excluídos estão guardados e aparecerão aqui em breve."
+          />
         ) : q.isError ? (
           <ErrorCard error={q.error} onRetry={() => q.refetch()} />
         ) : !items.length ? (
           <EmptyState compact illustration="empty" title="Nada na lixeira." />
         ) : (
-          <ul
-            className="m-0 flex list-none flex-col divide-y divide-border p-0"
-            aria-label="Itens na lixeira"
-          >
-            {items.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <strong className="font-medium">{item.title}</strong>
-                  <span className="text-sm text-muted-foreground">
-                    {[
-                      item.subtitle,
-                      `Excluído em ${dateTime(item.deletedAt)}${item.deletedByName ? ` por ${item.deletedByName}` : ''}`,
-                      `apagado de vez em ${date(item.purgeAt)}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </div>
-                {!perms.readOnly && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    icon={<Icon name="undo" />}
-                    disabled={restore.isPending}
-                    aria-label={`Restaurar ${item.title}`}
-                    onClick={() => restore.mutate(item)}
-                  >
-                    Restaurar
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul
+              className="m-0 flex list-none flex-col divide-y divide-border p-0"
+              aria-label="Itens na lixeira"
+            >
+              {items.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <strong className="font-medium">{item.title}</strong>
+                    <span className="text-sm text-muted-foreground">
+                      {[
+                        item.subtitle,
+                        `Excluído em ${dateTime(item.deletedAt)}${item.deletedByName ? ` por ${item.deletedByName}` : ''}`,
+                        item.purgeAt && `apagado de vez em ${date(item.purgeAt)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </div>
+                  {!perms.readOnly && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={<Icon name="undo" />}
+                      disabled={restore.isPending}
+                      aria-label={`Restaurar ${item.title}`}
+                      onClick={() => restore.mutate(item)}
+                    >
+                      Restaurar
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <Pagination {...pagination} />
+          </>
         )}
       </div>
     </>

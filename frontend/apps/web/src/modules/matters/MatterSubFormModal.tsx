@@ -16,6 +16,7 @@ import {
   Modal,
   Select,
   Segmented,
+  useConfirm,
   useToast,
   RichTextEditor,
   type AcOption,
@@ -30,6 +31,7 @@ import {
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
+import { brasiliaDateTime, toBrasilia } from '@/lib/brasilia';
 import { applyApiErrors } from '@/lib/forms';
 import { isCivilDate, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
@@ -45,18 +47,28 @@ export function MovementModal({
   movement,
   onClose,
   onSaved,
+  onReload,
 }: {
   matterId?: string;
   matterLabel?: string;
   movement?: Movement;
   onClose: () => void;
   onSaved?: (m: Movement) => void;
+  /** O andamento como outra pessoa o deixou, para reabrir o formulário com ele. */
+  onReload?: (current: Movement) => void;
 }) {
   const me = useMe();
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const { members } = useMembers();
-  const initial = movement ? splitDateTime(movement.occurredAt) : { date: todayIso(), time: '' };
+  // Sem hora, o andamento é gravado à meia-noite de Brasília: vale o dia, o mesmo em qualquer fuso.
+  const recorded = movement && brasiliaDateTime(movement.occurredAt);
+  const initial = !recorded
+    ? { date: todayIso(), time: '' }
+    : recorded.time === '00:00'
+      ? { date: recorded.date, time: '' }
+      : splitDateTime(movement!.occurredAt);
   const [matter, setMatter] = useState<AcOption | null>(
     matterId ? { id: matterId, label: matterLabel ?? movement?.matter?.title ?? 'Processo' } : null,
   );
@@ -85,16 +97,22 @@ export function MovementModal({
       setBusy(true);
       const toastId = toast.loading(movement ? 'Salvando andamento…' : 'Adicionando andamento…');
       try {
+        const when = toBrasilia(day!, time);
+        // 00:00 de Brasília vale como "sem hora": a hora de outro fuso que cai ali perderia a hora e mudaria de dia.
+        if (time !== '00:00' && when.time === '00:00') when.time = '00:01';
         const body = {
           contentHtml: html,
           responsibleId,
-          date: day,
-          time: time || null,
+          ...when,
           instanceId: movement?.instanceId ?? null,
           shareWithClient,
         };
         const saved = movement
-          ? await api.put<Movement>(`/matters/${matter!.id}/movements/${movement.id}`, body)
+          ? await api.put<Movement>(
+              `/matters/${matter!.id}/movements/${movement.id}`,
+              body,
+              ...(movement.version ? [{ 'If-Match': movement.version }] : []),
+            )
           : await api.post<Movement>(`/matters/${matter!.id}/movements`, body);
         qc.invalidateQueries({ queryKey: ['matters'] });
         qc.invalidateQueries({ queryKey: ['movements'] });
@@ -107,6 +125,22 @@ export function MovementModal({
       } catch (e) {
         if (e instanceof ApiError && e.code === 'VALIDATION_ERROR') setErrors(e.fieldErrors);
         applyApiErrors(e, null, toast, toastId);
+        const current =
+          e instanceof ApiError && e.code === 'VERSION_CONFLICT'
+            ? (e.details?.movement as Movement | undefined)
+            : undefined;
+        if (
+          current &&
+          onReload &&
+          (await confirm({
+            title: 'Andamento alterado por outra pessoa',
+            message:
+              'Alguém salvou este andamento enquanto você editava. Carregar a versão atual descarta o que você digitou aqui.',
+            confirmLabel: 'Carregar a versão atual',
+            cancelLabel: 'Continuar editando',
+          }))
+        )
+          onReload(current);
       } finally {
         setBusy(false);
       }
@@ -136,7 +170,14 @@ export function MovementModal({
           label="Andamento"
           required
           error={errors.contentHtml}
-          labelExtra={<CaptainRewriteButton format="html" value={html} onApply={setHtml} />}
+          labelExtra={
+            <CaptainRewriteButton
+              format="html"
+              value={html}
+              onApply={setHtml}
+              matterId={matter?.id ?? null}
+            />
+          }
         >
           <RichTextEditor
             value={html}

@@ -127,6 +127,11 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
         return $this->linkBase.(str_contains($this->linkBase, '?') ? '&' : '?')."$kind=$id&simulada=1";
     }
 
+    private function slipUrl(?string $billingType, string $id): ?string
+    {
+        return in_array($billingType, ['BOLETO', 'UNDEFINED', 'CARNET'], true) ? $this->link('boleto', $id) : null;
+    }
+
     private function newPayment(array $input, ?string $subscription = null): array
     {
         $id = self::rid('sim_pay');
@@ -143,7 +148,7 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
                 'status' => 'PENDING',
                 'dueDate' => $input['dueDate'],
                 'invoiceUrl' => $this->link('fatura', $id),
-                'bankSlipUrl' => in_array($billingType, ['BOLETO', 'UNDEFINED', 'CARNET'], true) ? $this->link('boleto', $id) : null,
+                'bankSlipUrl' => $this->slipUrl($billingType, $id),
                 'externalReference' => $input['externalReference'] ?? null,
                 'description' => $input['description'] ?? null,
                 'refundedValue' => 0,
@@ -227,7 +232,7 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
     {
         if (Js::truthy($input['externalReference'] ?? null)) {
             $existing = $this->findPaymentByExternalReference($input['externalReference']);
-            if ($existing) {
+            if ($existing && ($existing['status'] ?? null) !== 'REFUNDED') {
                 return $existing;
             }
         }
@@ -264,13 +269,18 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
 
     public function findPaymentByExternalReference(string $ref): ?array
     {
+        $refunded = null;
         foreach ($this->all('payment') as $p) {
-            if (($p['externalReference'] ?? null) === $ref && ! Js::truthy($p['deleted'] ?? null)) {
+            if (($p['externalReference'] ?? null) !== $ref || Js::truthy($p['deleted'] ?? null)) {
+                continue;
+            }
+            if (($p['status'] ?? null) !== 'REFUNDED') {
                 return $p;
             }
+            $refunded ??= $p;
         }
 
-        return null;
+        return $refunded;
     }
 
     public function listPayments(array $filter): array
@@ -301,6 +311,7 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
         $next = array_merge(
             $p,
             $extra,
+            isset($input['billingType']) ? ['bankSlipUrl' => $this->slipUrl($input['billingType'], $id)] : [],
             array_key_exists('value', $input) ? ['value' => self::num($input['value']), 'netValue' => self::round2(Js::number($input['value']) * 0.9801)] : [],
             Js::truthy($input['dueDate'] ?? null) ? ['dueDate' => $input['dueDate'], 'status' => ($p['status'] ?? null) === 'OVERDUE' && strcmp($input['dueDate'], self::isoDay()) >= 0 ? 'PENDING' : ($p['status'] ?? null)] : [],
         );
@@ -380,8 +391,11 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
     public function identificationField(string $id): ?array
     {
         $digits = substr(str_pad((string) preg_replace('/\D/', '', $id), 10, '7'), 0, 10);
+        $p = $this->read('payment', $id);
+        // Como no boleto de verdade, o fim da linha é o vencimento (em dias) e o valor (em centavos): muda quando eles mudam.
+        $due = (int) floor((int) strtotime(($p['dueDate'] ?? self::isoDay()).'T00:00:00Z') / 86400) % 10000;
 
-        return ['identificationField' => substr("23793381286{$digits}00009012345678901234567890", 0, 47), 'nossoNumero' => $digits, 'barCode' => str_pad("2379$digits", 44, '0')];
+        return ['identificationField' => sprintf('23793381286%s000090123456%04d%010d', $digits, $due, Money::toCents($p['value'] ?? 0)), 'nossoNumero' => $digits, 'barCode' => str_pad("2379$digits", 44, '0')];
     }
 
     public function pixQrCode(string $id): ?array

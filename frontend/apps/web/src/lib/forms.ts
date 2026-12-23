@@ -27,6 +27,24 @@ export function applyApiErrors<T extends FieldValues>(
   toast.error(errorMessage(e), { id: toastId });
 }
 
+/** Vínculo do registro: processo ou atendimento, trocados sempre juntos. */
+const LINK = ['matterId', 'consultationId'];
+
+/**
+ * Corpo de uma edição só com o que difere do registro aberto: o resto pode ter sido alterado por outra pessoa enquanto
+ * o formulário estava na tela, e mandá-lo de volta desfaria essa alteração.
+ */
+export function changedFields<T extends object>(body: T, opened: object): Partial<T> {
+  const saved = opened as Record<string, unknown>;
+  const same = (key: string, value: unknown) =>
+    value === undefined || (value ?? null) === (saved[key] ?? null);
+  const entries = Object.entries(body);
+  const linkChanged = entries.some(([key, value]) => LINK.includes(key) && !same(key, value));
+  return Object.fromEntries(
+    entries.filter(([key, value]) => (LINK.includes(key) ? linkChanged : !same(key, value))),
+  ) as Partial<T>;
+}
+
 /** Mensagem de erro de um campo (inclusive caminhos aninhados "a.b.0.c"). */
 export function fieldError(errors: Record<string, any>, path: string): string | undefined {
   const v = path.split('.').reduce<any>((acc, k) => (acc ? acc[k] : undefined), errors);
@@ -97,4 +115,16 @@ export function useFormErrors() {
       return { errors: next, focus: false };
     });
   return { errors, setErrors, validate, apiError, clear };
+}
+
+/**
+ * Do corpo já validado, só o que a pessoa mudou desde que o formulário abriu (`saved`): o resto pode ter sido alterado
+ * por outra pessoa enquanto ele estava aberto.
+ */
+export function changedInput<T extends object>(body: T, now: object, saved: object): Partial<T> {
+  const [current, before] = [now, saved] as Record<string, unknown>[];
+  const linkChanged = LINK.some((key) => current[key] !== before[key]);
+  return Object.fromEntries(
+    Object.entries(body).filter(([key]) => (LINK.includes(key) ? linkChanged : current[key] !== before[key])),
+  ) as Partial<T>;
 }

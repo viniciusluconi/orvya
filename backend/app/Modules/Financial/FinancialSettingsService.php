@@ -16,6 +16,7 @@ use App\Models\FinancialEntry;
 use App\Models\ProviderCharge;
 use App\Models\ProviderStatementLine;
 use App\Models\Transfer;
+use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Billing\BillingUtil;
 use Collator;
 use Illuminate\Database\QueryException;
@@ -42,6 +43,17 @@ class FinancialSettingsService
         return new Collator('pt_BR');
     }
 
+    /** O que impede a exclusão do cadastro, para a mensagem: a chave estrangeira também vale para lançamento já excluído. */
+    private static function blockingEntries(string $column, string $id): ?string
+    {
+        $entries = FinancialEntry::query()->where($column, $id);
+        if (! $entries->clone()->exists()) {
+            return null;
+        }
+
+        return $entries->whereNull('deletedAt')->exists() ? 'lançamentos' : 'lançamentos já excluídos, que continuam no histórico,';
+    }
+
     // ------------------------------------------------------------------ contas
 
     /** @return list<array<string, mixed>> */
@@ -49,7 +61,7 @@ class FinancialSettingsService
     {
         $accounts = FinancialAccount::query()->orderBy('isDefault', 'desc')->orderBy('name')->get(self::ACCOUNT_SELECT);
         $sums = FinancialEntry::query()->whereNull('deletedAt')->groupBy('accountId', 'direction', 'settled')
-            ->get(['accountId', 'direction', 'settled', Database::raw('sum("value") as "total"')]);
+            ->get(['accountId', 'direction', 'settled', Database::raw('sum('.EntryValue::sql().') as "total"')]);
         $managerIds = $accounts->pluck('managerContactId')->filter(Js::truthy(...))->values()->all();
         $managers = $managerIds !== [] ? Contact::query()->whereIn('id', $managerIds)->get(['id', 'name'])->keyBy('id') : collect();
 
@@ -112,13 +124,19 @@ class FinancialSettingsService
         ];
     }
 
+    /** Uma conta padrão por escritório: quem cria ou altera conta espera a gravação anterior terminar. */
+    private static function lockDefault(string $tenantId): void
+    {
+        Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:default-account"]);
+    }
+
     public function createAccount(array $input): array
     {
         $this->assertManager($input['managerContactId']);
-        $hasDefault = FinancialAccount::query()->where('isDefault', true)->count();
-        $isDefault = $input['isDefault'] || ! $hasDefault;
-        $created = Db::tx(function () use ($input, $isDefault) {
+        $created = Db::tx(function () use ($input) {
             $tenantId = Ctx::tenantId();
+            self::lockDefault($tenantId);
+            $isDefault = $input['isDefault'] || ! FinancialAccount::query()->where('isDefault', true)->exists();
             if ($isDefault) {
                 FinancialAccount::query()->where('tenantId', $tenantId)->where('isDefault', true)->update(['isDefault' => false]);
             }
@@ -130,25 +148,33 @@ class FinancialSettingsService
         return $this->getAccount($created->id);
     }
 
+    /** `$input` traz só o que muda; o resto fica como está. */
     public function updateAccount(string $id, array $input): array
     {
-        $before = FinancialAccount::query()->where('id', $id)->first(self::ACCOUNT_SELECT);
-        if (! $before) {
-            throw Errors::notFound('Conta não encontrada.');
-        }
-        $this->assertManager($input['managerContactId']);
-        if ($before->isDefault && ! $input['isDefault']) {
-            throw Errors::rule('ACCOUNT_DEFAULT_REQUIRED', 'Defina outra conta como padrão antes de alterar esta.');
-        }
-        if (($before->isDefault || $input['isDefault']) && ! $input['isActive']) {
-            throw Errors::rule('ACCOUNT_DEFAULT_INACTIVE', 'A conta padrão não pode ser desativada.');
-        }
-        Db::tx(function () use ($id, $input, $before) {
+        $before = Db::tx(function () use ($id, &$input) {
             $tenantId = Ctx::tenantId();
+            self::lockDefault($tenantId);
+            $before = FinancialAccount::query()->where('id', $id)->first(self::ACCOUNT_SELECT);
+            if (! $before) {
+                throw Errors::notFound('Conta não encontrada.');
+            }
+            if (isset($input['managerContactId']) && $input['managerContactId'] !== $before->managerContactId) {
+                $this->assertManager($input['managerContactId']);
+            }
+            $input += ['startDate' => $before->startDate ? BillingUtil::isoOf($before->startDate) : null]
+                + $before->only(['name', 'kind', 'isDefault', 'isActive', 'openingBalance', 'bankCode', 'agency', 'accountNumber', 'managerContactId']);
+            if ($before->isDefault && ! $input['isDefault']) {
+                throw Errors::rule('ACCOUNT_DEFAULT_REQUIRED', 'Defina outra conta como padrão antes de alterar esta.');
+            }
+            if (($before->isDefault || $input['isDefault']) && ! $input['isActive']) {
+                throw Errors::rule('ACCOUNT_DEFAULT_INACTIVE', 'A conta padrão não pode ser desativada.');
+            }
             if ($input['isDefault'] && ! $before->isDefault) {
                 FinancialAccount::query()->where('tenantId', $tenantId)->where('isDefault', true)->update(['isDefault' => false]);
             }
             FinancialAccount::query()->where('id', $id)->where('tenantId', $tenantId)->update(['isDefault' => $input['isDefault'], 'isActive' => $input['isActive']] + self::accountData($input));
+
+            return $before;
         });
         $this->audit->log(['action' => 'financial.account.update', 'entity' => 'FinancialAccount', 'entityId' => $id, 'before' => $before->toArray(), 'after' => $input]);
 
@@ -157,11 +183,17 @@ class FinancialSettingsService
 
     public function deleteAccount(string $id): void
     {
+        $credentialed = FinancialAccount::query()->where('id', $id)->where('chargeEnabled', true)->where('isDefault', false)->exists();
+        $transfers = static fn () => Transfer::query()->where(static fn ($w) => $w->where('fromAccountId', $id)->orWhere('toAccountId', $id));
         $hasEntries = static fn (string $what) => Errors::conflict('ACCOUNT_HAS_ENTRIES', "Esta conta possui $what e não pode ser excluída. Você pode desativá-la.");
+        // O provedor deixa de notificar uma conta que não existe mais. Só com a exclusão já possível: a recusa não pode custar a credencial.
+        if ($credentialed && ! self::blockingEntries('accountId', $id) && ! $transfers()->exists()) {
+            app(TenantAsaasService::class)->disconnect($id);
+        }
         try {
             // Tudo na mesma transação, com a conta travada: um lançamento novo não entra entre a conferência e a exclusão,
             // e espelho e extrato não saem sem a conta (§10.7 da revisão funcional).
-            Db::tx(function () use ($id, $hasEntries) {
+            Db::tx(function () use ($id, $hasEntries, $transfers) {
                 $a = FinancialAccount::query()->where('id', $id)->lockForUpdate()->first(self::ACCOUNT_SELECT);
                 if (! $a) {
                     throw Errors::notFound('Conta não encontrada.');
@@ -169,10 +201,10 @@ class FinancialSettingsService
                 if ($a->isDefault) {
                     throw Errors::rule('ACCOUNT_DEFAULT', 'A conta padrão não pode ser excluída.');
                 }
-                if (FinancialEntry::query()->where('accountId', $id)->count()) {
-                    throw $hasEntries('lançamentos');
+                if ($what = self::blockingEntries('accountId', $id)) {
+                    throw $hasEntries($what);
                 }
-                if (Transfer::query()->where(static fn ($w) => $w->where('fromAccountId', $id)->orWhere('toAccountId', $id))->count()) {
+                if ($transfers()->exists()) {
                     throw $hasEntries('transferências');
                 }
                 // Espelho das cobranças e extrato do provedor são cópias locais: saem com a conta.
@@ -269,6 +301,7 @@ class FinancialSettingsService
     {
         $c = $this->findCategory($id);
         $before = $c->toArray();
+        $input += $c->only(['name', 'color', 'parentId', 'allowsEntries', 'status']);
         $this->assertParent($input['parentId'], $id);
         if ($c->isSystem && Js::truthy($c->defaultFor) && $input['status'] === 'INACTIVE') {
             throw Errors::rule('CATEGORY_DEFAULT', 'Esta categoria é usada como padrão do sistema e não pode ser desativada.');
@@ -291,8 +324,8 @@ class FinancialSettingsService
         if (FinancialCategory::query()->where('parentId', $id)->count()) {
             throw Errors::conflict('CATEGORY_HAS_CHILDREN', 'Exclua ou mova as subcategorias antes de excluir esta categoria.');
         }
-        if (FinancialEntry::query()->where('categoryId', $id)->count()) {
-            throw Errors::conflict('CATEGORY_IN_USE', 'Esta categoria possui lançamentos e não pode ser excluída. Você pode desativá-la.');
+        if ($what = self::blockingEntries('categoryId', $id)) {
+            throw Errors::conflict('CATEGORY_IN_USE', "Esta categoria possui $what e não pode ser excluída. Você pode desativá-la.");
         }
         $before = $c->toArray();
         $c->delete();
@@ -307,7 +340,13 @@ class FinancialSettingsService
             return $found->id;
         }
         if ($defaultFor === self::TRANSFER_CATEGORY) {
-            return FinancialCategory::query()->create(['tenantId' => Ctx::tenantId(), 'name' => 'Transferências', 'color' => '#626E85', 'defaultFor' => self::TRANSFER_CATEGORY, 'isSystem' => true, 'allowsEntries' => false])->id;
+            return Db::tx(static function () {
+                $tenantId = Ctx::tenantId();
+                Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:transfer-category"]);
+
+                return (FinancialCategory::query()->where('defaultFor', self::TRANSFER_CATEGORY)->first(['id'])
+                    ?? FinancialCategory::query()->create(['tenantId' => $tenantId, 'name' => 'Transferências', 'color' => '#626E85', 'defaultFor' => self::TRANSFER_CATEGORY, 'isSystem' => true, 'allowsEntries' => false]))->id;
+            });
         }
         $any = FinancialCategory::query()->where('allowsEntries', true)->where('status', 'ACTIVE')->orderBy('name')->first(['id']);
         if (! $any) {
@@ -343,7 +382,7 @@ class FinancialSettingsService
             throw Errors::notFound('Centro de custo não encontrado.');
         }
         $before = $c->toArray();
-        $c->update(['name' => $input['name'], 'status' => $input['status']]);
+        $c->update(array_intersect_key($input, ['name' => true, 'status' => true]));
         $this->audit->log(['action' => 'financial.costCenter.update', 'entity' => 'CostCenter', 'entityId' => $id, 'before' => $before, 'after' => $c->toArray()]);
 
         return $c;
@@ -355,8 +394,8 @@ class FinancialSettingsService
         if (! $c) {
             throw Errors::notFound('Centro de custo não encontrado.');
         }
-        if (FinancialEntry::query()->where('costCenterId', $id)->count()) {
-            throw Errors::conflict('COST_CENTER_IN_USE', 'Este centro de custo possui lançamentos e não pode ser excluído. Você pode desativá-lo.');
+        if ($what = self::blockingEntries('costCenterId', $id)) {
+            throw Errors::conflict('COST_CENTER_IN_USE', "Este centro de custo possui $what e não pode ser excluído. Você pode desativá-lo.");
         }
         $before = $c->toArray();
         $c->delete();

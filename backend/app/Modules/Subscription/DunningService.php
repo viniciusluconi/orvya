@@ -40,9 +40,24 @@ class DunningService
         $raw = is_array($saved) ? $saved : [];
         // Compatibilidade com o seed inicial ({ reminderDays: [1,5] }).
         $merged = array_merge($raw, ['overdueNoticeDays' => $raw['overdueNoticeDays'] ?? $raw['reminderDays'] ?? [1, 5, 10]]);
-        $r = Schemas::dunningPolicy()->safeParse($merged);
+        $r = Schemas::dunningPolicy()->safeParse(self::withinReach($merged));
 
         return array_merge($r['success'] ? $r['data'] : Schemas::dunningPolicy()->parse([]), ['reminderBeforeDueDays' => []]);
+    }
+
+    /**
+     * Política gravada antes dos limites: ficam só os avisos que a régua envia (até três, antes da suspensão).
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private static function withinReach(array $raw): array
+    {
+        $suspend = $raw['suspendAfterDays'] ?? 15;
+        $days = array_values(array_unique(array_filter((array) $raw['overdueNoticeDays'], static fn ($d) => is_numeric($d) && $d < $suspend), SORT_NUMERIC));
+        sort($days);
+
+        return ['overdueNoticeDays' => array_slice($days, 0, Schemas::DUNNING_NOTICES)] + $raw;
     }
 
     /** @param array<string, mixed> $p */
@@ -61,7 +76,7 @@ class DunningService
         $stage = 0;
         $notices = $p['overdueNoticeDays'];
         sort($notices);
-        foreach (array_slice($notices, 0, 3) as $i => $d) {
+        foreach (array_slice($notices, 0, Schemas::DUNNING_NOTICES) as $i => $d) {
             if ($days >= $d) {
                 $stage = max($stage, $i + 1);
             }
@@ -76,20 +91,46 @@ class DunningService
         return $stage;
     }
 
-    /** @param array<string, mixed> $p */
-    public function nextAction(int $days, int $stage, array $p, ?Carbon $pausedUntil): string
+    /** Etapa em que a assinatura está. Reativada por versão anterior, ela guardava a etapa da suspensão com o acesso já devolvido. */
+    private static function stage(Subscription $s): int
     {
-        if ($pausedUntil && $pausedUntil->isFuture()) {
-            return 'Régua pausada até '.implode('/', array_reverse(explode('-', B::isoOf($pausedUntil))));
+        return in_array($s->status, ['SUSPENDED', 'CANCELED'], true) || $s->tenant->status === 'SUSPENDED' ? $s->dunningStage : min($s->dunningStage, 3);
+    }
+
+    /** Próxima medida que a régua vai tomar, ou por que ela não vai tomar nenhuma. @param array<string, mixed> $p */
+    private function nextAction(Subscription $s, int $days, array $p): string
+    {
+        $pausedUntil = $s->tenant->dunningPausedUntil;
+        $suspended = $s->tenant->status === 'SUSPENDED';
+        $idle = match (true) {
+            ! $p['enabled'] => 'Cobrança automática desligada',
+            $s->status === 'CANCELED' => 'Assinatura cancelada',
+            $s->status === 'PENDING_PAYMENT' => 'Aguardando a contratação',
+            $s->status === 'TRIAL' => 'Em teste grátis',
+            $p['skipComplimentary'] && $s->isComplimentary => 'Cortesia, sem medida automática',
+            self::suspendedByHand($s) => 'Suspenso por outro motivo',
+            (bool) $pausedUntil?->isFuture() => 'Régua pausada até '.B::brDate($pausedUntil),
+            default => null,
+        };
+        if ($idle !== null) {
+            return $idle;
         }
-        if ($stage < 4) {
-            return 'Suspensão em '.max(0, $p['suspendAfterDays'] - $days).' dia(s)';
-        }
-        if ($stage === 4 && $p['cancelAfterDays'] > 0) {
-            return 'Cancelamento em '.max(0, $p['cancelAfterDays'] - $days).' dia(s)';
+        if (! $suspended && self::stage($s) < 4) {
+            return self::inDays('Suspensão', $p['suspendAfterDays'] - $days);
         }
 
-        return '—';
+        return $p['cancelAfterDays'] > 0 ? self::inDays('Cancelamento', $p['cancelAfterDays'] - $days) : '—';
+    }
+
+    private static function inDays(string $action, int $days): string
+    {
+        return $days <= 0 ? "$action na próxima verificação" : "$action em $days ".($days === 1 ? 'dia' : 'dias');
+    }
+
+    /** Suspensão que não é da régua: por outro motivo, só o Super Admin decide. */
+    private static function suspendedByHand(Subscription $s): bool
+    {
+        return $s->tenant->status === 'SUSPENDED' && Js::truthy($s->tenant->suspendedReason) && ! in_array($s->tenant->suspendedReason, ['DELINQUENCY', 'TRIAL_EXPIRED'], true);
     }
 
     /** `subscriptions.dunning` (09:00). Executar agora pelo painel chama dentro da requisição. */
@@ -145,7 +186,7 @@ class DunningService
         if (! $s || ! in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) || $s->tenant->deletedAt || ($p['skipComplimentary'] && $s->isComplimentary)) {
             return null;
         }
-        if ($s->tenant->status === 'SUSPENDED' && Js::truthy($s->tenant->suspendedReason) && ! in_array($s->tenant->suspendedReason, ['DELINQUENCY', 'TRIAL_EXPIRED'], true)) {
+        if (self::suspendedByHand($s)) {
             return null;
         }
         if ($s->tenant->dunningPausedUntil && $s->tenant->dunningPausedUntil->isFuture()) {
@@ -158,7 +199,7 @@ class DunningService
         $days = B::daysBetween($oldest->dueDate, B::dateOf($today));
         $target = $this->stageFor($days, $p);
 
-        return $target > $s->dunningStage ? ['s' => $s, 'oldest' => $oldest, 'days' => $days, 'target' => $target] : null;
+        return $target > self::stage($s) ? ['s' => $s, 'oldest' => $oldest, 'days' => $days, 'target' => $target] : null;
     }
 
     /** Executa o próximo estágio pendente; devolve false quando não há mais o que fazer. @param array<string, mixed> $p @param array<string, int> $result */
@@ -171,23 +212,25 @@ class DunningService
                 return false;
             }
             ['s' => $s, 'oldest' => $oldest, 'days' => $days, 'target' => $target] = $found;
-            // Pula avisos intermediários quando já é hora de suspender.
-            $stage = $s->dunningStage < 4 && $target >= 4 ? 4 : $s->dunningStage + 1;
+            // Vai direto à etapa do dia: depois de uma pausa, os avisos que ficaram para trás não saem todos juntos.
+            $stage = self::stage($s) < 4 ? min($target, 4) : $s->dunningStage + 1;
             if ($stage === 5) {
                 return ['days' => $days];
             }
-            $delivery = new NotificationTransaction($afterCommit, "dunning:{$s->id}:{$oldest->id}:$stage");
+            // Vencimento e início do atraso identificam a rodada: a mesma fatura, prorrogada ou com o recebimento desfeito, avisa de novo.
+            $round = B::isoOf($oldest->dueDate).':'.B::ms($s->pastDueSince ?? $oldest->dueDate);
+            $delivery = new NotificationTransaction($afterCommit, "dunning:{$s->id}:{$oldest->id}:$round:$stage");
             $cta = Js::truthy($oldest->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $oldest->invoiceUrl] : null;
             $value = $this->subs->brl((string) $oldest->value);
             $due = B::brDate($oldest->dueDate);
             if ($stage <= 3) {
                 $title = $stage === 3 ? 'Regularize sua assinatura para evitar a suspensão' : ($stage === 1 ? 'Há uma fatura vencida' : 'Lembrete de fatura em aberto');
-                $this->lifecycle->notifyTenantAdmins($s->tenantId, "dunning-overdue-$stage", "$title — Orvya", $title, "<p>Consta em aberto uma fatura de <strong>$value</strong>, com vencimento em <strong>$due</strong>.</p><p>Regularize a pendência para evitar restrições de acesso. A política atual prevê suspensão após <strong>{$p['suspendAfterDays']} dias de atraso</strong>.</p><p>Se já realizou o pagamento ou deseja contestar a cobrança, confira a situação no painel ou fale com o suporte antes de pagar novamente.</p>", $cta, $delivery);
+                $this->lifecycle->notifyTenantAdmins($s->tenantId, "dunning-overdue-$stage", "$title — Orvya", $title, "<p>Consta em aberto uma fatura de <strong>$value</strong>, com vencimento em <strong>$due</strong>.</p><p>Regularize a pendência para evitar restrições de acesso. A política atual prevê suspensão após <strong>{$p['suspendAfterDays']} dias de atraso</strong>.</p><p>Se já realizou o pagamento ou deseja contestar a cobrança, confira a situação no painel ou fale com o suporte antes de pagar novamente.</p>", $cta, $delivery, allAdmins: $p['notifyAllAdmins']);
                 $result['notices']++;
             } else {
                 $s->update(['status' => 'SUSPENDED']);
                 $this->lifecycle->transition($s->tenantId, 'SUSPENDED', 'DUNNING', ['suspendedReason' => 'DELINQUENCY', 'strict' => false]);
-                $this->lifecycle->notifyTenantAdmins($s->tenantId, 'dunning-suspended', 'Atualização do acesso ao escritório — Orvya', 'Acesso suspenso por pendência financeira', "<p>O acesso ao escritório foi suspenso porque consta em aberto uma fatura de <strong>$value</strong>, com vencimento em <strong>$due</strong>.</p><p>Consulte a cobrança para regularizar a assinatura. O restabelecimento depende da confirmação do pagamento e da situação da conta.</p><p>Se já pagou ou não reconhece a cobrança, fale com o suporte para verificar a pendência.</p>", $cta, $delivery);
+                $this->lifecycle->notifyTenantAdmins($s->tenantId, 'dunning-suspended', 'Atualização do acesso ao escritório — Orvya', 'Acesso suspenso por pendência financeira', "<p>O acesso ao escritório foi suspenso porque consta em aberto uma fatura de <strong>$value</strong>, com vencimento em <strong>$due</strong>.</p><p>Consulte a cobrança para regularizar a assinatura. O restabelecimento depende da confirmação do pagamento e da situação da conta.</p><p>Se já pagou ou não reconhece a cobrança, fale com o suporte para verificar a pendência.</p>", $cta, $delivery, allAdmins: $p['notifyAllAdmins']);
                 $result['suspended']++;
             }
             $before = $s->dunningStage;
@@ -204,7 +247,7 @@ class DunningService
         // gravados depois, de novo sob FOR UPDATE, uma única vez mesmo com execuções simultâneas.
         $this->subs->applyCancellation($id, "Cancelamento automático por inadimplência ({$cancel['days']} dias)");
         $done = new ArrayObject;
-        $canceled = Db::adminTx(function () use ($id, $done, $cancel) {
+        $canceled = Db::adminTx(function () use ($id, $done, $cancel, $p) {
             Db::admin()->select('SELECT id FROM "Subscription" WHERE id = ? FOR UPDATE', [$id]);
             $s = Subscription::admin()->find($id);
             if (! $s || $s->status !== 'CANCELED' || $s->dunningStage >= 5) {
@@ -214,7 +257,9 @@ class DunningService
                 $s->tenantId, 'dunning-canceled', 'Assinatura cancelada — Orvya', 'Sua assinatura foi cancelada',
                 '<p>A assinatura do escritório foi cancelada por pendência de pagamento, conforme a política de cobrança aplicável.</p><p>Acesse a gestão do plano com uma conta de administrador para consultar a situação. Para solicitar exportação dos dados ou esclarecer a contratação, fale com o suporte.</p><p>O cancelamento não equivale à eliminação imediata dos dados. A conservação e a eliminação seguem os critérios da Política de Privacidade e as obrigações aplicáveis.</p>',
                 ['label' => 'Consultar assinatura', 'url' => $this->lifecycle->planUrl()],
-                new NotificationTransaction($done, "dunning:{$s->id}:5"),
+                // Cada cancelamento avisa: quem foi reativado e volta a ser cancelado recebe outro.
+                new NotificationTransaction($done, "dunning:{$s->id}:5:".SubscriptionRows::iso($s->canceledAt)),
+                allAdmins: $p['notifyAllAdmins'],
             );
             $before = $s->dunningStage;
             $s->update(['dunningStage' => 5]);
@@ -260,6 +305,7 @@ class DunningService
             $o = $overdue[$s->id];
             $minDue = Carbon::parse((string) $o->getAttributes()['min_due'], 'UTC')->utc();
             $days = B::daysBetween($minDue, $today);
+            $stage = self::stage($s);
             $paused = $s->tenant->dunningPausedUntil;
             $rows[] = [
                 'tenant' => ['id' => $s->tenant->id, 'name' => $s->tenant->name, 'status' => $s->tenant->status],
@@ -268,13 +314,14 @@ class DunningService
                 'overdueValue' => B::money2($o->getAttributes()['sum_value']),
                 'oldestDueDate' => $minDue,
                 'daysOverdue' => $days,
-                'stage' => $s->dunningStage,
-                'stageLabel' => self::STAGE_LABEL[$s->dunningStage] ?? (string) $s->dunningStage,
-                'nextAction' => $this->nextAction($days, $s->dunningStage, $p, $paused),
+                'stage' => $stage,
+                'stageLabel' => self::STAGE_LABEL[$stage] ?? (string) $stage,
+                'nextAction' => $this->nextAction($s, $days, $p),
                 'pausedUntil' => $paused && $paused->isFuture() ? $paused : null,
                 'lastContactAt' => null,
             ];
         }
+        $overdueCents = array_sum(array_map(static fn ($r) => B::cents($r['overdueValue']), $rows));
         if (Js::truthy($q['stage'] ?? null)) {
             $rows = array_values(array_filter($rows, static fn ($r) => (string) $r['stage'] === $q['stage']));
         }
@@ -293,12 +340,9 @@ class DunningService
             $r['lastContactAt'] = $contacts->firstWhere('tenantId', $r['tenant']['id'])?->createdAt;
         }
         unset($r);
-        $recovered = PlatformInvoice::admin()->where('paidAt', '>=', Carbon::createFromTimestampMs(Js::now() - 30 * 86400000)->utc())->where('dueDate', '<', B::dateOf(B::todaySP()))
-            ->whereIn('status', ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'])->sum('value');
-        $overdueCents = 0;
-        foreach ($rows as $r) {
-            $overdueCents += B::cents($r['overdueValue']);
-        }
+        // Recuperada é a fatura paga depois de vencer; a paga em dia não conta.
+        $recovered = PlatformInvoice::admin()->where('paidAt', '>=', Carbon::createFromTimestampMs(Js::now() - 30 * 86400000)->utc())->whereColumn('paidAt', '>', 'dueDate')
+            ->whereIn('status', B::PAID_STATUSES)->sum('value');
         $kpis = [
             'overdueTotal' => Money::fromCents($overdueCents),
             'pastDueTenants' => Tenant::admin()->where('status', 'PAST_DUE')->whereNull('deletedAt')->count(),

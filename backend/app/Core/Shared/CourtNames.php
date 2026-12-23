@@ -399,6 +399,27 @@ final class CourtNames
         return 'CIVEL';
     }
 
+    /**
+     * Se a classe processual é criminal: null sem a classe, quando não se conhece a matéria dela ("Carta Precatória") ou quando
+     * serve às duas ("Mandado de Segurança"). O nome que diz "Cível" não é criminal, como em "Habeas Corpus Cível".
+     */
+    public static function isCriminalClass(?string $actionType): ?bool
+    {
+        $family = self::classFamily($actionType);
+        if ($family === null) {
+            return null;
+        }
+        $k = self::key((string) $actionType);
+        if (preg_match('/\b(?:cive(?:l|is)|civil)\b/', $k)) {
+            return false;
+        }
+        if (in_array($family, self::CRIMINAL_FAMILIES, true)) {
+            return true;
+        }
+
+        return $family === 'CIVEL' || str_contains($k, 'mandado de seguranca') ? null : false;
+    }
+
     /** "Primeira Letra" para cidades e órgãos escritos todos em maiúsculas; caixa mista fica como veio. */
     private static function titleCase(string $value): string
     {

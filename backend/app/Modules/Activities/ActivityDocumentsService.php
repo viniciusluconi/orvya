@@ -47,6 +47,17 @@ class ActivityDocumentsService
         ])->all();
     }
 
+    /**
+     * O documento no histórico, que é um só para todos que veem a atividade, hoje ou depois que ela mudar de processo ou de
+     * responsável: o nome só entra quando ele não tem processo nem atendimento (a auditoria guarda qual foi).
+     */
+    private static function nameFor(?Document $document): string
+    {
+        $open = $document && ! $document->matterId && ! $document->restrictedMatterId && ! $document->consultationId;
+
+        return $open ? "o documento {$document->description}" : 'um documento do Orvya';
+    }
+
     /** @param list<string> $documentIds */
     public function link(string $activityId, array $documentIds): array
     {
@@ -70,7 +81,7 @@ class ActivityDocumentsService
             }
             // Documento excluído, de outro escritório ou de processo/atendimento que a pessoa não vê: não entra.
             $docs = Document::query()->whereIn('id', $ids)->whereNull('deletedAt')
-                ->where(ActivityUtils::visibleDocumentWhere($member))->get(['id', 'description']);
+                ->where(ActivityUtils::visibleDocumentWhere($member))->get(['id', 'description', 'matterId', 'restrictedMatterId', 'consultationId']);
             if ($docs->count() !== count($ids)) {
                 throw Errors::notFound(count($ids) === 1
                     ? 'Documento não encontrado ou você não tem acesso a ele.'
@@ -89,12 +100,11 @@ class ActivityDocumentsService
                 'tenantId' => $tenantId, 'activityId' => $activityId,
                 'documentId' => $d->id, 'createdById' => $member->userId,
             ])->all(), null, true);
-            $names = $fresh->pluck('description')->all();
             Comment::query()->create([
                 'tenantId' => $tenantId, 'activityId' => $activityId, 'authorId' => $member->userId, 'kind' => 'AUTOMATIC', 'mentions' => [],
-                'text' => (Ctx::get()->userName ?? 'Usuário').(count($names) === 1
-                    ? " anexou o documento {$names[0]}."
-                    : ' anexou '.count($names).' documentos do Orvya.'),
+                'text' => (Ctx::get()->userName ?? 'Usuário').($fresh->count() === 1
+                    ? ' anexou '.self::nameFor($fresh->first()).'.'
+                    : ' anexou '.$fresh->count().' documentos do Orvya.'),
             ]);
             $this->audit->log([
                 'action' => 'activity.documents.link', 'entity' => 'Activity', 'entityId' => $activityId,
@@ -118,15 +128,15 @@ class ActivityDocumentsService
             if (! $link) {
                 throw Errors::notFound('Documento não encontrado na atividade.');
             }
-            $description = Document::query()->where('id', $documentId)->value('description');
+            $document = Document::query()->where('id', $documentId)->first(['id', 'description', 'matterId', 'restrictedMatterId', 'consultationId']);
             $link->delete();
             Comment::query()->create([
                 'tenantId' => $tenantId, 'activityId' => $activityId, 'authorId' => $member->userId, 'kind' => 'AUTOMATIC', 'mentions' => [],
-                'text' => (Ctx::get()->userName ?? 'Usuário').' removeu o documento '.($description ?? 'do Orvya').' da atividade.',
+                'text' => (Ctx::get()->userName ?? 'Usuário').' removeu '.self::nameFor($document).' da atividade.',
             ]);
             $this->audit->log([
                 'action' => 'activity.documents.unlink', 'entity' => 'Activity', 'entityId' => $activityId,
-                'before' => ['documentId' => $documentId, 'description' => $description],
+                'before' => ['documentId' => $documentId, 'description' => $document?->description],
             ], 'pgsql');
         });
 

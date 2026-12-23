@@ -7,11 +7,14 @@ use App\Core\Services\FeatureAccess;
 use App\Models\CaptainAccount;
 use App\Models\CaptainPublicationTriage;
 use App\Models\Matter;
+use App\Models\Membership;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Captain\CaptainSettings;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Triagem automática das publicações (10/12/2026): a cada 5 minutos, as publicações que chegaram nos últimos
@@ -21,7 +24,8 @@ use Illuminate\Support\Carbon;
  * adiciona.
  *
  * Só entra escritório com o Assistente liberado no plano, as funcionalidades Publicações e Triagem automática ligadas em
- * Configurações › Assistente e espaço na parte da franquia reservada à triagem ({@see OfficeAccountService::triageRoom()}).
+ * Configurações › Assistente e espaço na parte dos créditos reservada à triagem ({@see OfficeAccountService::triageRoom()}).
+ * Sem espaço, quem recebe as publicações é avisado ({@see pausedNotice()}) e a tela de Publicações diz que ela parou.
  *
  * Desde 11/12/2026, a triagem automática que marca urgência ALTA gera uma notificação (categoria Publicações, com push
  * nos apps) para os destinatários da pesquisa da publicação ({@see urgentNotice()}). O texto não traz o conteúdo da
@@ -56,21 +60,27 @@ class OfficeTriage
         if (! $this->platform->anyReady()) {
             return ['enfileiradas' => 0, 'motivo' => 'Assistente sem chave'];
         }
-        $rows = Publication::admin()->from('Publication as p')
+        // Por escritório: publicações paradas de quem não usa a triagem não podem ocupar o lugar das dos outros.
+        $waiting = static fn () => Publication::admin()->from('Publication as p')
             ->where('p.createdAt', '>=', Carbon::now()->subDays(self::WINDOW_DAYS))
             ->where('p.status', 'RECEIVED')
-            ->whereNotExists(static fn ($q) => $q->selectRaw('1')->from('CaptainPublicationTriage as t')->whereColumn('t.publicationId', 'p.id'))
-            ->orderBy('p.createdAt')
-            ->limit(self::PER_TICK * 4)
-            ->get(['p.id', 'p.tenantId']);
+            ->whereNotExists(static fn ($q) => $q->selectRaw('1')->from('CaptainPublicationTriage as t')->whereColumn('t.publicationId', 'p.id'));
         $queued = 0;
-        foreach ($rows->groupBy('tenantId') as $tenantId => $items) {
+        foreach ($waiting()->groupBy('p.tenantId')->orderByRaw('min(p."createdAt")')->pluck('p.tenantId') as $tenantId) {
             $room = $this->room((string) $tenantId);
-            foreach ($items->take(min($room, self::PER_TENANT)) as $p) {
+            if ($room === null) {
+                continue;
+            }
+            if ($room < 1) {
+                $this->pausedNotice((string) $tenantId);
+
+                continue;
+            }
+            foreach ($waiting()->where('p.tenantId', $tenantId)->orderBy('p.createdAt')->limit(min($room, self::PER_TENANT))->pluck('p.id') as $id) {
                 if ($queued >= self::PER_TICK) {
                     break 2;
                 }
-                $this->jobs->enqueue(self::JOB, ['publicationId' => $p->id, '__tenantId' => $tenantId], ['jobId' => 'captain-triage:'.$p->id, 'attempts' => 1, 'timeout' => 180, 'removeOnComplete' => ['age' => 600], 'removeOnFail' => ['age' => 3600]]);
+                $this->jobs->enqueue(self::JOB, ['publicationId' => $id, '__tenantId' => $tenantId], ['jobId' => 'captain-triage:'.$id, 'attempts' => 1, 'timeout' => 180, 'removeOnComplete' => ['age' => 600], 'removeOnFail' => ['age' => 3600]]);
                 $queued++;
             }
         }
@@ -78,17 +88,16 @@ class OfficeTriage
         return ['enfileiradas' => $queued];
     }
 
-    /** Quantas o escritório pode triar agora (0 quando não usa a triagem automática). */
-    private function room(string $tenantId): int
+    /** Quantas o escritório pode triar agora (`null` quando não usa a triagem automática). */
+    private function room(string $tenantId): ?int
     {
         if (! $this->platform->readyFor($tenantId) || ! $this->policy->availableFor($tenantId) || ! FeatureAccess::enabled('publications', $tenantId)) {
-            return 0;
+            return null;
         }
         $a = CaptainAccount::admin()->where('tenantId', $tenantId)->first();
         if ($a !== null) {
-            $f = OfficeAccountService::features($a);
-            if (! $f['publications'] || ! $f['triage']) {
-                return 0;
+            if (! OfficeAccountService::triageOn($a)) {
+                return null;
             }
 
             return $this->account->triageRoom($a);
@@ -96,6 +105,30 @@ class OfficeTriage
 
         // Sem preferências salvas: tudo ligado, com a parte reservada dos créditos do plano.
         return $this->account->triageRoomFor($tenantId);
+    }
+
+    /**
+     * A triagem parou no limite de créditos e há publicação esperando: avisa, uma vez no mês, quem recebe as publicações
+     * e os administradores. Sem isso, a falta do aviso de publicação urgente passaria por falta de urgência.
+     */
+    private function pausedNotice(string $tenantId): void
+    {
+        $admins = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isAdmin', true)->where('isCustomerPortal', false)->pluck('userId')->all();
+        $recipients = PublicationSearch::admin()->where('tenantId', $tenantId)->where('isActive', true)->get(['recipientIds'])->flatMap(static fn ($s) => $s->recipientIds)->all();
+        try {
+            $this->alerts->notify([...$admins, ...$recipients], [
+                'tenantId' => $tenantId,
+                'category' => 'PUBLICATION',
+                'prefKey' => 'publications',
+                'important' => true,
+                'dedupeKey' => 'captain-triage-paused:'.OfficeAccountService::monthStart()->setTimezone(OfficeAccountService::TZ)->format('Y-m'),
+                'title' => 'Triagem automática das publicações parada',
+                'body' => 'Acabou a parte dos créditos do mês que a triagem pode usar (80% do total, somando o chat). Até o dia 1º, as publicações chegam sem urgência, resumo nem prazo sugerido: confira cada uma.',
+                'link' => '/app/publications',
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Assistente: o aviso de triagem parada não saiu', ['tenantId' => $tenantId, 'erro' => $e->getMessage()]);
+        }
     }
 
     /**

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Controller, useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -102,8 +102,22 @@ export function useCardPayment(form: UseFormReturn<CardForm>) {
       );
       const { document, phone, postalCode, addressNumber } = form.getValues();
       form.reset(emptyCard({ document, phone, postalCode, addressNumber }));
+      // A lista já fica com a fatura devolvida: a tela não volta, por um instante, à situação de antes do pagamento.
+      qc.setQueryData<PlanInvoice[]>(['subscription', 'invoices'], (list) =>
+        list?.map((invoice) =>
+          invoice.id === result.invoice.id ? { ...invoice, ...result.invoice } : invoice,
+        ),
+      );
       void qc.invalidateQueries({ queryKey: ['subscription'] });
       void refreshMe();
+      // Sem aprovação nem análise, a fatura continua em aberto: avisa e mantém as formas de pagar.
+      if (result.outcome === 'PENDING')
+        setNotice({
+          tone: 'warning',
+          title: 'Confirmando o pagamento',
+          message:
+            'O provedor de pagamentos ainda não confirmou a cobrança. Aguarde alguns minutos: só tente de novo se a fatura continuar em aberto.',
+        });
       return result;
     } catch (error) {
       setNotice(noticeFor(error, form));
@@ -122,6 +136,42 @@ export function CardNoticeBanner({ notice }: { notice: CardNotice | null }) {
   return (
     <Banner tone={notice.tone} title={notice.title}>
       {notice.message}
+    </Banner>
+  );
+}
+
+/** A análise terminou sem aprovação: a fatura passou por ela e voltou a ficar em aberto. */
+export function useReviewRefused(status?: string) {
+  const reviewing = useRef(false);
+  if (status === 'AWAITING_RISK_ANALYSIS') reviewing.current = true;
+  return reviewing.current && (status === 'PENDING' || status === 'OVERDUE');
+}
+
+/**
+ * Motivo da última tentativa recusada, gravado na fatura quando a resposta chega depois do pagamento. Fatura ainda sem
+ * página no provedor não foi emitida: o motivo dela fala da emissão, não de um pagamento.
+ */
+export function FailureBanner({ invoice }: { invoice?: PlanInvoice | null }) {
+  if (!invoice?.failureReason || !invoice.invoiceUrl) return null;
+  return (
+    <Banner tone="danger" title="Pagamento não aprovado">
+      {invoice.failureReason} Tente de novo ou escolha outra forma de pagamento.
+    </Banner>
+  );
+}
+
+export function PaidBanner({ invoice, card }: { invoice: Pick<PlanInvoice, 'value'>; card?: boolean }) {
+  return (
+    <Banner tone="success" title={card ? 'Pagamento aprovado' : 'Pagamento confirmado'}>
+      A fatura de {money(invoice.value)} foi paga. O recibo chega por e-mail e fica no histórico de faturas.
+    </Banner>
+  );
+}
+
+export function ReviewBanner() {
+  return (
+    <Banner tone="info" title="Pagamento em análise">
+      O Asaas está confirmando o pagamento. Assim que for aprovado, a fatura é baixada automaticamente.
     </Banner>
   );
 }
@@ -337,28 +387,22 @@ export function CardPaymentPanel({
   holder,
   email,
   onPaid,
+  onBusy,
 }: {
   invoice: PlanInvoice;
   holder?: CardHolderDefaults;
   email?: string | null;
   onPaid?: (result: CardPaymentResult) => void;
+  /** Pagamento em andamento: quem abriu o painel trava a troca de forma e o fechamento até a resposta. */
+  onBusy?: (busy: boolean) => void;
 }) {
   const form = useCardForm(holder);
   const { pay, paying, notice } = useCardPayment(form);
   const [result, setResult] = useState<CardPaymentResult | null>(null);
-  if (result?.outcome === 'PAID')
-    return (
-      <Banner tone="success" title="Pagamento aprovado">
-        A fatura de {money(result.invoice.value)} foi paga. O recibo chega por e-mail e fica no histórico de
-        faturas.
-      </Banner>
-    );
-  if (result)
-    return (
-      <Banner tone="info" title="Pagamento em análise">
-        O Asaas está confirmando o pagamento. Assim que for aprovado, a fatura é baixada automaticamente.
-      </Banner>
-    );
+  const refused = useReviewRefused(invoice.status);
+  useEffect(() => onBusy?.(paying), [paying, onBusy]);
+  if (result?.outcome === 'PAID') return <PaidBanner invoice={result.invoice} card />;
+  if (result?.outcome === 'ANALYSIS' && !refused) return <ReviewBanner />;
   return (
     <form
       noValidate
@@ -376,6 +420,7 @@ export function CardPaymentPanel({
         })();
       }}
     >
+      {!paying && !notice && <FailureBanner invoice={invoice} />}
       <CardNoticeBanner notice={notice} />
       <CardPaymentFields form={form} disabled={paying} />
       <Button type="submit" block size="lg" icon={<Icon name="lock" />} loading={paying}>

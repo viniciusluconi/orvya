@@ -2,6 +2,7 @@ import { TextDecoder } from 'node:util';
 import { PublicCourtError, type PublicCourtErrorCode } from './types';
 import { OutboundError, readLimitedBytes } from '../outbound';
 import { courtFetch } from './egress';
+import { htmlText } from './html';
 
 /**
  * Sessão HTTP de uma consulta pública: cookies próprios (a consulta do eproc liga o CAPTCHA, o
@@ -65,6 +66,50 @@ export function looksBlocked(status: number, page: string, headers?: Headers): b
   if (/Making sure you(?:'|&#39;|’)re not a bot|anubis_challenge|within\.website\/x\/cmd\/anubis/i.test(text))
     return true;
   return status === 503 && /cf[-_]chl|challenge-platform|Just a moment|Attention Required/i.test(text);
+}
+
+/** Falha de rede com a causa: endereço, certificado, recusa ou conexão interrompida. */
+export function networkFailure(error: unknown): PublicCourtError {
+  const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+  const code = String(cause?.code ?? (error as { code?: unknown } | null)?.code ?? '');
+  const message = /^(?:ENOTFOUND|EAI_AGAIN|EAI_NODATA)$/.test(code)
+    ? 'O endereço do site do tribunal não foi encontrado.'
+    : /CERT|SELF_SIGNED|UNABLE_TO_(?:VERIFY|GET)|ALTNAME/.test(code)
+      ? 'O certificado de segurança do site do tribunal está vencido ou não é confiável.'
+      : /^(?:ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT)$/.test(code)
+        ? 'O site do tribunal não aceitou a conexão.'
+        : /^(?:ECONNRESET|EPIPE|UND_ERR_SOCKET|UND_ERR_RES_CONTENT_LENGTH_MISMATCH)$/.test(code)
+          ? 'O tribunal interrompeu a conexão.'
+          : undefined;
+  return new PublicCourtError('UNAVAILABLE', message);
+}
+
+/** Erro do servidor do tribunal (5xx). */
+export function serverFailure(status: number): PublicCourtError {
+  return new PublicCourtError(
+    'UNAVAILABLE',
+    status >= 502 && status <= 504
+      ? 'O site do tribunal está fora do ar ou em manutenção.'
+      : 'O site do tribunal respondeu com erro.',
+  );
+}
+
+/**
+ * Página de instabilidade ou manutenção que o portal devolve com status 200, ou página em branco: falha passageira do
+ * tribunal, não mudança de formato. Só páginas curtas, sem tabela nem formulário: um andamento pode falar em "sistema
+ * indisponível", e o portal funcionando pode trazer um aviso.
+ */
+export function looksUnavailable(page: string): boolean {
+  if (/<(?:tr|form)\b/i.test(page)) return false;
+  const text = htmlText(page);
+  // Sem texto, mas com script ou quadro, é o frontend do portal (TJRR, TJDFT), não uma página em branco.
+  if (!text) return !/<(?:script|i?frame|meta\b[^>]*refresh)/i.test(page);
+  return (
+    text.length < 1_500 &&
+    /(?:sistema|site|servi[cç]o|portal|p[aá]gina|consulta)\b[^.!?]{0,60}(?:indispon[ií]ve(?:l|is)|fora do ar|em manuten[cç][aã]o)|temporariamente (?:indispon|fora)|manuten[cç][aã]o programada/i.test(
+      text,
+    )
+  );
 }
 
 function charsetOf(response: Response): string {
@@ -251,7 +296,7 @@ export class CourtSession {
         if (timeout.aborted) throw new PublicCourtError('TIMEOUT');
         if (this.options.signal?.aborted) throw error;
         if (error instanceof PublicCourtError) throw error;
-        throw new PublicCourtError('UNAVAILABLE');
+        throw networkFailure(error);
       }
       this.storeCookies(response);
       // Pedido feito pelo navegador (`browserFetch.ts`): ele já seguiu os redirecionamentos e o
@@ -331,7 +376,7 @@ export class CourtSession {
         } catch (error) {
           if (error instanceof OutboundError)
             throw new PublicCourtError('INVALID_RESPONSE', 'O documento do tribunal é grande demais para abrir pelo Orvya.');
-          throw new PublicCourtError(timeout.aborted ? 'TIMEOUT' : 'UNAVAILABLE');
+          throw timeout.aborted ? new PublicCourtError('TIMEOUT') : networkFailure(error);
         }
         return {
           status: 200,
@@ -353,7 +398,7 @@ export class CourtSession {
         } catch (error) {
           if (error instanceof OutboundError)
             throw new PublicCourtError('INVALID_RESPONSE', 'A imagem do CAPTCHA veio fora do formato.');
-          throw new PublicCourtError(timeout.aborted ? 'TIMEOUT' : 'UNAVAILABLE');
+          throw timeout.aborted ? new PublicCourtError('TIMEOUT') : networkFailure(error);
         }
         if (bytes.length === 0 || bytes.length > 512 * 1024)
           throw new PublicCourtError('INVALID_RESPONSE', 'A imagem do CAPTCHA veio fora do formato.');
@@ -371,13 +416,19 @@ export class CourtSession {
       } catch (error) {
         if (error instanceof PublicCourtError) throw error;
         if (timeout.aborted) throw new PublicCourtError('TIMEOUT');
-        throw new PublicCourtError('UNAVAILABLE');
+        throw networkFailure(error);
       }
       if (looksBlocked(response.status, text, response.headers)) throw new PublicCourtError('BLOCKED');
-      if (response.status >= 500) throw new PublicCourtError('UNAVAILABLE');
+      if (response.status >= 500) throw serverFailure(response.status);
       if (response.status === 404 && init.notFoundOn404) throw new PublicCourtError('NOT_FOUND');
       if (response.status >= 400 && !init.clientErrors)
         throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal recusou o pedido da consulta.');
+      if (
+        response.status === 200 &&
+        /^text\/html|^application\/xhtml/i.test(response.headers.get('content-type') ?? '') &&
+        looksUnavailable(text)
+      )
+        throw new PublicCourtError('UNAVAILABLE', 'O site do tribunal está instável ou em manutenção.');
       return {
         status: response.status,
         url: current.toString(),

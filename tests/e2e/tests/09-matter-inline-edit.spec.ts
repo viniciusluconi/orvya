@@ -386,9 +386,17 @@ test('financeiro compacto mantém tabelas e ações em celular sem cartões de t
   await page.setViewportSize({ width: 390, height: 900 });
   await openMatter(page);
   await page.getByLabel('Área do processo', { exact: true }).selectOption('financial');
-  await expect(page.getByRole('heading', { name: 'Valores do processo', exact: true })).toBeVisible();
+  // Sem a barra de abas (a área vem da lista), o título da seção aberta abre o menu das seções do financeiro.
+  const openSection = async (name: string) => {
+    await page.getByRole('button', { name: /^Seções do financeiro do processo/ }).click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+  };
+  await openSection('Valores do processo');
   await expect(page.getByRole('button', { name: 'Adicionar valor', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Lançamentos do escritório', exact: true })).toBeVisible();
+  await openSection('Lançamentos do escritório');
+  await expect(
+    page.getByRole('button', { name: 'Seções do financeiro do processo: Lançamentos do escritório', exact: true }),
+  ).toBeVisible();
   for (const label of [
     'Valor original total',
     'Valor corrigido total',

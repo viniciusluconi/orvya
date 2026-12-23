@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { ME_KEY } from '@/lib/auth';
+import { date, time } from '@/lib/format';
 import type { Cycle, PlanCardData } from './PlanCards';
 
 export interface PlanInvoice {
@@ -57,6 +58,30 @@ export interface SubscriptionView {
   openInvoice: PlanInvoice | null;
   overdueInvoice: PlanInvoice | null;
 }
+
+/** Dia civil em São Paulo, o fuso das cobranças da plataforma. */
+const billingDay = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+
+/**
+ * Data em que o cancelamento passa a valer: o fim do período pago ou do teste. Sem nada pela frente (assinatura em atraso,
+ * teste vencido), devolve `null`: o servidor encerra na hora. O período acaba quando o dia dele começa em São Paulo.
+ */
+export function cancelEnd({ subscription, tenant }: Pick<SubscriptionView, 'subscription' | 'tenant'>) {
+  const period = subscription?.currentPeriodEnd;
+  if (period && (Date.parse(period) > Date.now() || period.slice(0, 10) > billingDay())) return period;
+  const trial = subscription?.status === 'TRIAL' ? tenant.trialEndsAt : null;
+  return trial && Date.parse(trial) > Date.now() ? trial : null;
+}
+
+/** Renovação paga adiantada: o período gravado ainda vai começar e não é o atual. */
+export const periodAhead = (start?: string | null) => !!start && start.slice(0, 10) > billingDay();
+
+/** Momento em que o acesso termina: dia civil vale desde o começo dele; instante, na hora marcada. */
+export const accessEnd = (at: string) =>
+  at.length === 10 || /T00:00:00(\.0+)?Z$/.test(at)
+    ? `no começo do dia ${date(at)}`
+    : `em ${date(at)}, às ${time(at)}`;
 
 export function usePlans() {
   return useQuery({

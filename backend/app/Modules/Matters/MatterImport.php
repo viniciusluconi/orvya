@@ -7,6 +7,7 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
+use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\SheetReader;
@@ -30,7 +31,7 @@ class MatterImport
         'title' => ['titulo', 'título', 'apelido', 'nome do processo'],
     ];
 
-    public function __construct(private MatterWrites $writes, private MatterMonitoring $monitoring, private AuditService $audit) {}
+    public function __construct(private MatterWrites $writes, private MatterMonitoring $monitoring, private MatterAccess $access, private AuditService $audit) {}
 
     public function preview(?UploadFile $file): array
     {
@@ -79,13 +80,17 @@ class MatterImport
                 continue;
             }
             $seen[$cnj] = $line;
-            $existing = Matter::query()->where('cnjNumber', $cnj)->whereNull('deletedAt')->value('recordNumber');
-            if ($existing !== null) {
-                $errors[] = ['line' => $line, 'message' => "Processo já cadastrado (ficha $existing)"];
+            $existing = Matter::query()->where('cnjNumber', $cnj)->whereNull('deletedAt');
+            if ((clone $existing)->exists()) {
+                // Processo que a pessoa não vê: recusa sem dizer que ele existe nem mostrar a ficha.
+                $record = $existing->where($this->access->visibilityWhere())->value('recordNumber');
+                $errors[] = ['line' => $line, 'message' => $record === null
+                    ? 'Não foi possível cadastrar este processo. Fale com a coordenação do escritório.'
+                    : 'Processo já cadastrado (ficha '.Matters::formatMatterRecordNumber($record).')'];
 
                 continue;
             }
-            $document = Validators::onlyDigits($get('document'));
+            $document = Validators::cleanCpfCnpj($get('document'));
             if ($document !== '' && ! (strlen($document) === 11 && Validators::isValidCpf($document)) && ! (strlen($document) === 14 && Validators::isValidCnpj($document))) {
                 $errors[] = ['line' => $line, 'message' => 'CPF/CNPJ do cliente inválido'];
 

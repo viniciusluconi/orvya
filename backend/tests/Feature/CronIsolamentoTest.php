@@ -82,7 +82,8 @@ class CronIsolamentoTest extends TestCase
 
         $result = $this->jobsFor([$a->id, $b->id])->overdue(Carbon::parse(self::NOW));
 
-        $this->assertSame(['notified' => 2, 'failed' => 0], $result);
+        // O terceiro aviso é o do titular de B: a tarefa de quem não é do escritório está sem ninguém para receber.
+        $this->assertSame(['notified' => 3, 'failed' => 0], $result);
         $alerts = Alert::admin()->where('userId', $both->id)->where('title', 'Tarefas atrasadas')->get()->pluck('body', 'tenantId')->all();
         $this->assertSame([$a->id => 'Você possui 2 atividades atrasadas.', $b->id => 'Você possui 1 atividade atrasada.'], $alerts);
         $this->assertSame(0, Alert::admin()->where('userId', $onlyA->id)->count());

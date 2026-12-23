@@ -1,25 +1,26 @@
 # Assistente e Copilot no Orvya — migração do Assistente
 
-Documento da Etapa 1 (inventário e plano). Escrito em 08/12/2026. Referência de leitura:
-`/root/ref/chatwoot` (Chatwoot v4.20.3, clone raso oficial). Instalação alvo: `/root/orvya`
-(desenvolvimento, Docker, watcher que recompila e recarrega).
+Registro da migração feita em dezembro de 2026: descreve o código daquela data, não o de hoje. Escrito em
+08/12/2026, na Etapa 1 (inventário e plano), com o Chatwoot v4.20.3 como referência de leitura. O assistente que saiu
+aparece como "o nome antigo". O novo se chamava **Captain** também na tela; desde 17/12/2026 a tela diz **Assistente**, e
+o código, as rotas e as tabelas continuam `captain`.
 
 ---
 
 ## 0. O que o enunciado presume e o que o repositório mostra
 
-Seis pontos do pedido não correspondem ao estado do `/root/orvya` nem ao do Chatwoot. Em todos eles vale a regra do
+Seis pontos do pedido não correspondem ao estado do Orvya nem ao do Chatwoot. Em todos eles vale a regra do
 próprio pedido ("quando o Chatwoot depender de algo que não existe no Orvya, use o equivalente da
 stack atual"), e a escolha fica registrada aqui.
 
 | Pedido                                                                                                              | Realidade do repositório                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Decisão                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Portar "para TypeScript/Next.js/React", com "o SDK oficial da Anthropic em TypeScript"                              | O backend é **PHP 8.3 / Laravel** (`backend/app/Modules/<Modulo>`), com o **SDK oficial da Anthropic em PHP** já no `composer.json` (`anthropic-ai/sdk ^1.0`) e já em uso em `OfficeLlmClient`. Não há Next.js: o front é **React 19 + Vite + TanStack Query + react-router**, em `frontend/apps/web`                                                                                                                                                                                                                                                      | O núcleo é portado para **PHP/Laravel**, com o SDK PHP da Anthropic. Criar um serviço TypeScript paralelo só para o Assistente duplicaria autenticação, RLS multi‑tenant, permissões, fila e armazenamento. A cobertura exigida (mensagens, tool use, streaming, contagem de tokens) o SDK PHP já dá                                                   |
-| "O plano geral está em `/root/orvya/docs/plano.md`"                                                                 | Não existe `docs/` no repositório, nem `plano.md` em lugar nenhum                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Este documento passa a ser a referência da migração. `docs/plano.md` foi criado na Etapa 2 com o acompanhamento das etapas                                                                                                                                                                                                                          |
-| "Confirme que `https://app.orvya.net/` abre com o Assistente e o Copilot funcionando"                                  | `app.orvya.net` resolve para **179.198.98.94**, e este servidor é **187.77.254.73**: é outra máquina, a instalação de **produção**. O nginx deste host não serve esse domínio. A instalação de testes em `/root/orvya` responde em **`http://127.0.0.1:8088`**, com o nginx em modo HMR encaminhando para o Vite (`web-dev:5173`)                                                                                                                                                                                                                          | A conferência de cada etapa é feita em **`http://127.0.0.1:8088`**, que é a instalação de testes que o pedido manda editar. Publicar em produção é outra operação, fora do que foi pedido aqui, e não foi feita                                                                                                                                     |
-| "A página atual Assistente é substituída pela página Assistente"; "o módulo se chama Assistente"; pastas/tabelas `captain_*` | **Já está assim no código**: o módulo é `backend/app/Modules/Captain`, o front é `frontend/apps/web/src/modules/captain`, as tabelas são `Assistente*`, as rotas são `/api/v1/captain` e `/api/v1/superadmin/captain`. O que sobrou de "Assistente" é **texto de interface, prompts e comentários** (72 arquivos)                                                                                                                                                                                                                                                | A renomeação de código está feita. A Etapa 5 passa a ser **limpeza de texto** ("Assistente" → "Assistente" na interface, nos prompts e nos comentários) e **remoção da camada de motores**, não renomeação de pastas                                                                                                                                      |
+| "O plano geral está em `docs/plano.md`"                                                                 | Não existe `docs/` no repositório, nem `plano.md` em lugar nenhum                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Este documento passa a ser a referência da migração. `docs/plano.md` foi criado na Etapa 2 com o acompanhamento das etapas                                                                                                                                                                                                                          |
+| "Confirme que `https://app.orvya.net/` abre com o Assistente e o Copilot funcionando"                                  | `app.orvya.net` é a instalação de **produção**. A de testes responde em **`http://127.0.0.1:8088`**                                                                                                                                                                                                                          | A conferência de cada etapa é feita em **`http://127.0.0.1:8088`**, que é a instalação de testes que o pedido manda editar. Publicar em produção é outra operação, fora do que foi pedido aqui, e não foi feita                                                                                                                                     |
+| "A página atual do assistente antigo é substituída pela página Captain"; "o módulo se chama Captain"; pastas/tabelas `captain_*` | **Já está assim no código**: o módulo é `backend/app/Modules/Captain`, o front é `frontend/apps/web/src/modules/captain`, as tabelas são `Captain*`, as rotas são `/api/v1/captain` e `/api/v1/superadmin/captain`. O que sobrou do nome antigo é **texto de interface, prompts e comentários** (72 arquivos)                                                                                                                                                                                                                                                | A renomeação de código está feita. A Etapa 5 passa a ser **limpeza de texto** (nome antigo → "Captain" na interface, nos prompts e nos comentários) e **remoção da camada de motores**, não renomeação de pastas                                                                                                                                      |
 | "Pipeline de ingestão de documentos: upload/URL → extração de texto → **chunking** → embeddings → busca semântica"  | O Captain do Chatwoot **não tem tabela de trechos**. O `CrawlJob` grava o texto em `Document.content` (teto de 200 000 caracteres), o `ResponseBuilderJob` chama o `FaqGeneratorService`, que devolve `{"faqs":[{question,answer}]}`, e cada par vira uma linha de `AssistantResponse` com o `embedding` de `"#{question}: #{answer}"`. A busca é `nearest_neighbors(:embedding, …, distance: 'cosine').limit(5)` sobre essas FAQs. O `PaginatedFaqGeneratorService` (10 páginas por vez, 20 voltas) parte **a entrada do gerador**, não vetores guardados | Seguimos o Chatwoot: **não existe `CaptainChunk`**. O que é indexado e comparado é a FAQ. Isso corrige a seção 5.1 deste documento, escrita na Etapa 1 a partir do enunciado. É também o que faz a base ser revisável: a equipe aprova perguntas e respostas legíveis, não trechos cortados de um PDF                                               |
-| Design: Plus Jakarta Sans (peso ≤ 500), primária índigo, Material Symbols (600/200/48), grade de 12 colunas         | O app usa **Inter**, **azul** (`--identity-deep`, `#3D8EF7`; escala `--identity-primary-50…950`), **ícones Lucide** (traço, grade 24) e preset **shadcn**, com componentes no estilo do Chatwoot. Já existe identidade visual própria do Captain em `frontend/apps/web/src/styles/captain.css` (`--identity-captain-*` aponta para o azul primário, com degradê até o laranja `captain-orange`; ver `docs/identidade-visual/assistente-cores.md`). O `frontend/.design-sync/conventions.md` descreve Roboto/SF Symbols e está desatualizado em relação ao app                                                                                            | As telas novas usam o **design system real do app** (Inter, azul, Lucide, `captain.css`), que é o que "vestir com o design system do Orvya" significa na prática. Adotar Plus Jakarta Sans/índigo/Material Symbols faria as telas do Captain parecerem de outro produto dentro do próprio Orvya e quebraria a regra de não usar hex fora dos tokens |
+| Design: Plus Jakarta Sans (peso ≤ 500), primária índigo, Material Symbols (600/200/48), grade de 12 colunas         | O app usa **Inter**, **azul** (`--identity-deep`, `#3D8EF7`; escala `--identity-primary-50…950`), **ícones Lucide** (traço, grade 24) e preset **shadcn**, com componentes no estilo do Chatwoot. Já existe identidade visual própria do Captain em `frontend/apps/web/src/styles/captain.css` (`--identity-captain-*` aponta para o azul primário, com degradê próprio; as cores de hoje estão em `docs/identidade-visual/assistente-cores.md`). O `frontend/.design-sync/conventions.md` descreve Roboto/SF Symbols e está desatualizado em relação ao app                                                                                            | As telas novas usam o **design system real do app** (Inter, azul, Lucide, `captain.css`), que é o que "vestir com o design system do Orvya" significa na prática. Adotar Plus Jakarta Sans/índigo/Material Symbols faria as telas do Captain parecerem de outro produto dentro do próprio Orvya e quebraria a regra de não usar hex fora dos tokens |
 
 Nada disso muda o escopo funcional pedido: Assistente e Copilot com os mesmos conceitos, fluxos e
 nomes do Chatwoot, um único motor Anthropic com chave global, embeddings locais e remoção da camada
@@ -27,7 +28,7 @@ de motores antiga.
 
 ---
 
-## 1. Inventário do Assistente atual no Orvya (o "Assistente")
+## 1. Inventário do assistente anterior do Orvya
 
 ### 1.1 Backend — `backend/app/Modules/Captain` (4.885 linhas)
 
@@ -101,7 +102,7 @@ Postgres em uso: `postgres:16-alpine` — **sem pgvector**.
 - `modules/admin/CaptainTab.tsx` (415 linhas) + `AdminTabs.tsx`: Configurações › Assistente do escritório
 - `modules/superadmin/pages/captain/`: `CaptainPage.tsx`, `EngineTab.tsx` (**reescrito**),
   `TenantsTab.tsx`, `types.ts`
-- `layouts/superAdminNav.tsx` (rótulo "Assistente" → "Assistente"), `layouts/AppShell.tsx`,
+- `layouts/superAdminNav.tsx` (rótulo com o nome antigo → "Captain"), `layouts/AppShell.tsx`,
   `components/NavigationBreadcrumb.tsx`
 - `styles/captain.css`: identidade visual do Assistente (marca, nome em degradê, faixa quadriculada,
   cartão, chip) — **já pronta e reaproveitada**
@@ -146,18 +147,18 @@ especificações. **17 tabelas.**
 
 | Conceito                              | Chatwoot                                                                                                                                                                      | Observação                                                                                                                     |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Assistente**                        | `Assistente::Assistant` (`captain_assistants`): `config` JSONB, `response_guidelines`, `guardrails`                                                                              | Uma conta pode ter vários                                                                                                      |
-| **Documento**                         | `Assistente::Document` (`captain_documents`): `external_link`, `content`, `status`, `sync_status`, `last_synced_at`                                                              | Ingestão de URL e PDF, crawling (`SimplePageCrawlService`, `FirecrawlService`), sync agendado (`Documents::ScheduleSyncsJob`)  |
-| **Base de conhecimento / FAQ**        | `Assistente::AssistantResponse` (`captain_assistant_responses`): `question`, `answer`, **`embedding vector(1536)`**, `status` (approved/pending), `documentable` polimórfico     | Busca semântica: `has_neighbors :embedding, normalize: true` + `nearest_neighbors(:embedding, …, distance: 'cosine').limit(5)` |
-| **FAQ sugerida (fluxo de aprovação)** | `Assistente::FaqSuggestion` (`captain_faq_suggestions`, com índice ivfflat/cosine) e `Assistente::FaqObservation` (`captain_faq_observations`)                                      | Geradas das conversas (`Llm::ConversationFaqService`), aprovadas por `FaqSuggestionApprovalService`                            |
-| **Cenário**                           | `Assistente::Scenario` (`captain_scenarios`): `title`, `description`, `instruction`, `tools`                                                                                     | Sugestão de ferramentas por cenário (`ScenarioToolSuggestionService`)                                                          |
-| **Ferramenta customizada**            | `Assistente::CustomTool` (`captain_custom_tools`): `endpoint_url`, `http_method`, `auth_type`, `auth_config`, `param_schema`, `headers`, `request_template`, `response_template` | Mais catálogo de manifests (`ToolsManifest::{GithubSource,InstallService,Manifest}`)                                           |
-| **Servidor MCP**                      | `Assistente::McpServer` + `Assistente::McpTool` (`approved_definition`, `approved_digest`, `review_state`)                                                                          | Descoberta, aprovação por digest e verificação de mudanças (`Mcp::ToolChangeCheckJob`)                                         |
+| **Assistente**                        | `Captain::Assistant` (`captain_assistants`): `config` JSONB, `response_guidelines`, `guardrails`                                                                              | Uma conta pode ter vários                                                                                                      |
+| **Documento**                         | `Captain::Document` (`captain_documents`): `external_link`, `content`, `status`, `sync_status`, `last_synced_at`                                                              | Ingestão de URL e PDF, crawling (`SimplePageCrawlService`, `FirecrawlService`), sync agendado (`Documents::ScheduleSyncsJob`)  |
+| **Base de conhecimento / FAQ**        | `Captain::AssistantResponse` (`captain_assistant_responses`): `question`, `answer`, **`embedding vector(1536)`**, `status` (approved/pending), `documentable` polimórfico     | Busca semântica: `has_neighbors :embedding, normalize: true` + `nearest_neighbors(:embedding, …, distance: 'cosine').limit(5)` |
+| **FAQ sugerida (fluxo de aprovação)** | `Captain::FaqSuggestion` (`captain_faq_suggestions`, com índice ivfflat/cosine) e `Captain::FaqObservation` (`captain_faq_observations`)                                      | Geradas das conversas (`Llm::ConversationFaqService`), aprovadas por `FaqSuggestionApprovalService`                            |
+| **Cenário**                           | `Captain::Scenario` (`captain_scenarios`): `title`, `description`, `instruction`, `tools`                                                                                     | Sugestão de ferramentas por cenário (`ScenarioToolSuggestionService`)                                                          |
+| **Ferramenta customizada**            | `Captain::CustomTool` (`captain_custom_tools`): `endpoint_url`, `http_method`, `auth_type`, `auth_config`, `param_schema`, `headers`, `request_template`, `response_template` | Mais catálogo de manifests (`ToolsManifest::{GithubSource,InstallService,Manifest}`)                                           |
+| **Servidor MCP**                      | `Captain::McpServer` + `Captain::McpTool` (`approved_definition`, `approved_digest`, `review_state`)                                                                          | Descoberta, aprovação por digest e verificação de mudanças (`Mcp::ToolChangeCheckJob`)                                         |
 | **Ferramentas internas**              | `enterprise/lib/captain/tools` + `enterprise/app/services/captain/tools` (18 + 20 arquivos)                                                                                   | `SearchDocumentationService` é a busca semântica na base                                                                       |
-| **Playground**                        | `Assistente::Playground::{Configuration,Runner,RunDetails}` + `Playground::ResponseJob`                                                                                          | Roda o assistente como o Copilot rodaria                                                                                       |
+| **Playground**                        | `Captain::Playground::{Configuration,Runner,RunDetails}` + `Playground::ResponseJob`                                                                                          | Roda o assistente como o Copilot rodaria                                                                                       |
 | **Copilot (threads)**                 | `CopilotThread`, `CopilotMessage`, `CopilotRun`, `CopilotToolCall`, `CopilotActionItem`, `CopilotReviewFinding`                                                               | `TurnService`: `MAX_MODEL_CALLS = 20`, cada passo gravado no `run` — turno retomável. `status` inclui `awaiting_approval`      |
-| **Ações que gravam**                  | `Assistente::Copilot::Actions::*` (18 ações) + `Copilot::ActionJob` + `ApprovalExpiryJob`                                                                                        | Toda ação passa por aprovação explícita                                                                                        |
-| **Camada de LLM**                     | `Assistente::Llm::*` (21 serviços), `Llm::Config`, `config/llm.yml`, `Llm::FeatureRouter`, gem `agents` no runner do assistente; OpenAI em tudo                                  | Embeddings: `Assistente::Llm::EmbeddingService` → `text-embedding-3-small` (1536 dims)                                            |
+| **Ações que gravam**                  | `Captain::Copilot::Actions::*` (18 ações) + `Copilot::ActionJob` + `ApprovalExpiryJob`                                                                                        | Toda ação passa por aprovação explícita                                                                                        |
+| **Camada de LLM**                     | `Captain::Llm::*` (21 serviços), `Llm::Config`, `config/llm.yml`, `Llm::FeatureRouter`, gem `agents` no runner do assistente; OpenAI em tudo                                  | Embeddings: `Captain::Llm::EmbeddingService` → `text-embedding-3-small` (1536 dims)                                            |
 | **Limites e consumo**                 | `ConversationUsageBuilder`, `AssistantStatsBuilder`, drawer de consumo, paywall por recurso                                                                                   |                                                                                                                                |
 | **Permissões e telas**                | `enterprise/app/policies/captain/*`; rotas `dashboard/captain/{assistants,documents,responses,tools}`, `dashboard/copilot`, `dashboard/settings/{captain,copilot}`            | 202 componentes em `components-next/captain`                                                                                   |
 
@@ -224,11 +225,9 @@ Por quê:
 - TEI é o servidor de inferência oficial da Hugging Face para embeddings, mantido, com imagem de
   CPU publicada e API HTTP simples (`POST /embed`). Não entra dependência no `composer.json`: o
   backend fala HTTP com o container, como já fala com o `engine` e o `court-browser`.
-- A VPS tem **2 vCPU e ~3,3 GiB de RAM livres** (7,8 GiB no total, 4,5 GiB já em uso por Chatwoot,
-  Postgres, Redis, engine, court-browser e MinIO). `multilingual-e5-small` tem ~470 MB e roda
-  confortavelmente nesse espaço; `e5-base` (768 dims, ~1,1 GB) ficaria no limite e lento.
-  Se a VPS crescer, trocar para `e5-base` ou `BAAI/bge-m3` é mudar uma variável e reprocessar os
-  embeddings (a dimensão da coluna muda: migration nova).
+- `multilingual-e5-small` tem ~470 MB e roda em CPU, com pouca memória; `e5-base` (768 dims, ~1,1 GB) seria mais
+  lento. Trocar por `e5-base` ou `BAAI/bge-m3` é mudar uma variável e reprocessar os embeddings (a dimensão da coluna
+  muda: migration nova).
 - `multilingual-e5-small` é treinado em 100 idiomas e vai bem em português — o que importa para
   petições, publicações e documentos do escritório. Modelos só de inglês (incluindo os `bge-*-en`)
   ficariam piores no corpus real.
@@ -237,7 +236,8 @@ Por quê:
 
 Variáveis novas (nomes finais, como ficaram no `.env.example`): `EMBEDDINGS_URL`
 (padrão `http://embeddings:3500`), `EMBEDDINGS_MODEL` (padrão
-`intfloat/multilingual-e5-small`), `EMBEDDINGS_MEM_LIMIT` (padrão `1500m`) e `EMBEDDINGS_TIMEOUT`.
+`intfloat/multilingual-e5-small`) e `EMBEDDINGS_MEM_LIMIT` (padrão `1500m`). O tempo de espera (60 s)
+fica em `config/orvya.php`: `EMBEDDINGS_TIMEOUT` no `.env` não chega ao contêiner.
 A dimensão **não** é configurável por `.env`: ela é a da coluna `vector`, então fica fixa em
 `config/orvya.php` e só muda junto com uma migration.
 
@@ -263,7 +263,7 @@ A dimensão **não** é configurável por `.env`: ela é a da coluna `vector`, e
 6. **`.env`**: as 10 variáveis `CAPTAIN_*` de ChatGPT/CLI/ai-login listadas em 1.5.
    `ANTHROPIC_API_KEY` fica como alternativa à chave salva no painel.
 7. **Política**: a chave `providers` de `captain.office`; o `officeProvider` de `captain`.
-8. **Textos e prompts**: toda ocorrência de "Assistente" (72 arquivos), inclusive nos prompts de
+8. **Textos e prompts**: toda ocorrência do nome antigo (72 arquivos), inclusive nos prompts de
    sistema, nas mensagens de erro, nos rótulos da navegação e nos testes.
 9. **Dependências do `package.json`**: nenhuma fica sem uso com essa remoção (o `ai-login` é um
    serviço Node sem `package.json` próprio — usa só a biblioteca padrão e as CLIs instaladas na
@@ -271,7 +271,7 @@ A dimensão **não** é configurável por `.env`: ela é a da coluna `vector`, e
    `@chatwoot/captain-avatar` 0.2.0 em `frontend/apps/web` (MIT, do próprio Chatwoot, sem
    dependências de execução; o Vue é um par opcional, e o Orvya usa a API de TypeScript simples).
 
-Critério de aceite: `grep -ri captain /root/orvya --exclude-dir={node_modules,.git,vendor}` sem
+Critério de aceite: `grep -ri` do nome antigo (fora de `node_modules`, `.git` e `vendor`) sem
 resultado, e nenhuma ocorrência de `chatgpt`, `codex`, `ai-login` ou `setup-token` fora do
 `CHANGELOG.md`.
 
@@ -282,7 +282,7 @@ resultado, e nenhuma ocorrência de `chatgpt`, `codex`, `ai-login` ou `setup-tok
 Convenções do Orvya: tabelas em `PascalCase`, ids `TEXT` (cuid), `TIMESTAMPTZ(3)`,
 `createdAt`/`updatedAt`, **RLS por `tenantId`** com `FORCE ROW LEVEL SECURITY` e política
 `tenant_isolation`, mais `platform_admin_access` para o `orvya_admin`; `GRANT` explícito para
-`orvya_app`. Tudo também em `infra/postgres/rls.sql`.
+`orvya_app`. Tudo também em `backend/database/sql/rls.sql`.
 
 ### 5.1 Tabelas novas
 
@@ -383,7 +383,7 @@ do Assistente diz **quanto**.
 | 5   | **Ferramentas e execução**  | `CaptainCustomTool`, `CaptainMcpServer`, `CaptainMcpTool`, `CaptainRun`, `CaptainToolCall`; tool loop com execução retomável e aprovação explícita; ferramentas novas de Cálculos e Andamentos; Playground                                                                                                                                                                         |
 | 6   | **Painel admin**            | Assistente › Configurações (chave mascarada, Salvar, Testar, modelo), limites padrão, liga/desliga, consumo por escritório; recursos do plano Assistente em Planos                                                                                                                                                                                                                       |
 | 7   | **App do escritório**       | Telas de Assistentes, Documentos, FAQs, Cenários, Ferramentas e Playground; painel do Copilot com lista de threads; texto sem jargão técnico                                                                                                                                                                                                                                       |
-| 8   | **Limpeza**                 | "Assistente" → "Assistente" em interface, prompts, comentários e testes; `grep -ri captain` vazio                                                                                                                                                                                                                                                                                        |
+| 8   | **Limpeza**                 | Nome antigo → "Captain" em interface, prompts, comentários e testes; `grep -ri` do nome antigo vazio                                                                                                                                                                                                                                                                                        |
 | 9   | **Verificação**             | `typecheck`, `lint`, `prettier`, `build` e Pint; migrations no banco atual; rebuild do Postgres e subida do `embeddings`; conferência em `http://127.0.0.1:8088` (ver a correção de premissa na seção 0)                                                                                                                                                                           |
 | 10  | **Documentação**            | `docs/plano.md` e este documento atualizados; resumo final                                                                                                                                                                                                                                                                                                                         |
 
@@ -660,7 +660,7 @@ Tudo em `frontend/apps/web/src/modules/captain/knowledge/`, aberto em Configura�
 (administrador do escritório), com abas: **Assistentes**, **Documentos**, **Perguntas**,
 **Cenários**, **Ferramentas** e **Playground**. O painel do Copilot (a lista de conversas, o `@`
 para citar itens do escritório e o `/` das habilidades) já existia e passou a se chamar **Copilot**
-na tela, com o módulo mantendo o nome **Assistente**.
+na tela, com o módulo mantendo o nome **Captain**.
 
 | Decisão                                                                                                                              | Por quê                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
@@ -766,13 +766,8 @@ só apareceram lá.
 O guarda recusa IP literal de propósito, então um endereço numérico não serve no teste; e deixar o
 teste depender de DNS de verdade o torna frágil em qualquer ambiente fechado.
 
-**A publicação:** 2.5.0 no ar em app.orvya.net às 04:57 UTC de 09/12/2026, a partir do commit
-`67154c57`. O agente de versão recria todos os contêineres, então a imagem nova do Postgres (com
-pgvector) e o serviço `embeddings` subiram na mesma troca; o `ai-login`, que saiu do compose, foi
-removido como órfão. O `readyz` não depende do serviço de embeddings, de propósito: a primeira
-subida baixa o modelo e a publicação não pode ficar presa nisso. A chave do Claude já estava
-guardada em Super Admin › Assistente (a migration preserva o `apiKeyEnc`); o único dado perdido na
-produção foi o vínculo com o ChatGPT de um escritório, previsto pela decisão de ter um motor só.
+**A publicação:** a versão 2.5.0, de 09/12/2026, levou tudo ao ar. O `readyz` não depende do serviço de embeddings, de
+propósito: a primeira subida baixa o modelo, e a publicação não pode ficar presa nisso.
 
 ## 7. Itens sem equivalente direto, e a solução adotada
 

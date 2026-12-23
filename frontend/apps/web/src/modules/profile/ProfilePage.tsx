@@ -38,7 +38,7 @@ import {
   TIMEZONE_OPTIONS,
   type ProfileInput,
 } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { useOdsignEnabled } from '@/modules/odsign/api';
@@ -129,7 +129,7 @@ function IdentificationTab() {
       setPhotoV(Date.now());
       refreshMe();
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
   });
   const removePhoto = useMutation({
     mutationFn: () => api.del('/me/photo'),
@@ -297,17 +297,36 @@ function IdentificationTab() {
               )
             }
           />
-          <AccessRow
-            icon="key"
-            label="Senha"
-            value={<span aria-label="Senha definida">••••••••</span>}
-            hint="Ao alterar, as demais sessões são encerradas."
-            action={
-              <Button variant="outline" size="sm" aria-label="Alterar senha" onClick={() => setPw(true)}>
-                Alterar
-              </Button>
-            }
-          />
+          {/* Cadastro só com o Google ou só com a Apple: não há senha atual para informar na troca. */}
+          {me.user.hasPassword === false ? (
+            <AccessRow
+              icon="key"
+              label="Senha"
+              value={<span className="text-muted-foreground">Não definida</span>}
+              hint={`Você entra com ${[me.user.google && 'o Google', me.user.apple && 'a Apple'].filter(Boolean).join(' e ')}. O código para criar a senha vai por e-mail.`}
+              action={
+                !me.impersonation && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to="/forgot-password" state={{ email: me.user.email }} aria-label="Definir senha">
+                      Definir
+                    </Link>
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <AccessRow
+              icon="key"
+              label="Senha"
+              value={<span aria-label="Senha definida">••••••••</span>}
+              hint="Ao alterar, as demais sessões são encerradas."
+              action={
+                <Button variant="outline" size="sm" aria-label="Alterar senha" onClick={() => setPw(true)}>
+                  Alterar
+                </Button>
+              }
+            />
+          )}
           <GoogleLinkRow />
           <AppleLinkRow />
         </ul>
@@ -407,7 +426,7 @@ const PREFS: Pref[] = [
     key: 'financial',
     icon: 'dollar-sign',
     label: 'Financeiro',
-    hint: 'Faturas vencidas e honorários de êxito a cobrar quando o processo é encerrado.',
+    hint: 'Faturas vencidas, honorários de êxito a cobrar quando o processo é encerrado e, nas cobranças, valor alterado no provedor, estorno e contestação.',
     ...toggle('financial'),
   },
   {
@@ -421,7 +440,7 @@ const PREFS: Pref[] = [
     key: 'clientViewed',
     icon: 'eye',
     label: 'Cliente visualizou',
-    hint: 'Boleto ou fatura aberta, envelope do ODSign visualizado e documento baixado no Portal do Cliente.',
+    hint: 'Boleto ou fatura aberta (só nas contas do Asaas), envelope do ODSign visualizado e documento baixado no Portal do Cliente.',
     ...toggle('clientViewed'),
   },
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
@@ -457,7 +476,7 @@ const PREFS: Pref[] = [
     key: 'tasks',
     icon: 'user-check',
     label: 'Tarefas delegadas',
-    hint: 'Quando alguém delegar uma tarefa para você.',
+    hint: 'Tarefa delegada a você ou à sua equipe, recebida pela fila ou em que você foi envolvido, o lembrete dela e a conclusão da que você criou.',
     ...channel(['tasks']),
   },
   {

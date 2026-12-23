@@ -114,6 +114,47 @@ class ConsultationsTest extends TestCase
         $lawyer['client']->put("/consultations/$id/notes/inexistente", ['contentHtml' => '<p>x</p>'])->assertStatus(404);
     }
 
+    public function test_edicao_aberta_antes_nao_desfaz_o_vinculo_com_o_processo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        ['body' => $cons, 'contact' => $contact] = $this->consultation($t);
+        $url = "/consultations/{$cons['id']}";
+        $opened = $t['client']->get($url)->json();
+        $this->assertNotEmpty($opened['version'] ?? null);
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Sigiloso', 'visibility' => 'PRIVATE', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $body = ['clientIds' => [$contact->id], 'subject' => $opened['subject']];
+        $colleague = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER')['client'];
+
+        // Outra pessoa vincula o atendimento enquanto o formulário está aberto.
+        $linked = $t['client']->put($url, $body + ['matterId' => $matter->id], ['If-Match' => $opened['version']])->assertOk()->json();
+        $this->assertNotSame($opened['version'], $linked['version']);
+        $t['client']->put($url, ['subject' => 'Inventário corrigido'] + $body + ['matterId' => null], ['If-Match' => $opened['version']])
+            ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertSame([$matter->id, $opened['subject']], array_values(Consultation::admin()->find($cons['id'])->only(['matterId', 'subject'])));
+        $colleague->get($url)->assertStatus(404);
+
+        // Registro novo, espera e etiqueta não mudam o que o formulário edita: a versão continua valendo.
+        $t['client']->post("$url/notes", ['contentHtml' => '<p>Segundo</p>'])->assertStatus(201)->assertJsonPath('version', $linked['version']);
+        $t['client']->put("$url/waiting", ['waitingOn' => 'CLIENT'])->assertOk()->assertJsonPath('version', $linked['version']);
+        $t['client']->put($url, ['subject' => 'Inventário corrigido'] + $body + ['matterId' => $matter->id], ['If-Match' => $linked['version']])->assertOk();
+        // Sem o cabeçalho (aplicativos já instalados), grava como antes.
+        $t['client']->put($url, ['subject' => 'Inventário'] + $body + ['matterId' => $matter->id])->assertOk()->assertJsonPath('subject', 'Inventário');
+    }
+
+    public function test_registro_alterado_por_outra_pessoa_nao_e_gravado_por_cima(): void
+    {
+        $t = $this->createTenantWithOwner();
+        ['body' => $cons] = $this->consultation($t);
+        $note = $cons['notes'][0];
+        $url = "/consultations/{$cons['id']}/notes/{$note['id']}";
+        $this->assertNotEmpty($note['version'] ?? null);
+        $saved = $t['client']->put($url, ['contentHtml' => '<p>Primeiro, com o valor</p>'], ['If-Match' => $note['version']])->assertOk()->json('notes.0');
+        $t['client']->put($url, ['contentHtml' => '<p>Outro texto</p>'], ['If-Match' => $note['version']])->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertSame('<p>Primeiro, com o valor</p>', ConsultationNote::admin()->find($note['id'])->contentHtml);
+        $t['client']->put($url, ['contentHtml' => '<p>Outro texto</p>'], ['If-Match' => $saved['version']])->assertOk();
+        $t['client']->put($url, ['contentHtml' => '<p>Pelo aplicativo</p>'])->assertOk();
+    }
+
     public function test_lista_filtra_por_texto_periodo_e_processo(): void
     {
         $t = $this->createTenantWithOwner();

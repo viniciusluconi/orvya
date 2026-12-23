@@ -3,6 +3,7 @@
 namespace App\Modules\Captain\Knowledge;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Models\CaptainAssistant;
@@ -73,7 +74,7 @@ class ResponseService
         $term = isset($filters['q']) ? trim((string) $filters['q']) : '';
         if ($term !== '') {
             $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
-            $q->where(static fn ($w) => $w->where('question', 'ilike', $like)->orWhere('answer', 'ilike', $like));
+            $q->where(static fn ($w) => $w->whereRaw(Db::textLike('question'), [$like])->orWhereRaw(Db::textLike('answer'), [$like]));
         }
         $total = (clone $q)->count();
         $page = max(1, (int) ($filters['page'] ?? 1));

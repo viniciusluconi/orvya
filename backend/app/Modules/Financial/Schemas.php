@@ -2,6 +2,7 @@
 
 namespace App\Modules\Financial;
 
+use App\Core\Shared\Dates;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Support\Js;
 use App\Core\Validation\IssueCollector;
@@ -48,7 +49,7 @@ final class Schemas
 
     private static function fKeepDate(): Schema
     {
-        return Z::union([Common::isoDate(), Z::literal(''), Z::null()])->optional()->transform(self::keep(...));
+        return Z::union([self::fDate(), Z::literal(''), Z::null()])->optional()->transform(self::keep(...));
     }
 
     private static function fReq(): Schema
@@ -56,14 +57,15 @@ final class Schemas
         return Z::string('Obrigatório')->min(1, 'Obrigatório');
     }
 
+    /** Data com ano possível: "0026-12-10" é data válida, mas só nasce de erro de digitação. */
     private static function fDate(): Schema
     {
-        return Common::isoDate();
+        return Common::isoDate()->refine(static fn ($v) => ! Dates::isValidISODate($v) || strcmp($v, '1900') >= 0, 'Data inválida');
     }
 
     private static function fOptDate(): Schema
     {
-        return Z::union([Common::isoDate(), Z::literal(''), Z::null()])->optional()->transform(static fn ($v) => Js::truthy($v) ? $v : null);
+        return Z::union([self::fDate(), Z::literal(''), Z::null()])->optional()->transform(static fn ($v) => Js::truthy($v) ? $v : null);
     }
 
     private static function fMoney(): Schema

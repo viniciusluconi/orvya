@@ -6,7 +6,8 @@ use App\Modules\Captain\Tools\ToolApprovalRequired;
 
 /**
  * Motor falso dos testes: nenhum teste chama a API paga. `$script` é a lista de respostas, uma por chamada; cada uma
- * pode pedir ferramentas (`tools` = [[nome, entrada]], executadas antes do texto) ou falhar (`throw` = [kind, mensagem]).
+ * pode pedir ferramentas (`tools` = [[nome, entrada]], executadas antes do texto) ou falhar (`throw` = [kind, mensagem];
+ * com `tools`, depois delas, com o gasto e a conversa até ali, como o motor de verdade).
  * Com `$onEvent`, avisa cada ferramenta e manda o texto em trechos (palavra a palavra), como o streaming de verdade.
  *
  * Uma ferramenta que pede confirmação ({@see ToolApprovalRequired}) pausa aqui como no motor de verdade: a resposta
@@ -49,7 +50,7 @@ class FakeOfficeLlm implements OfficeLlm
         }
         $this->calls[] = ['apiKey' => $apiKey, 'model' => $model, 'effort' => $effort, 'system' => $system, 'messages' => $messages, 'tools' => array_column($tools, 'name'), 'descriptions' => array_column($tools, 'description', 'name'), 'maxTokens' => $maxTokens];
         $step = array_shift($this->script) ?? ['text' => 'ok'];
-        if (isset($step['throw'])) {
+        if (isset($step['throw']) && ! isset($step['tools'])) {
             throw new OfficeLlmException($step['throw'][0], $step['throw'][1]);
         }
         $used = [];
@@ -72,6 +73,12 @@ class FakeOfficeLlm implements OfficeLlm
             }
             $this->toolResults[] = ['name' => $name, 'input' => $input, 'result' => $result];
             $results[] = ['type' => 'tool_result', 'tool_use_id' => $callId, 'content' => is_string($result) ? $result : (string) json_encode($result, JSON_UNESCAPED_UNICODE)];
+        }
+        if (isset($step['throw'])) {
+            $e = new OfficeLlmException($step['throw'][0], $step['throw'][1]);
+            $e->usage = ['inputTokens' => 100, 'outputTokens' => 20];
+            $e->transcript = [...$messages, ['role' => 'assistant', 'content' => $assistantContent], ['role' => 'user', 'content' => $results]];
+            throw $e;
         }
         if ($pending !== []) {
             return [

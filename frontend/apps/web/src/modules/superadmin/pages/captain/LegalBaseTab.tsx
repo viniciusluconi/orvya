@@ -18,7 +18,7 @@ import {
   COLUMN_WIDTH,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { useSaPerms } from '../../ui';
 
@@ -38,6 +38,19 @@ interface LegalVersion {
   warnings: string[];
   activatedAt: string | null;
   createdAt: string;
+  /** O que cada uso deixaria de levar, com os orçamentos atuais. */
+  leftOut?: LeftOut[];
+}
+
+type Budget = 'budget' | 'deepBudget' | 'triageBudget';
+
+interface LeftOut {
+  use: string;
+  setting: Budget;
+  budget: number;
+  /** Orçamento em que todas as seções do uso cabem. */
+  needed: number;
+  sections: string[];
 }
 
 interface LegalSettings {
@@ -82,6 +95,46 @@ interface Preview {
 const KEY = ['sa', 'captain', 'legal-base'] as const;
 const PATH = '/superadmin/captain/legal-base';
 const num = (n: number) => n.toLocaleString('pt-BR');
+const BUDGET_LABEL: Record<Budget, string> = {
+  budget: 'Pergunta comum',
+  deepBudget: 'Análise profunda',
+  triageBudget: 'Triagem de publicações',
+};
+
+/** As seções que não cabem nos orçamentos atuais, por uso, e o orçamento que resolve. */
+function LeftOutList({ items }: { items: LeftOut[] }) {
+  const raise = (Object.keys(BUDGET_LABEL) as Budget[]).flatMap((k) => {
+    const needed = Math.max(0, ...items.filter((i) => i.setting === k).map((i) => i.needed));
+    return needed ? [`${BUDGET_LABEL[k]} em pelo menos ${num(needed)}`] : [];
+  });
+  return (
+    <>
+      <ul className="m-0 list-disc pl-5">
+        {items.map((i) => (
+          <li key={i.use}>
+            {i.use}: {i.sections.join('; ')}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 mb-0">
+        Para levar tudo, deixe {raise.join(' e ')} em “Quanto da base vai em cada pergunta”.
+      </p>
+    </>
+  );
+}
+
+/** Texto da confirmação de ativar ou voltar: a pessoa sabe antes o que o Assistente deixa de levar. */
+function activationMessage(v: LegalVersion) {
+  const when = 'Vale a partir da próxima pergunta, em todos os escritórios.';
+  if (!v.leftOut?.length) return when;
+  return (
+    <>
+      <p className="mt-0 mb-2">{when}</p>
+      <p className="mt-0 mb-1 font-medium">Com os orçamentos atuais, estas seções ficam de fora:</p>
+      <LeftOutList items={v.leftOut} />
+    </>
+  );
+}
 
 /**
  * Super Admin › Assistente › Base jurídica: a base comum a todos os escritórios. Versão ativa, envio de uma versão nova
@@ -135,7 +188,7 @@ function ActiveCard({
       !previous ||
       !(await confirm({
         title: `Voltar para a versão ${previous.version}?`,
-        message: 'Vale a partir da próxima pergunta, em todos os escritórios.',
+        message: activationMessage(previous),
         confirmLabel: 'Voltar',
       }))
     )
@@ -173,6 +226,11 @@ function ActiveCard({
           />
         ) : (
           <Banner tone="warning">Sem versão ativa, o Assistente responde sem a base jurídica.</Banner>
+        )}
+        {!!active?.leftOut?.length && (
+          <Banner tone="warning" title="Com os orçamentos atuais, estas seções ficam de fora:">
+            <LeftOutList items={active.leftOut} />
+          </Banner>
         )}
         <div className="flex flex-wrap gap-2">
           {active && (
@@ -214,7 +272,7 @@ function UploadCard() {
       setPreview(await api.upload<Preview>(`${PATH}/preview`, form(f)));
     } catch (e) {
       setPreview(null);
-      toast.error(errorMessage(e));
+      toast.error(fileErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -230,7 +288,7 @@ function UploadCard() {
       setPreview(null);
       setBaseDate('');
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(fileErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -380,7 +438,7 @@ function VersionsCard({ versions, onView }: { versions: LegalVersion[]; onView: 
     if (
       !(await confirm({
         title: `Ativar a versão ${v.version}?`,
-        message: 'Vale a partir da próxima pergunta, em todos os escritórios.',
+        message: activationMessage(v),
         confirmLabel: 'Ativar',
       }))
     )
@@ -469,7 +527,7 @@ function BudgetCard({ settings, defaults }: { settings: LegalSettings; defaults:
   const [draft, setDraft] = useState(settings);
   const [saving, setSaving] = useState(false);
   useEffect(() => setDraft(settings), [settings]);
-  const field = (k: 'budget' | 'deepBudget' | 'triageBudget', label: string, hint: string) => (
+  const field = (k: Budget, label: string, hint: string) => (
     <Field label={label} htmlFor={`legal-${k}`} hint={`${hint} Padrão: ${num(defaults[k])}.`}>
       <TextInput
         id={`legal-${k}`}
@@ -508,9 +566,9 @@ function BudgetCard({ settings, defaults }: { settings: LegalSettings; defaults:
           pela busca, até o limite de tokens abaixo. Mais tokens custam mais créditos por pergunta.
         </p>
         <div className="grid gap-3 md:grid-cols-3">
-          {field('budget', 'Pergunta comum', 'Tokens de trechos.')}
-          {field('deepBudget', 'Análise profunda', 'Tokens de trechos.')}
-          {field('triageBudget', 'Triagem de publicações', 'Tokens de trechos.')}
+          {field('budget', BUDGET_LABEL.budget, 'Tokens de trechos.')}
+          {field('deepBudget', BUDGET_LABEL.deepBudget, 'Tokens de trechos.')}
+          {field('triageBudget', BUDGET_LABEL.triageBudget, 'Tokens de trechos.')}
         </div>
         <Switch
           checked={draft.deepFull}

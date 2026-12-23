@@ -26,6 +26,7 @@ use App\Modules\Reports\ReportData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\ApiClient;
 use Tests\TestCase;
 
 class ActivitiesTest extends TestCase
@@ -132,7 +133,7 @@ class ActivitiesTest extends TestCase
         $this->assertSame('2026-11-20', $r->json('dueDate'));
         $this->assertSame($matter->id, $r->json('breadcrumbs.0.id'));
         $this->assertSame('LAWSUIT', $r->json('breadcrumbs.0.type'));
-        $parties = [['contactName' => 'Ana Silva', 'roleName' => 'Autor'], ['contactName' => 'Banco Alfa', 'roleName' => 'Réu']];
+        $parties = [['contactName' => 'Ana Silva', 'roleName' => 'Autor', 'pole' => 'ACTIVE'], ['contactName' => 'Banco Alfa', 'roleName' => 'Réu', 'pole' => 'PASSIVE']];
         $this->assertSame($parties, $r->json('matter.parties'));
         $this->assertSame($parties, $c->get('/activities/'.$r->json('id'))->json('matter.parties'));
     }
@@ -272,6 +273,23 @@ class ActivitiesTest extends TestCase
         $auto->put("/activities/$dl", $this->catalogTitle($auto, 'DEADLINE', 'Delegado (ajustado)'))->assertStatus(200);
         $auto->post("/activities/$dl/complete")->assertStatus(200);
         $auto->del("/activities/$dl")->assertStatus(403);
+    }
+
+    public function test_autonomo_conclui_a_tarefa_e_o_evento_que_criou_para_outra_pessoa(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $auto] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        ['client' => $sup] = $this->addMember($tenant->id, 'SUPERVISED_LAWYER');
+        $nova = fn (ApiClient $quem, string $tipo) => $quem->post('/activities', $this->catalogTitle($quem, $tipo, 'Para outra pessoa') + ['responsibleId' => $c->userId]
+            + ($tipo === 'TASK' ? ['taskListId' => $this->defaultList($c)] : ($tipo === 'EVENT' ? ['startAt' => '2026-12-01T12:00:00.000Z', 'endAt' => '2026-12-01T13:00:00.000Z'] : ['dueDate' => '2026-12-01'])))->assertStatus(201)->json('id');
+        foreach (['TASK', 'EVENT'] as $tipo) {
+            $id = $nova($auto, $tipo);
+            $this->assertTrue($auto->get("/activities/$id")->json('permissions.canComplete'), $tipo);
+            $auto->post("/activities/$id/complete")->assertStatus(200);
+        }
+        // O prazo segue só com quem responde por ele; o advogado supervisionado conclui só onde é responsável ou envolvido.
+        $auto->post('/activities/'.$nova($auto, 'DEADLINE').'/complete')->assertStatus(403);
+        $sup->post('/activities/'.$nova($sup, 'TASK').'/complete')->assertStatus(403);
     }
 
     public function test_coordenador_edita_conclui_e_exclui_de_qualquer_pessoa(): void
@@ -845,7 +863,7 @@ class ActivitiesTest extends TestCase
         $this->assertCount(1, $records);
         $this->assertSame([
             ['Tipo', 'Audiência'], ['Título', 'Audiência de Conciliação'], ['Início', '08/10/2026, 16:02'], ['Responsável', $user->name], ['Processo', 'Título resumido'], ['Status', 'Atrasada'],
-        ], array_values(array_filter($records[0]['items'], static fn (array $item) => $item[0] !== 'Fim')));
+        ], array_values(array_filter($records[0]['items'], static fn (array $item) => ! in_array($item[0], ['Fim', 'Encerrada em', 'Encerrada por', 'Resultado ou motivo'], true))));
     }
 
     // ---------------- Anexos ----------------
@@ -1053,7 +1071,9 @@ class ActivitiesTest extends TestCase
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $w = $c->post('/workflows', ['title' => 'Modelo', 'steps' => [['title' => '  Protocolar  ', 'days' => 1]]])->json('id');
         $d = $c->post('/activities', $this->catalogTitle($c, 'DEADLINE', 'Contestação') + ['dueDate' => '2027-02-10', 'responsibleId' => $user->id])->json('id');
-        $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk();
+        $first = $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk()->json('ids.0');
+        // Com a primeira em aberto, a repetição é recusada (Lote03AtividadesTest).
+        $c->post("/activities/$first/complete")->assertOk();
         $c->post("/activities/$d/apply-workflow", ['workflowId' => $w])->assertOk();
         $this->assertSame(['Protocolar'], array_column($c->get('/activity-title-items/TASK')->json(), 'name'));
         $this->assertSame(2, Activity::admin()->where('tenantId', $tenant->id)->where('title', 'Protocolar')->whereNotNull('titleItemId')->count());

@@ -11,6 +11,7 @@ use DOMDocument;
 use DOMNode;
 use DOMText;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -71,7 +72,8 @@ class DocumentSource
         try {
             $bytes = Crypto::decryptBuffer($this->storage->getBuffer($key));
         } catch (Throwable $e) {
-            throw Errors::upstream('Não foi possível ler o arquivo do documento: '.$e->getMessage());
+            Log::warning('Assistente: o arquivo do documento não pôde ser lido', ['documento' => $d->id, 'mensagem' => $e->getMessage()]);
+            throw Errors::upstream('Não foi possível ler o arquivo do documento. Envie-o de novo.');
         }
         if ($d->mimeType === self::UPLOAD_PDF_TYPE) {
             // O PDF vai inteiro ao modelo; o texto guardado é só o nome, para a tela.
@@ -91,10 +93,15 @@ class DocumentSource
                 ->withOptions(['allow_redirects' => ['max' => 3, 'strict' => true, 'referer' => false, 'protocols' => ['http', 'https']]])
                 ->get($url);
         } catch (Throwable $e) {
-            throw Errors::upstream('Não foi possível abrir o endereço: '.$e->getMessage());
+            Log::warning('Assistente: a página da base de conhecimento não abriu', ['endereco' => $url, 'mensagem' => $e->getMessage()]);
+            throw Errors::upstream('Não foi possível abrir o endereço. Confira se a página está no ar e tente de novo.');
         }
         if (! $r->successful()) {
-            throw Errors::upstream('O endereço respondeu HTTP '.$r->status().'.');
+            throw Errors::upstream(match (true) {
+                in_array($r->status(), [404, 410], true) => 'A página não existe mais nesse endereço. Confira o endereço.',
+                in_array($r->status(), [401, 403], true) => 'A página não permite a leitura por outros sistemas. Cole o texto dela.',
+                default => 'A página não abriu agora. Tente de novo mais tarde.',
+            });
         }
         $body = $r->body();
         if (strlen($body) > self::MAX_DOWNLOAD) {

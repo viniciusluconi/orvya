@@ -40,6 +40,9 @@ final class OfficeChatLive
     /** A mensagem desta resposta já foi gravada: se sumir, foi excluída. */
     public bool $stored = false;
 
+    /** Chaves dos arquivos que já estão na mensagem gravada: quem a apagar cuida deles. @var list<string> */
+    public array $kept = [];
+
     private ?string $reason = null;
 
     private bool $ended = false;

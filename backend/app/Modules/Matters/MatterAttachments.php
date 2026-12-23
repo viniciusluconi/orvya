@@ -37,7 +37,7 @@ class MatterAttachments
             $cursor = Matter::query()->where('id', $cursor)->first(['parentMatterId'])?->parentMatterId;
         }
         MatterRows::updateMatter($childId, ['parentMatterId' => $parentId]);
-        $this->audit->log(['action' => 'matter.attach', 'entity' => 'Matter', 'entityId' => $childId, 'after' => ['parentMatterId' => $parentId]]);
+        $this->audit->log(['action' => 'matter.attach', 'entity' => 'Matter', 'entityId' => $childId, 'before' => ['parentMatterId' => $child->parentMatterId], 'after' => ['parentMatterId' => $parentId]]);
 
         return $this->details->get($parentId);
     }
@@ -49,7 +49,7 @@ class MatterAttachments
             throw Errors::rule('MATTER_NOT_ATTACHED', 'Este processo não está apensado a outro.');
         }
         MatterRows::updateMatter($id, ['parentMatterId' => null]);
-        $this->audit->log(['action' => 'matter.detach', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['parentMatterId' => $m->parentMatterId]]);
+        $this->audit->log(['action' => 'matter.detach', 'entity' => 'Matter', 'entityId' => $id, 'before' => ['parentMatterId' => $m->parentMatterId], 'after' => ['parentMatterId' => null]]);
 
         return $this->details->get($id);
     }

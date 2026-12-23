@@ -62,9 +62,9 @@ class ActivitiesController extends Controller
         return $this->svc->createRecord($this->body(Schemas::activityRecord()));
     }
 
-    public function updateRecord(string $id)
+    public function updateRecord(Request $request, string $id)
     {
-        return $this->svc->updateRecord($id, $this->body(Schemas::activityRecord()));
+        return $this->svc->updateRecord($id, $this->body(Schemas::activityRecord()), $request->header('if-match'));
     }
 
     public function detail(string $id)
@@ -99,6 +99,7 @@ class ActivitiesController extends Controller
         $uploads = self::uploads($request);
         $b = $this->body(Schemas::activityComplete());
         if ($uploads !== []) {
+            $this->svc->assertCanClose($id, 'DONE', $b['result'] ?? null);
             $this->attachments->upload($id, $uploads, ['completing' => true, 'key' => $request->header('idempotency-key')]);
         }
 
@@ -118,6 +119,7 @@ class ActivitiesController extends Controller
         $uploads = self::uploads($request);
         $b = $this->body(Schemas::activityCancel());
         if ($uploads !== []) {
+            $this->svc->assertCanClose($id, 'CANCELED', $b['result'] ?? null);
             $this->attachments->upload($id, $uploads, ['completing' => true, 'key' => $request->header('idempotency-key')]);
         }
 

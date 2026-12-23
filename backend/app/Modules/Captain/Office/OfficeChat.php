@@ -127,7 +127,7 @@ class OfficeChat
         'publicacoes' => [
             'label' => 'Triagem de publicações', 'group' => 'Processos e agenda', 'description' => 'O que cada publicação nova pede, a urgência e o prazo calculado.',
             'mention' => 'publication', 'placeholder' => 'Cite uma publicação com @ ou peça a triagem do dia', 'needs' => 'publications',
-            'prompt' => 'Com uma publicação citada ou aberta na tela, faça a triagem dela. Sem nenhuma, liste as não tratadas dos últimos 3 dias (listar_publicacoes). Para cada uma: processo, o que pede em uma linha e a urgência. Quando houver prazo, calcule o vencimento com calcular_prazo (a data da publicação, marco "publicacao") e proponha o prazo com propor_atividade. Não proponha prazo sem base no texto.',
+            'prompt' => 'Com uma publicação citada ou aberta na tela, faça a triagem dela. Sem nenhuma, liste as não tratadas dos últimos 3 dias (listar_publicacoes). Para cada uma: processo, o que pede em uma linha e a urgência. Quando houver prazo, calcule o vencimento com calcular_prazo (a data e o marco que a publicação traz) e proponha o prazo com propor_atividade. Não proponha prazo sem base no texto.',
         ],
         'audiencia' => [
             'label' => 'Preparar audiência', 'group' => 'Processos e agenda', 'description' => 'Roteiro, perguntas, documentos e checklist do dia.',
@@ -167,7 +167,7 @@ class OfficeChat
         'prazo' => [
             'label' => 'Calcular prazo', 'group' => 'Cálculos e organização', 'description' => 'Vencimento em dias úteis com os feriados do escritório (CPC, arts. 219, 220 e 224).',
             'mention' => null, 'placeholder' => 'Ex.: 15 dias úteis a partir da publicação de 02/12', 'needs' => null,
-            'prompt' => 'Calcule com calcular_prazo (se faltar a data ou o número de dias, pergunte; padrão: dias úteis, marco "publicacao"). Mostre o vencimento com o dia da semana, o início da contagem e o fundamento, e ofereça criar o prazo com propor_atividade.',
+            'prompt' => 'Calcule com calcular_prazo (se faltar a data ou o número de dias, pergunte; padrão: dias úteis, marco "publicacao"; se a data for de uma publicação do Orvya, o marco que ela traz). Mostre o vencimento com o dia da semana, o início da contagem e o fundamento, e ofereça criar o prazo com propor_atividade.',
         ],
         'tarefas' => [
             'label' => 'Transformar em tarefas', 'group' => 'Cálculos e organização', 'description' => 'Providências com data viram prazos, tarefas e compromissos para conferir.',
@@ -196,7 +196,7 @@ class OfficeChat
      *
      * @var array<string, list<string>>
      */
-    private const LEGAL_PINS = [
+    public const LEGAL_PINS = [
         'prazo' => ['4.1', '4.2', '4.4'],
         'publicacoes' => ['4.1', '4.2', '2.10'],
         'minuta' => ['5.3', '6.1', '6.11', '6.12'],
@@ -206,6 +206,9 @@ class OfficeChat
         'pesquisa' => ['10.1', '10.2', '10.3', '10.6'],
         'resumo' => ['2.3', 'Anexo A'],
     ];
+
+    /** As da análise profunda, antes das da habilidade. @var list<string> */
+    public const DEEP_PINS = ['2.12', '2.4'];
 
     /** Para os testes: diz se a pessoa pediu para parar (padrão: OfficeChatLive::stopReason). */
     public static ?Closure $aborted = null;
@@ -367,10 +370,28 @@ class OfficeChat
         $files = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'USER')->pluck('parts')->all();
         // Arquivos gerados pelo Assistente na conversa (os salvos nos documentos têm cópia própria e ficam).
         $generated = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'ASSISTANT')->pluck('proposals')
-            ->flatMap(static fn ($p) => array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], OfficeDocuments::keys($p)))->all();
+            ->flatMap(static fn ($p) => OfficeDocuments::keys($p))->all();
         OfficeChatLive::stop($chat->id, OfficeChatLive::DISCARD);
         $chat->delete();
-        $this->attachments->remove([...$files, ...$generated]);
+        $this->attachments->remove($files);
+        $this->dropFiles($generated);
+    }
+
+    /**
+     * A resposta que não vai ser guardada: saem os arquivos que ela gerou. Refeita (`$gone` falso), os que já estavam na
+     * mensagem gravada passaram para a resposta nova.
+     *
+     * @param  list<array<string, mixed>>  $proposals
+     */
+    private function discard(OfficeChatLive $live, array $proposals, bool $gone): void
+    {
+        $this->dropFiles($gone ? OfficeDocuments::keys($proposals) : array_diff(OfficeDocuments::keys($proposals), $live->kept));
+    }
+
+    /** @param array<string> $keys */
+    private function dropFiles(array $keys): void
+    {
+        $this->attachments->remove(array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], array_values($keys)));
     }
 
     private static function like(string $q): string
@@ -381,11 +402,6 @@ class OfficeChat
     private static function unaccent(string $column): string
     {
         return 'f_unaccent(lower("'.$column.'")) LIKE f_unaccent(lower(?))';
-    }
-
-    private static function secretMatterIds(): Closure
-    {
-        return static fn ($q) => $q->select('id')->from('Matter')->where('judicialSecrecy', true);
     }
 
     /**
@@ -413,15 +429,15 @@ class OfficeChat
                     ->limit($limit)->get(['id', 'name', 'nickname', 'isClient', 'kind'])
                     ->map(static fn (Contact $c) => ['type' => 'contact', 'id' => $c->id, 'label' => $c->name, 'sublabel' => implode(' · ', array_filter([$c->isClient ? 'Cliente' : 'Contato', $c->kind === 'COMPANY' ? 'Pessoa jurídica' : null, $c->nickname]))])->all(),
                 'activity' => Activity::query()->whereNull('deletedAt')->whereIn('type', array_keys(OfficeCopilot::ACTIVITY_TYPES))->where(ActivityUtils::visibleActivityWhere($member))
-                    ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()))
+                    ->where(OfficeSecrecy::openItems())
                     ->when($term !== '', static fn ($w) => $w->whereRaw(self::unaccent('title'), [self::like($term)])->orderByRaw('coalesce("dueDate", "startAt") desc nulls last'),
-                        static fn ($w) => $w->where('status', 'OPEN')->where(static fn ($x) => $x->where('dueDate', '>=', Carbon::now(OfficeContext::TZ)->toDateString())->orWhere('startAt', '>=', Carbon::now()->startOfDay()))->orderByRaw('coalesce("dueDate", "startAt") asc'))
+                        static fn ($w) => $w->where('status', 'OPEN')->where(static fn ($x) => $x->where('dueDate', '>=', Carbon::now(OfficeContext::TZ)->toDateString())->orWhere('startAt', '>=', Carbon::now(OfficeContext::TZ)->startOfDay()->utc()))->orderByRaw('coalesce("dueDate", "startAt") asc'))
                     ->with('matter:id,title')->limit($limit)->get(['id', 'type', 'title', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'status'])
                     ->map(static fn (Activity $a) => ['type' => 'activity', 'id' => $a->id, 'label' => $a->title, 'sublabel' => implode(' · ', array_filter([
                         ucfirst(OfficeCopilot::ACTIVITY_TYPES[$a->type] ?? ''), OfficeContext::activityWhen($a), $a->matter?->title, ['DONE' => 'concluída', 'CANCELED' => 'cancelada'][$a->status] ?? null,
                     ], Js::truthy(...)))])->all(),
                 'document' => Document::query()->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($member))
-                    ->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()))
+                    ->where(OfficeSecrecy::openItems())
                     ->when($term !== '', static fn ($w) => $w->whereRaw(self::unaccent('description'), [self::like($term)]))
                     ->with('matter:id,title')->orderByDesc('updatedAt')->limit($limit)->get(['id', 'description', 'kind', 'fileName', 'matterId', 'updatedAt'])
                     ->map(static fn (Document $d) => ['type' => 'document', 'id' => $d->id, 'label' => $d->description, 'sublabel' => implode(' · ', array_filter([$d->fileName ?? ($d->kind === 'LINK' ? 'Link' : 'Documento do Orvya'), $d->matter?->title]))])->all(),
@@ -458,7 +474,7 @@ class OfficeChat
     /** @return list<array<string, mixed>> */
     private function mentionPublications(string $term, int $limit): array
     {
-        $q = Publication::query()->where('status', '!=', 'EXCLUDED')->where(static fn ($w) => $w->whereNull('matterId')->orWhereNotIn('matterId', self::secretMatterIds()));
+        $q = Publication::query()->where('status', '!=', 'EXCLUDED')->where(OfficeSecrecy::openPublications());
         if ($term !== '') {
             $digits = Validators::onlyDigits($term);
             $q->where('publishedAt', '>=', Carbon::now()->subDays(120))->where(static function ($w) use ($term, $digits) {
@@ -571,13 +587,31 @@ class OfficeChat
         return null;
     }
 
-    /** Histórico para o modelo: as últimas mensagens que deram certo, com a referência dos itens citados. */
+    /** Consultas que esta pessoa não pode mais fazer: o que elas trouxeram antes também não volta ao modelo. @return list<string> */
+    private static function lostTools(): array
+    {
+        return [
+            ...(self::needs('financial') ? [] : ['resumo_financeiro', ...OfficeCharges::READ_TOOLS]),
+            ...(self::needs('publications') ? [] : ['listar_publicacoes', 'ver_publicacao']),
+        ];
+    }
+
+    /**
+     * Histórico para o modelo: as últimas mensagens que deram certo, com a referência dos itens citados. O sigilo e o
+     * acesso são os de agora: a resposta sobre um item que se fechou desde então vai sem o conteúdo.
+     */
     private static function history(CaptainChat $chat, ?string $exceptId): array
     {
         $rows = CaptainChatMessage::query()->where('chatId', $chat->id)->when($exceptId !== null, static fn ($q) => $q->where('id', '!=', $exceptId))
             ->orderByDesc('createdAt')->orderByDesc('id')->limit(self::HISTORY)->get()->reverse()->values();
+        $guard = new OfficeChatGuard($rows->map(static fn (CaptainChatMessage $m) => [$m->content, $m->mentions, $m->parts, $m->proposals])->all(), self::lostTools());
         $out = [];
         foreach ($rows as $m) {
+            if ($m->role === 'ASSISTANT' && $guard->blocks([$m->content, $m->parts, $m->proposals])) {
+                $out[] = ['role' => 'assistant', 'content' => OfficeChatGuard::OMITTED];
+
+                continue;
+            }
             $changes = $m->role === 'ASSISTANT' ? self::changes($m->parts) : [];
             $steps = $m->role === 'ASSISTANT' ? OfficeChatMemory::line(OfficeChatMemory::of($m->parts)) : '';
             if ($m->role === 'ASSISTANT' && $changes === [] && $steps === '' && trim($m->content) === '') {
@@ -585,12 +619,12 @@ class OfficeChat
             }
             $content = $m->role === 'ASSISTANT' ? mb_substr($m->content, 0, 12000) : $m->content;
             if ($m->role === 'USER') {
-                $refs = array_map(static fn ($x) => (self::MENTION_LABEL[$x['type'] ?? ''] ?? 'Item').' «'.($x['label'] ?? '').'» (id '.($x['id'] ?? '').')', is_array($m->mentions) ? $m->mentions : []);
+                $refs = array_map(static fn ($x) => (self::MENTION_LABEL[$x['type'] ?? ''] ?? 'Item').' «'.($x['label'] ?? '').'» (id '.($x['id'] ?? '').')', array_filter(is_array($m->mentions) ? $m->mentions : [], static fn ($x) => ! $guard->blocks($x)));
                 if ($refs !== []) {
                     $content .= "\n\n[Itens citados: ".implode('; ', $refs).']';
                 }
                 $page = OfficePage::historyLine(self::pagePart($m->parts));
-                if ($page !== '') {
+                if ($page !== '' && ! $guard->blocks($page)) {
                     $content .= "\n\n".$page;
                 }
                 $files = array_map(static fn ($p) => '«'.$p['name'].'»', OfficeChatAttachments::of($m->parts));
@@ -646,7 +680,7 @@ class OfficeChat
             $memory = [...OfficeChatMemory::of($m->parts), ...$memory];
         }
 
-        return $memory;
+        return (new OfficeChatGuard($memory, self::lostTools()))->steps($memory);
     }
 
     /**
@@ -687,7 +721,7 @@ class OfficeChat
         $stable = $this->copilot->rules(true)."\n\n".self::SYSTEM.$this->copilot->researchPrompt();
         $dynamic = $this->copilot->today().$this->copilot->titlesPrompt().$this->copilot->people()->prompt().$this->copilot->assistantPrompt();
         $query = trim($question.' '.($skill !== null ? self::SKILLS[$skill]['label'] : ''));
-        $pinned = [...($deep ? ['2.12', '2.4'] : []), ...(self::LEGAL_PINS[$skill ?? ''] ?? [])];
+        $pinned = [...($deep ? self::DEEP_PINS : []), ...(self::LEGAL_PINS[$skill ?? ''] ?? [])];
 
         return $this->legal->compose($stable, $dynamic, $query, $deep ? LegalBaseService::DEEP : LegalBaseService::STANDARD, $pinned);
     }
@@ -738,16 +772,21 @@ class OfficeChat
             'ver_contato' => (string) ($result['nome'] ?? 'Ficha lida'),
             'propor_atividade' => 'Proposta pronta para conferir',
             'gerar_documento' => 'Arquivo pronto para baixar',
-            'listar_modelos' => count(is_array($result['modelos'] ?? null) ? $result['modelos'] : []).' modelos do escritório',
+            'listar_modelos' => self::plural(count(is_array($result['modelos'] ?? null) ? $result['modelos'] : []), 'modelo do escritório', 'modelos do escritório'),
             'resumo_financeiro' => 'Mês '.($result['mes'] ?? ''),
             'baixar_boletos' => 'PDF pronto para baixar',
-            'contas_de_cobranca' => count(is_array($result['contas'] ?? null) ? $result['contas'] : []).' conta(s) de cobrança',
+            'contas_de_cobranca' => self::plural(count(is_array($result['contas'] ?? null) ? $result['contas'] : []), 'conta de cobrança', 'contas de cobrança'),
             'ver_cobranca' => (string) ($result['cliente'] ?? $result['situacao'] ?? 'Cobrança lida'),
             'baixar_envelope' => 'PDF pronto para baixar',
             'resumo_assinaturas' => ($result['conectado'] ?? false) ? 'Assinatura digital conectada' : 'Assinatura digital sem conexão',
-            'sincronizar_envelopes' => sprintf('%d novo(s), %d atualizado(s)', (int) ($result['novos'] ?? 0), (int) ($result['atualizados'] ?? 0)),
+            'sincronizar_envelopes' => self::plural((int) ($result['novos'] ?? 0), 'novo', 'novos').', '.self::plural((int) ($result['atualizados'] ?? 0), 'atualizado', 'atualizados'),
             default => is_array($result) && isset($result['titulo']) ? (string) $result['titulo'] : 'Consulta feita',
         };
+    }
+
+    private static function plural(int $n, string $one, string $many): string
+    {
+        return $n.' '.($n === 1 ? $one : $many);
     }
 
     private static function frame(string $event, array $data): string
@@ -809,6 +848,8 @@ class OfficeChat
                     ];
                 }
                 $last->delete();
+                // Os arquivos da resposta refeita saem com ela (os salvos nos documentos têm cópia própria).
+                $this->dropFiles(array_diff(OfficeDocuments::keys($last->proposals), OfficeDocuments::keys($carried['proposals'])));
             }
             $skill = $user->skill;
         } else {
@@ -848,6 +889,9 @@ class OfficeChat
         }
         $model = OfficeChatAttachments::forModel($files);
         $question .= $model['text'];
+        if ($regenerate) {
+            $carried['memory'] = (new OfficeChatGuard($carried['memory'], self::lostTools()))->steps($carried['memory']);
+        }
         $work = OfficeChatMemory::prompt($regenerate ? $carried['memory'] : self::pendingWork($chat->id));
         if ($work !== '') {
             $question .= "\n\n".$work;
@@ -952,7 +996,12 @@ class OfficeChat
     {
         $message = CaptainChatMessage::query()->find($live->messageId);
         if ($message !== null) {
+            if (is_array($columns['proposals'] ?? null)) {
+                // Salvo nos documentos enquanto a resposta seguia: a marca está só no banco.
+                $columns['proposals'] = OfficeDocuments::keepSaved($columns['proposals'], $message->proposals);
+            }
             $message->update($columns);
+            $live->kept = OfficeDocuments::keys($message->proposals);
 
             return $message;
         }
@@ -960,6 +1009,7 @@ class OfficeChat
             return null;
         }
         $live->stored = true;
+        $live->kept = OfficeDocuments::keys($columns['proposals'] ?? []);
 
         return CaptainChatMessage::query()->create(['id' => $live->messageId, 'tenantId' => Ctx::tenantId(), 'chatId' => $live->chatId, 'role' => 'ASSISTANT', 'createdAt' => $live->startedAt, ...$columns]);
     }
@@ -1004,9 +1054,7 @@ class OfficeChat
         // A pergunta foi refeita ou a conversa, excluída enquanto a resposta chegava: não há onde guardar.
         if ($live->stopReason(true) === OfficeChatLive::DISCARD || ! CaptainChat::query()->where('id', $chatId)->exists()) {
             CaptainChatMessage::query()->where('id', $live->messageId)->delete();
-            if (! CaptainChat::query()->where('id', $chatId)->exists()) {
-                $this->attachments->remove(array_map(static fn (string $key) => [['type' => 'attachment', 'key' => $key, 'name' => '', 'mime' => '']], OfficeDocuments::keys($state['proposals'])));
-            }
+            $this->discard($live, $state['proposals'], ! CaptainChat::query()->where('id', $chatId)->exists());
 
             return;
         }
@@ -1328,6 +1376,7 @@ class OfficeChat
         ];
         $live = OfficeChatLive::start($message->chatId, $message->id, $state);
         $live->stored = true;
+        $live->kept = OfficeDocuments::keys($state['proposals']);
         $state += ['memory' => OfficeChatMemory::of($message->parts), 'drafts' => []];
         try {
             $this->proceed($run, $message, $decisions, $state, $this->tracked($emit, $live, $state), $live);
@@ -1369,10 +1418,14 @@ class OfficeChat
         $skill = is_string($context['skill'] ?? null) ? $context['skill'] : null;
         $earlier = is_array($context['results'] ?? null) ? $context['results'] : [];
         $messages = [...(is_array($run->transcript) ? $run->transcript : []), ['role' => 'user', 'content' => [...$earlier, ...$results]]];
+        // A confirmação pode chegar horas depois do cartão.
+        $messages = (new OfficeChatGuard($messages, self::lostTools()))->transcript($messages);
         $route = is_string($context['route'] ?? null) && in_array($context['route'], OfficePolicy::ROUTES, true) ? $context['route'] : OfficePolicy::STANDARD;
         $out = $this->respond($state, $system, $messages, $skill, $emit, self::stopCheck($live), $route, OfficeAccountService::CHARGE_NONE);
-        // A conversa foi excluída enquanto a resposta continuava: não há onde guardar.
+        // A conversa foi excluída, ou a resposta refeita, enquanto esta continuava: não há onde guardar.
         if (! CaptainChatMessage::query()->where('id', $message->id)->exists()) {
+            $this->discard($live, $state['proposals'], ! CaptainChat::query()->where('id', $message->chatId)->exists());
+
             return;
         }
         if ($out['paused'] !== null) {
@@ -1415,7 +1468,7 @@ class OfficeChat
         $call->update(['status' => $failed ? 'FAILED' : 'DONE', 'result' => $result, 'error' => $failed ? mb_substr((string) $result['erro'], 0, 500) : null]);
         $decided = $failed
             ? ['state' => 'failed', 'error' => (string) $result['erro']] + $approval
-            : ['state' => 'done', 'result' => ['label' => isset($result['titulo']) ? (string) $result['titulo'] : null, 'href' => isset($result['link']) ? (string) $result['link'] : null]] + $approval;
+            : ['state' => 'done', 'result' => ['label' => isset($result['titulo']) ? (string) $result['titulo'] : null, 'href' => isset($result['link']) ? (string) $result['link'] : null, ...(isset($result['aviso']) ? ['notice' => (string) $result['aviso']] : [])]] + $approval;
 
         return [
             ['type' => 'tool_result', 'tool_use_id' => $call->callId, 'content' => (string) json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ...($failed ? ['is_error' => true] : [])],

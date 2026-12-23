@@ -7,6 +7,7 @@ use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
 use App\Core\Shared\Schemas\Common;
+use App\Core\Validation\Z;
 
 /** Central de cobrança e faturas (financial.controller.ts). */
 #[RequireOffice('financial.access')]
@@ -51,9 +52,9 @@ class FinancialBillsController extends Controller
     #[HttpCode(200)]
     public function markPaid(string $id)
     {
-        $body = $this->body(Schemas::markPaidSchema());
+        $body = $this->body(Schemas::markPaidSchema()->extend(['cancelCharge' => Z::boolean()->optional()]));
 
-        return $this->bills->markPaid($id, $body['date'], $body['accountId']);
+        return $this->bills->markPaid($id, $body['date'], $body['accountId'], cancelCharge: $body['cancelCharge'] ?? null);
     }
 
     #[HttpCode(200)]

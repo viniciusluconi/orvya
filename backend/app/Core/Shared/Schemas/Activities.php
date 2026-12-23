@@ -6,6 +6,7 @@ use App\Core\Shared\Enums;
 use App\Core\Support\Js;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
+use Illuminate\Support\Carbon;
 
 /** Atividades, listas de tarefas, feriados e alertas (packages/shared/src/schemas/activities.ts). */
 class Activities
@@ -155,6 +156,11 @@ class Activities
         }
         if ($has('recurrenceUntil') && ! $has('recurrenceRule')) {
             $e[] = ['path' => 'recurrenceRule', 'message' => 'Obrigatório'];
+        }
+        // Início ou data; o fim da repetição é um dia civil, comparado ao dia do início em Brasília.
+        $day = $start !== null ? $start->copy()->utc()->subHours(3)->format('Y-m-d') : ($has('dueDate') ? substr((string) $a['dueDate'], 0, 10) : null);
+        if ($has('recurrenceRule') && $has('recurrenceUntil') && $day !== null && substr((string) $a['recurrenceUntil'], 0, 10) < $day) {
+            $e[] = ['path' => 'recurrenceUntil', 'message' => 'A repetição não pode terminar antes da data da atividade.'];
         }
 
         return $e;
@@ -310,7 +316,7 @@ class Activities
 
     public static function holidayListQuery(): Schema
     {
-        return Z::object(['year' => Z::coerceNumber()->int()->min(1990)->max(2100)->default((int) gmdate('Y'))]);
+        return Z::object(['year' => Z::coerceNumber()->int()->min(1990)->max(2100)->default(Carbon::now('America/Sao_Paulo')->year)]);
     }
 
     // ---------------- Alertas ----------------

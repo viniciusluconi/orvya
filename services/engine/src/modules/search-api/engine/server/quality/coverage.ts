@@ -21,7 +21,7 @@ import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
  * tabelas operacionais, só com números agregados:
  * - indicadores do último dia gravado e a série de 30 dias dos principais;
  * - matriz de capacidades por tribunal e sistema (item 6.3, boa prática 2): o que cada conector
- *   lê, se pede CAPTCHA, a aprovação, a validação com processo real e a última sonda semanal;
+ *   lê, se pede CAPTCHA, a aprovação, a validação com processo real e a última verificação agendada;
  * - avisos: queda de mais de 5 pontos na completude, p95 da idade acima de 48 h, rejeição de
  *   CAPTCHA acima de 30%, orçamento em 80%, cota em 90%, lista diária ausente e picos de resposta
  *   inválida;
@@ -69,7 +69,7 @@ export async function coverageOverview(now = new Date()) {
     select: { day: true, metric: true, value: true, sample: true },
   });
 
-  // Matriz de capacidades e sonda semanal por tribunal.
+  // Matriz de capacidades e última verificação agendada por tribunal.
   const probes = await db.qualityMetricDaily.findMany({
     where: {
       scope: 'COURT',

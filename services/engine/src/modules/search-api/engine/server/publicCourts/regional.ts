@@ -18,7 +18,7 @@ function judgeOf(value: Record<string, unknown>): string | null {
   return null;
 }
 import { CourtSession } from './session';
-import { PublicCourtError, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import { PUBLIC_SEALED_MESSAGE, PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
 import { PUBLIC_COURT_DEFS } from './courts';
 import { solveChallenge, type ConnectorDeps } from './connectors';
 import type { PageResponse } from './session';
@@ -36,7 +36,7 @@ export function parseRegionalProcess(
 ): PublicProcess {
   if (!record(value)) throw new PublicCourtError('INVALID_RESPONSE');
   if (value.segredo === true || value.segredoJustica === true || value.sigiloso === true)
-    throw new PublicCourtError('NOT_FOUND');
+    throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
   const number = text(value.numeroUnico ?? value.numeroProcesso);
   if (!number || number.replace(/\D/g, '') !== digits) throw new PublicCourtError('INVALID_RESPONSE');
   const parties: PublicParty[] = [];
@@ -94,16 +94,20 @@ export function parseRegionalProcess(
 export function parseRegionalMovements(
   value: unknown,
   court: ConnectorDeps['court'],
-): { movements: PublicMovement[]; total: number } {
+): { movements: PublicMovement[]; total: number; partialReason: string | null } {
   if (!record(value) || !Array.isArray(value.data) || !Number.isSafeInteger(value.totalElements))
     throw new PublicCourtError('INVALID_RESPONSE');
   const occurrences = new Map<string, number>();
+  let unreadable = 0;
   const movements = value.data.flatMap((item): PublicMovement[] => {
     if (!record(item)) throw new PublicCourtError('INVALID_RESPONSE');
     if (item.visibilidadeexterna === false || item.sigiloso === true) return [];
     const description = text(item.descricao);
     const at = publicCourtDate(item.data ?? item.dataMovimentacao, court) ?? brDateTime(description);
-    if (!description || !at) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!description || !at) {
+      unreadable++;
+      return [];
+    }
     const sequence =
       typeof item.sequencial === 'number' && Number.isSafeInteger(item.sequencial) ? item.sequencial : null;
     const base =
@@ -122,7 +126,11 @@ export function parseRegionalMovements(
       },
     ];
   });
-  return { movements, total: Number(value.totalElements) };
+  return {
+    movements,
+    total: Number(value.totalElements),
+    partialReason: unreadableReason(movements.length, unreadable),
+  };
 }
 
 async function json(
@@ -177,6 +185,7 @@ async function runRoraima(digits: string, deps: ConnectorDeps): Promise<PublicPr
       headers,
     );
     const parsed = parseRegionalMovements(rawPage, deps.court);
+    process.partialReason ??= parsed.partialReason;
     for (const movement of parsed.movements) {
       if (!seen.has(movement.key)) {
         seen.add(movement.key);
@@ -190,7 +199,7 @@ async function runRoraima(digits: string, deps: ConnectorDeps): Promise<PublicPr
     if (!record(rawPage) || !Array.isArray(rawPage.data) || rawPage.data.length === 0)
       throw new PublicCourtError('INVALID_RESPONSE');
   }
-  return { ...process, movementsComplete: complete };
+  return { ...process, movementsComplete: complete && !process.partialReason };
 }
 
 /** Portais HTML: somente campos e URLs observados; mudanças de formulário interrompem a coleta. */
@@ -245,13 +254,17 @@ export function parseRegionalHtml(
     }
   }
   const movements: PublicMovement[] = [];
+  let unreadable = 0;
   const occurrences = new Map<string, number>();
   for (const { cells } of tableRows(html)) {
     const index = cells.findIndex((cell) => /^\d{2}\/\d{2}\/\d{4}/.test(htmlText(cell)));
     if (index < 0) continue;
     const at = brDateTime(htmlText(cells[index]));
     const description = htmlText(cells[index + 1] ?? '');
-    if (!at || !description) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!at || !description) {
+      unreadable++;
+      continue;
+    }
     const base = `${at}:${createHash('sha256').update(description).digest('hex').slice(0, 16)}`;
     const occurrence = (occurrences.get(base) ?? 0) + 1;
     occurrences.set(base, occurrence);
@@ -263,6 +276,7 @@ export function parseRegionalHtml(
       detail: null,
     });
   }
+  const partialReason = unreadableReason(movements.length, unreadable);
   const subject = get('assunto', 'assunto principal');
   return {
     court: deps.court,
@@ -278,7 +292,9 @@ export function parseRegionalHtml(
     parties,
     claimAmount: brMoney(get('valor da causa')),
     movements,
+    partialReason,
     movementsComplete:
+      !partialReason &&
       movements.length > 0 &&
       !/p[aá]gina\s+\d+\s+de\s+[2-9]|pr[oó]xima p[aá]gina|paginador/i.test(htmlText(html)),
   };
@@ -350,6 +366,7 @@ export function parseTjgoDetail(
         }
   }
   const movements: PublicMovement[] = [];
+  let unreadable = 0;
   for (const { attrs, cells } of tableRows(elementById(html, 'tabListaProcesso') ?? '')) {
     if (!/filtro-entrada/.test(attrs)) continue;
     const sequence = Number(htmlText(cells[0] ?? ''));
@@ -358,8 +375,10 @@ export function parseTjgoDetail(
     );
     const description = htmlText(kind?.[1] ?? cells[1] ?? '');
     const at = brDateTime(htmlText(cells[2] ?? ''));
-    if (!Number.isSafeInteger(sequence) || sequence <= 0 || !description || !at)
-      throw new PublicCourtError('INVALID_RESPONSE');
+    if (!Number.isSafeInteger(sequence) || sequence <= 0 || !description || !at) {
+      unreadable++;
+      continue;
+    }
     movements.push({
       key: `${deps.court}:PROJUDI:${sequence}`,
       at,
@@ -368,6 +387,7 @@ export function parseTjgoDetail(
       detail: htmlText(kind?.[2] ?? '').slice(0, 2000) || null,
     });
   }
+  const partialReason = unreadableReason(movements.length, unreadable);
   return {
     court: deps.court,
     system: 'PROJUDI',
@@ -383,7 +403,8 @@ export function parseTjgoDetail(
     parties,
     claimAmount: brMoney(get('valor da causa')),
     movements: movements.sort((a, b) => (b.sequence ?? 0) - (a.sequence ?? 0)),
-    movementsComplete: movements.some((movement) => movement.sequence === 1),
+    movementsComplete: !partialReason && movements.some((movement) => movement.sequence === 1),
+    partialReason,
   };
 }
 
@@ -607,11 +628,16 @@ export async function runRegionalPortal(digits: string, deps: ConnectorDeps): Pr
     deps.trace.captcha = 'SOLVED';
     void deps.solver?.accepted(solution).catch(() => undefined);
   }
-  if (/nenhum (?:registro|processo)|processo n[aã]o encontrado/i.test(`${htmlText(result.text)} ${notice}`))
-    throw new PublicCourtError('NOT_FOUND');
   const row = tableRows(result.text).find((row) =>
     htmlText(row.cells.join(' ')).includes(formatCnjNumber(digits)),
   );
+  // Um detalhe com uma tabela vazia ("Nenhum registro") continua sendo o processo.
+  if (
+    !row &&
+    elementById(result.text, 'span_proc_numero') === null &&
+    /nenhum (?:registro|processo)|processo n[aã]o encontrado/i.test(`${htmlText(result.text)} ${notice}`)
+  )
+    throw new PublicCourtError('NOT_FOUND');
   const link = row?.cells
     .flatMap((cell) => [...cell.matchAll(/<a\b[^>]*>/gi)].map((match) => attribute(match[0], 'href')))
     .find((link) => link && !/^(?:#|javascript:)/i.test(link) && /processo|consulta/i.test(link));

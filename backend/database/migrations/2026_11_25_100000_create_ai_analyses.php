@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Análise com IA dos escritórios, fase 1 (docs/modulos/analise-ia.md).
+ * Análise com IA dos escritórios, fase 1 (removida em 12/2026: docs/modulos/descontinuados.md).
  *
  * - "AiAnalysis": cada pedido de análise de um escritório — tipo (PUBLICATION, MATTER_SUMMARY, MOVEMENT_CLIENT ou
  *   DOCUMENT), o item analisado (publicação, processo, andamento ou documento), a situação (QUEUED, RUNNING, DONE ou

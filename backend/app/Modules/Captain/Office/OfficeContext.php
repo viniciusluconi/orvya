@@ -81,7 +81,7 @@ final class OfficeContext
         }
         $start = $a->startAt->copy()->setTimezone(self::TZ);
         if ($a->allDay) {
-            return $start->format('d/m/Y').' (dia inteiro)';
+            return self::allDay($start, $a->endAt?->copy()->setTimezone(self::TZ));
         }
         $text = $start->format('d/m/Y H:i');
         $end = $a->endAt?->copy()->setTimezone(self::TZ);
@@ -90,6 +90,12 @@ final class OfficeContext
         }
 
         return $text;
+    }
+
+    /** "15/12/2026 (dia inteiro)" ou, com mais de um dia, "15/12/2026 a 18/12/2026 (dia inteiro)". */
+    public static function allDay(Carbon $start, ?Carbon $end): string
+    {
+        return $start->format('d/m/Y').($end !== null && $end->gt($start) && ! $end->isSameDay($start) ? ' a '.$end->format('d/m/Y') : '').' (dia inteiro)';
     }
 
     /** Distância de um dia (AAAA-MM-DD) até hoje, em Brasília: "hoje", "amanhã", "ontem", "em 3 dias", "há 2 dias". */
@@ -126,13 +132,43 @@ final class OfficeContext
     }
 
     /**
+     * O marco de `calcular_prazo` para a data da publicação: a do DJEN é a da disponibilização (a publicação é o dia útil
+     * seguinte); a importada, a da própria publicação.
+     *
+     * @return 'disponibilizacao'|'publicacao'
+     */
+    public static function publicationMark(Publication $p): string
+    {
+        return $p->source === 'DJEN' ? 'disponibilizacao' : 'publicacao';
+    }
+
+    /**
+     * O marco dos andamentos que vieram de publicação, pelo id do andamento; os outros ficam de fora.
+     *
+     * @param  iterable<Movement>  $movements
+     * @return array<string, 'disponibilizacao'|'publicacao'>
+     */
+    public static function movementMarks(iterable $movements): array
+    {
+        $keys = [];
+        foreach ($movements as $mv) {
+            if ($mv->source === 'PUBLICATION' && str_starts_with((string) $mv->sourceKey, 'publication:')) {
+                $keys[$mv->id] = substr((string) $mv->sourceKey, strlen('publication:'));
+            }
+        }
+        $publications = $keys === [] ? collect() : Publication::query()->whereIn('id', array_values($keys))->get(['id', 'source'])->keyBy('id');
+
+        return array_map(static fn (string $id) => self::publicationMark($publications[$id]), array_filter($keys, static fn (string $id) => isset($publications[$id])));
+    }
+
+    /**
      * @param  list<string>  $notes
      * @return list<string>
      */
     public static function publicationLines(Publication $p, array &$notes): array
     {
         $text = self::clip(PublicationRules::stripHtml($p->content), self::MAX_PUBLICATION_CHARS, 'a publicação', $notes);
-        $fromPublication = $p->source !== 'DJEN';
+        $fromPublication = self::publicationMark($p) === 'publicacao';
 
         return [
             '<publicacao>',
@@ -199,7 +235,8 @@ final class OfficeContext
     {
         $total = Movement::query()->where('matterId', $m->id)->count();
         $rows = Movement::query()->where('matterId', $m->id)->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')
-            ->limit($limit)->get(['id', 'occurredAt', 'contentHtml', 'source']);
+            ->limit($limit)->get(['id', 'occurredAt', 'contentHtml', 'source', 'sourceKey']);
+        $marks = self::movementMarks($rows);
         $used = 0;
         $items = [];
         foreach ($rows as $mv) {
@@ -212,7 +249,7 @@ final class OfficeContext
             }
             $used += mb_strlen($text);
             $origin = match ($mv->source) {
-                'AUTOMATIC' => 'tribunal', 'PUBLICATION' => 'publicação', default => 'escritório',
+                'AUTOMATIC' => 'tribunal', 'PUBLICATION' => ($marks[$mv->id] ?? null) === 'disponibilizacao' ? 'publicação, data de disponibilização' : 'publicação', default => 'escritório',
             };
             $items[] = '['.self::date($mv->occurredAt)."] ($origin) $text";
         }
@@ -233,7 +270,7 @@ final class OfficeContext
     {
         $total = Publication::query()->where('matterId', $m->id)->where('status', '!=', 'EXCLUDED')->count();
         $rows = Publication::query()->where('matterId', $m->id)->where('status', '!=', 'EXCLUDED')->orderByDesc('publishedAt')
-            ->limit($limit)->get(['id', 'publishedAt', 'content', 'journal']);
+            ->limit($limit)->get(['id', 'source', 'publishedAt', 'content', 'journal']);
         $used = 0;
         $items = [];
         foreach ($rows as $p) {
@@ -243,7 +280,7 @@ final class OfficeContext
                 break;
             }
             $used += mb_strlen($text);
-            $items[] = '['.self::date($p->publishedAt).'] '.($p->journal ? "({$p->journal}) " : '').$text;
+            $items[] = '['.(self::publicationMark($p) === 'disponibilizacao' ? 'disponibilizada em ' : '').self::date($p->publishedAt).'] '.($p->journal ? "({$p->journal}) " : '').$text;
         }
         if (count($items) < $total) {
             $notes[] = "O processo tem $total publicações: o Assistente considerou as ".count($items).' mais recentes.';

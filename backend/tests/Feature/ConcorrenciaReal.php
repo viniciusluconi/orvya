@@ -6,6 +6,7 @@ use App\Core\Database\Db;
 use ReflectionProperty;
 use Symfony\Component\Process\Process;
 use Tests\ApiClient;
+use Tests\PortaLivre;
 
 /**
  * Concorrência entre processos de verdade: um servidor `php -S` com vários workers atende as requisições,
@@ -38,7 +39,7 @@ trait ConcorrenciaReal
 
     protected function startServer(int $workers = 4): void
     {
-        $this->port = 33000 + (getmypid() % 4000);
+        $this->port = PortaLivre::escolhe();
         $this->forwardedFor = '10.'.random_int(1, 254).'.'.random_int(1, 254).'.'.random_int(1, 254);
         $this->server = new Process(['php', '-S', "127.0.0.1:{$this->port}", '-t', 'public', 'public/index.php'], base_path(), self::serverEnv() + ['PHP_CLI_SERVER_WORKERS' => (string) $workers]);
         $this->server->setTimeout(null);

@@ -65,8 +65,9 @@ export function PlanChangeSummary({ quote }: { quote: PlanChangePreview }) {
                 {item.key === 'monitoredLawsuits' && (
                   <>
                     {' '}
-                    {item.used - item.max} monitoramentos ficarão suspensos. Os mais antigos permanecem
-                    ativos; os mais recentes excedentes serão suspensos.
+                    {item.used - item.max === 1
+                      ? '1 monitoramento ficará suspenso: o mais recente. Os outros continuam ativos.'
+                      : `${(item.used - item.max).toLocaleString('pt-BR')} monitoramentos ficarão suspensos: os mais recentes. Os mais antigos continuam ativos.`}
                   </>
                 )}
               </li>

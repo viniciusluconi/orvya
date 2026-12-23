@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
+import type { CaptainStatus } from '@/modules/captain/api';
 import PublicationsPage from './PublicationsPage';
 import type { Publication } from './types';
 
@@ -36,11 +37,13 @@ const item: Publication = {
   activitiesCount: 0,
 };
 
-function renderList(items: Publication[]) {
+function renderList(items: Publication[], status?: CaptainStatus) {
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
     if (path === '/publications/counts')
       return { RECEIVED: items.length, ASSIGNED: 0, REJECTED: 0, searches: 1 };
     if (path === '/publications') return { items, nextCursor: null, total: items.length };
+    if (path === '/captain/status' && status) return status;
+    if (path.startsWith('/captain/publications/triage') && status) return { items: {} };
     throw new Error(`GET inesperado: ${path}`);
   }) as typeof api.get);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -84,4 +87,29 @@ it('clicar na publicação abre a página dela com a situação e a busca da lis
   expect(router.state.location.search).toBe('?status=RECEIVED&q=intima%C3%A7%C3%A3o');
   expect(router.state.location.state).toEqual({ fromList: true });
   expect(await screen.findByRole('heading', { name: 'Página da publicação' })).toBeTruthy();
+});
+
+it('com a triagem automática parada pelos créditos, a lista avisa e diz o que fazer', async () => {
+  const features = {
+    editor: true,
+    publications: true,
+    matters: true,
+    copilot: true,
+    knowledge: true,
+    research: true,
+    triage: true,
+  };
+  const status = { available: true, ready: true, canUse: true, features, triagePaused: true };
+  renderList([item], status);
+  const warning = await screen.findByText(/A triagem automática parou/);
+  expect(warning.textContent).toMatch(/Resumir e sugerir prazo/);
+  cleanup();
+  // Sem crédito nenhum, o botão da publicação também não responde: o aviso não manda usá-lo.
+  renderList([item], { ...status, canUse: false });
+  expect((await screen.findByText(/A triagem automática parou/)).textContent).not.toMatch(/Resumir/);
+  cleanup();
+  renderList([item], { ...status, triagePaused: false });
+  await rowOf(item.content);
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/captain/status', undefined, expect.anything()));
+  expect(screen.queryByText(/A triagem automática parou/)).toBeNull();
 });

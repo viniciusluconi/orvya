@@ -27,6 +27,10 @@ const loginAside = <LoginAside />;
 /** "Entrar" no canto direito do topo (modelo do Cloudflare, 17/12/2026). */
 const loginHeader = <AccessHeaderLink to="/login">Entrar</AccessHeaderLink>;
 
+/** A senha nova também troca o link da agenda (iCal): a assinatura feita em outro calendário para de atualizar. */
+const RESET_DONE =
+  'Senha redefinida. Entre com a nova senha. Se você assina a agenda do Orvya em outro calendário, copie o novo link em Meu perfil › Agenda.';
+
 async function requestReset(email: string): Promise<ResetRequest> {
   return { ...(await api.post<PasswordResetChallenge>('/auth/forgot-password', { email })), email };
 }
@@ -342,7 +346,7 @@ function NewPasswordStep({
     setFailure('');
     try {
       await api.post('/auth/reset-password/code', { token: request.token, code, password: draft.password });
-      toast.success('Senha redefinida. Entre com a nova senha.');
+      toast.success(RESET_DONE);
       navigate('/login', { state: { email: request.email } });
     } catch (error) {
       if (error instanceof ApiError && error.code.startsWith('RESET_CODE_')) onCodeRejected(error.message);
@@ -408,7 +412,7 @@ export function ResetPasswordPage() {
     setFailure('');
     try {
       await api.post('/auth/reset-password', { token, password: draft.password });
-      toast.success('Senha redefinida. Entre com a nova senha.');
+      toast.success(RESET_DONE);
       navigate('/login');
     } catch (error) {
       if (error instanceof ApiError && error.fieldErrors.password)

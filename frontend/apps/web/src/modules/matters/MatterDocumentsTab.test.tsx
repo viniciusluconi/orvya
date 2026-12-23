@@ -113,7 +113,7 @@ it.each(['FILE', 'LINK'])(
     open(true, true, kind);
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar doc' }));
     fireEvent.click(within(screen.getByRole('region', { name: 'Ações em lote' })).getByRole('button', { name: 'Excluir' }));
-    await screen.findByText('Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.');
+    await screen.findByText('Os documentos selecionados ficarão na lixeira por 30 dias e poderão ser restaurados.');
     expect(remove).not.toHaveBeenCalled();
     const invalidate = vi.spyOn(clients[0], 'invalidateQueries');
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));

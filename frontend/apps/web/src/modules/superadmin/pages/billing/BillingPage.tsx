@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Banner, Button, Icon, PageHeader, Tabs } from '@orvya/ui';
 import { PlusIcon } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
+import { plural } from '@/lib/format';
 import { useSaPerms } from '../../ui';
 import { billingPath, integrationPath, type BillingTab } from '../../paths';
 import { useUrlTab } from '../../kit';
@@ -109,7 +110,14 @@ export default function BillingPage() {
       )}
       {s && s.reconciliationOpen > 0 && (
         <div className="mb-3">
-          <Banner tone="warning" title={`${s.reconciliationOpen} divergência(s) aberta(s) com o provedor`}>
+          <Banner
+            tone="warning"
+            title={plural(
+              s.reconciliationOpen,
+              'divergência aberta com o provedor',
+              'divergências abertas com o provedor',
+            )}
+          >
             Confira e resolva em{' '}
             <Link to={billingPath('reconciliation', { section: 'items' })}>Conferência › Divergências</Link>.
           </Banner>
@@ -117,7 +125,14 @@ export default function BillingPage() {
       )}
       {s && s.webhookFailed > 0 && (
         <div className="mb-3">
-          <Banner tone="danger" title={`${s.webhookFailed} notificação(ões) de pagamento com falha`}>
+          <Banner
+            tone="danger"
+            title={plural(
+              s.webhookFailed,
+              'notificação de pagamento com falha',
+              'notificações de pagamento com falha',
+            )}
+          >
             Pagamentos podem não ter sido registrados.{' '}
             <Link to={billingPath('reconciliation', { section: 'webhooks', status: 'FAILED' })}>
               Ver e processar novamente
@@ -147,7 +162,7 @@ export default function BillingPage() {
               ? {
                   tone: s.delinquentTenants ? 'warning' : 'success',
                   label: s.delinquentTenants
-                    ? `${s.delinquentTenants} escritório(s) em atraso`
+                    ? plural(s.delinquentTenants, 'escritório em atraso', 'escritórios em atraso')
                     : 'Nenhum escritório em atraso',
                 }
               : null,

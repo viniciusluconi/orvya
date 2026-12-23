@@ -2,6 +2,7 @@
 
 namespace App\Modules\Billing;
 
+use App\Core\Shared\Dates;
 use App\Core\Shared\Schemas\Common;
 use App\Core\Support\Js;
 use App\Core\Validation\IssueCollector;
@@ -41,7 +42,8 @@ final class Schemas
 
     private static function bDate(): Schema
     {
-        return Common::isoDate();
+        // Ano digitado pela metade ("0026") é uma data que existe, mas não a que a pessoa quis; a mal formada já foi recusada.
+        return Common::isoDate()->refine(static fn ($v) => ! Dates::isValidISODate($v) || strcmp((string) $v, '1900') >= 0, 'Data inválida');
     }
 
     private static function bMoney(): Schema
@@ -101,7 +103,7 @@ final class Schemas
             'items' => Z::array(self::honoraryRowSchema())->max(60, 'Máximo de 60 linhas')->optional()->default([]),
             'successPct' => Z::coerceNumber('Obrigatório')->gt(0, 'Informe o percentual')->max(100, 'Percentual inválido')->optional()->nullable(),
             'alertOnClose' => Z::boolean()->optional()->default(false),
-            'description' => Z::string()->trim()->max(1000)->optional()->nullable(),
+            'description' => Z::string()->trim()->max(1000, 'Máximo de 1000 caracteres')->optional()->nullable(),
         ] + self::billingLinks())->superRefine(static function ($v, IssueCollector $ctx) {
             if (! Js::truthy($v['matterId'] ?? null) && ! Js::truthy($v['consultationId'] ?? null)) {
                 $ctx->addIssue(['path' => ['matterId'], 'message' => 'Obrigatório']);
@@ -126,7 +128,7 @@ final class Schemas
             'dueDate' => self::bDate()->optional()->nullable(),
             'value' => self::bMoney()->optional()->nullable(),
             'description' => self::bDesc()->optional(),
-            'successPct' => Z::coerceNumber()->gt(0)->max(100)->optional()->nullable(),
+            'successPct' => Z::coerceNumber('Percentual inválido')->gt(0, 'Informe o percentual')->max(100, 'Percentual inválido')->optional()->nullable(),
             'alertOnClose' => Z::boolean()->optional(),
             'recurringMonthly' => Z::boolean()->optional(),
             'matterId' => self::bKeep(),

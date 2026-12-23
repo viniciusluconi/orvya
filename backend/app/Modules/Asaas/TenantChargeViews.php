@@ -12,6 +12,46 @@ use App\Modules\Charges\ChargeGatewayUtils;
  */
 class TenantChargeViews
 {
+    /** O carnê sem parcela em aberto que não foi quitado, além das situações de Schemas::CARNET_STATUS_LABEL. */
+    private const CLOSED_CARNET_LABEL = ['EXPIRED' => 'Expirado', 'CLOSED' => 'Encerrado'];
+
+    /**
+     * Situação do carnê pelas situações de todas as parcelas não canceladas: vencida, em dia, quitada ou, sem parcela
+     * em aberto e sem quitar, expirada (passou do prazo de pagamento) ou encerrada (estorno, contestação).
+     *
+     * @param  list<?string>  $statuses
+     */
+    public static function carnetStatus(array $statuses): string
+    {
+        $groups = array_map(static fn ($s) => TenantChargeFormat::GROUP_OF[$s] ?? null, $statuses);
+
+        return match (true) {
+            $statuses === [] => 'CANCELED',
+            in_array('OVERDUE', $groups, true) => 'OVERDUE',
+            in_array('PENDING', $groups, true) => 'UP_TO_DATE',
+            ! in_array(null, $groups, true) => 'PAID',
+            in_array('CANCELED', $statuses, true) => 'EXPIRED',
+            default => 'CLOSED',
+        };
+    }
+
+    public static function carnetStatusLabel(string $status): string
+    {
+        return (Schemas::CARNET_STATUS_LABEL + self::CLOSED_CARNET_LABEL)[$status];
+    }
+
+    /** Linha da listagem em que a cobrança entra: a do carnê (Efí) ou a própria. */
+    public static function rowIdOf(array $r): string
+    {
+        return $r['billingType'] === 'CARNET' && Js::truthy($r['installment']) ? 'carnet:'.$r['installment'] : (string) $r['id'];
+    }
+
+    /** A cancelada pelo escritório vem marcada como removida; a que só passou do prazo de pagamento, não. */
+    private static function statusLabel(array $p, ?string $status): ?string
+    {
+        return $status === 'CANCELED' ? (Js::truthy($p['deleted'] ?? null) ? 'Cancelada' : 'Expirada') : (Schemas::CHARGE_STATUS_LABEL[$status] ?? $status);
+    }
+
     /** @return array<string, mixed> */
     public function view(array $p, array $cus, array $inv): array
     {
@@ -37,7 +77,7 @@ class TenantChargeViews
             'billingType' => $billingType,
             'billingTypeLabel' => Schemas::CHARGE_BILLING_TYPE_LABEL[$billingType] ?? $billingType,
             'status' => $status,
-            'statusLabel' => Schemas::CHARGE_STATUS_LABEL[$status] ?? $status,
+            'statusLabel' => self::statusLabel($p, $status),
             'group' => TenantChargeFormat::GROUP_OF[$status] ?? null,
             'dueDate' => $p['dueDate'] ?? null,
             'paymentDate' => $p['clientPaymentDate'] ?? $p['paymentDate'] ?? null,
@@ -51,6 +91,7 @@ class TenantChargeViews
             'interestPct' => Js::truthy($interest) ? TenantChargeFormat::num($interest['value'] ?? 0) : null,
             'discount' => Js::truthy($discount) ? ['value' => TenantChargeFormat::num($discount['value'] ?? 0), 'type' => $discount['type'] ?? 'PERCENTAGE', 'dueDateLimitDays' => $discount['dueDateLimitDays'] ?? 0] : null,
             'origin' => $origin['kind'] ?? null,
+            'originId' => $origin['id'] ?? null,
             'source' => TenantChargeFormat::sourceOf($p),
             'editable' => TenantChargeFormat::isEditable($status) && ! $origin,
             'removable' => TenantChargeFormat::isEditable($status),
@@ -63,7 +104,8 @@ class TenantChargeViews
 
     /**
      * Efí: as parcelas de um carnê viram uma linha só (como no painel da Efí), com parcelas pagas/total, próximo
-     * vencimento e valor total; o id da linha é `carnet:<id>`. Boletos e links avulsos seguem uma linha cada.
+     * vencimento e valor total; o id da linha é `carnet:<id>`. Boletos e links avulsos seguem uma linha cada. `$rows`
+     * precisa trazer todas as parcelas de cada carnê, mesmo as de fora do período consultado.
      *
      * @return list<array<string, mixed>>
      */
@@ -72,7 +114,7 @@ class TenantChargeViews
         $out = [];
         $carnets = [];
         foreach ($rows as $r) {
-            if ($r['billingType'] === 'CARNET' && Js::truthy($r['installment'])) {
+            if (str_starts_with(self::rowIdOf($r), 'carnet:')) {
                 $carnets[(string) $r['installment']][] = $r;
             } else {
                 $out[] = $r;
@@ -83,8 +125,7 @@ class TenantChargeViews
             usort($parcels, static fn ($a, $b) => strcmp((string) $a['dueDate'], (string) $b['dueDate']));
             $paid = count(array_filter($parcels, static fn ($r) => TenantChargeFormat::isPaid($r['status'])));
             $open = array_values(array_filter($parcels, static fn ($r) => TenantChargeFormat::isEditable($r['status'])));
-            $overdue = in_array('OVERDUE', array_column($parcels, 'status'), true);
-            $status = $paid === count($parcels) ? 'PAID' : ($overdue ? 'OVERDUE' : 'UP_TO_DATE');
+            $status = self::carnetStatus(array_column($parcels, 'status'));
             $first = $parcels[0];
             $description = (string) preg_replace('/^Parcela \d+ de \d+\.\s*/', '', (string) ($first['description'] ?? ''));
             $out[] = array_merge($first, [
@@ -95,8 +136,8 @@ class TenantChargeViews
                 'netValue' => null,
                 'description' => $description !== '' ? $description : null,
                 'status' => $status,
-                'statusLabel' => Schemas::CARNET_STATUS_LABEL[$status],
-                'group' => $status === 'PAID' ? 'RECEIVED' : ($overdue ? 'OVERDUE' : 'PENDING'),
+                'statusLabel' => self::carnetStatusLabel($status),
+                'group' => ['PAID' => 'RECEIVED', 'OVERDUE' => 'OVERDUE', 'UP_TO_DATE' => 'PENDING'][$status] ?? null,
                 'dueDate' => $open[0]['dueDate'] ?? $parcels[count($parcels) - 1]['dueDate'],
                 'paymentDate' => null,
                 'installmentNumber' => null,

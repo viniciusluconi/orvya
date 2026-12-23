@@ -660,10 +660,9 @@ function TopBanners() {
                 if (!(await draftRegistry.requestExit(confirm))) return;
                 const id = toast.loading('Encerrando o acesso ao escritório…');
                 try {
-                  const r = await api.post<{ redirectTo?: string } | undefined>(
+                  const r = await api.switchSession<{ redirectTo?: string } | undefined>(
                     '/superadmin/impersonation/end',
                   );
-                  sessionContext.approveTransition();
                   draftRegistry.discardAll();
                   await refresh();
                   navigate(r?.redirectTo ?? '/superadmin/accounts');

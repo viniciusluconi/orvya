@@ -1,7 +1,5 @@
 // =============================================================================
 // ORVYA — schema Prisma (PostgreSQL 16)
-// Base: docs/especificacao/evidencias/inventario/schema_proposto.prisma
-// Mesclado com "Alterações no schema" dos docs 05 (Super Admin) e 06 (Asaas/VPS/Docker).
 // Convenções: toda tabela de escritório tem `tenantId` + RLS (prisma/sql/rls.sql).
 // IDs cuid; dinheiro Decimal(14,2); datas timestamptz.
 // =============================================================================
@@ -434,7 +432,9 @@ model PlatformInvoice {
   asaasPaymentId      String?      @unique
   value               Decimal      @db.Decimal(14, 2)
   netValue            Decimal?     @db.Decimal(14, 2)
+  receivedValue       Decimal?     @db.Decimal(14, 2) // valor recebido em dinheiro
   dueDate             DateTime
+  originalDueDate     DateTime? // data da recorrência, quando o vencimento foi prorrogado
   status              String
   billingType         String?
   invoiceUrl          String?
@@ -884,6 +884,10 @@ model ContactNotification {
   type       String
   email      String
   lastSentAt DateTime?
+  /// Data e local de cada audiência futura já avisada (atividade => assinatura), para avisar de novo só quando mudam.
+  sentHearings Json?
+  /// Avisos iguais que a mescla de contatos juntou neste: o link de descadastro dos e-mails deles vale para ele.
+  mergedIds  String[]  @default([])
   isActive   Boolean   @default(true)
   createdAt  DateTime  @default(now())
   contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
@@ -1125,6 +1129,8 @@ model Movement {
   occurredAt      DateTime
   contentHtml     String
   shareWithClient Boolean  @default(false)
+  /// Quando o andamento manual passou a ser compartilhado com o cliente; nulo nos antigos (vale a criação).
+  sharedAt        DateTime?
   responsibleId   String?
   createdById     String?
   createdAt       DateTime @default(now())
@@ -1284,6 +1290,8 @@ model Activity {
   recurrenceRule      String?
   recurrenceUntil     DateTime?
   recurrenceParentId  String?
+  /// Série recorrente (ActivitySeries.id): continua valendo quando a primeira ocorrência é excluída de vez.
+  seriesId            String?
   sourcePublicationId String?
   sourceMovementId    String?
   completedAt         DateTime?
@@ -1316,6 +1324,37 @@ model Activity {
   @@index([tenantId, responsibleTeamId, status])
   @@index([tenantId, matterId])
   @@index([tenantId, restrictedMatterId])
+  @@index([tenantId, seriesId])
+}
+
+/// Modelo da série recorrente, de onde a rotina tira as próximas ocorrências: não depende da primeira, que pode ser
+/// alterada sozinha, excluída ou expurgada. Sem chave estrangeira nos vínculos: cada criação confere o que ainda existe.
+model ActivitySeries {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  recurrenceRule     String
+  recurrenceUntil    DateTime?
+  /// Primeira data do modelo, de onde a regra conta (startAt em eventos e audiências, dueDate nos demais).
+  startAt            DateTime?
+  endAt              DateTime?
+  dueDate            DateTime? @db.Date
+  /// Última data já criada: a ocorrência excluída ou mudada de dia não nasce de novo.
+  lastAt             DateTime
+  responsibleId      String?
+  responsibleTeamId  String?
+  matterId           String?
+  restrictedMatterId String?
+  consultationId     String?
+  /// Demais campos copiados para cada ocorrência (título, observações, local, aviso, envolvidos...).
+  template           Json
+  /// Exclusões "esta e as próximas" que a restauração ainda pode desfazer: a primeira que saiu (id), as que saíram junto
+  /// (ids) e o último dia da série por causa dela (day, nulo quando não a encerrou). E o fim que a série tinha antes.
+  endings            Json      @default("[]")
+  endedUntil         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([tenantId, recurrenceUntil])
 }
 
 model ActivityAttachment {
@@ -1701,6 +1740,9 @@ model PublicationSearch {
   /// Falha da última captura (cron searchApi.publications); limpa na próxima leitura concluída.
   lastError   String?
   lastErrorAt DateTime?
+  /// Comunicações que o DJEN devolveu sem identificador ou data: as já contadas (chave do conteúdo) e quantas falta avisar.
+  unreadableKeys    String[]
+  unreadablePending Int      @default(0)
   id           String   @id @default(cuid())
   tenantId     String
   kind         String   @default("DIARIO") // única modalidade; INTIMACAO foi descontinuada
@@ -1731,10 +1773,21 @@ model Publication {
   cnjNumber    String?
   /// Tipo da comunicação informado pelo DJEN ("Intimação", "Citação", "Edital"…); nulo nas importadas e nas antigas.
   communicationType String?
+  /// Órgão que expediu a comunicação e endereço do documento oficial, como o DJEN informa.
+  courtUnit    String?
+  sourceUrl    String?
+  /// Cancelada no DJEN depois de capturada: quando e por quê.
+  canceledAt   DateTime?
+  cancelReason String?
   status       String    @default("RECEIVED")
   matterId     String?
   treatedById  String?
   treatedAt    DateTime?
+  /// Fila do aviso da captura (índice parcial na migração): há aviso a entregar, quem deve saber da publicação e quem já
+  /// foi avisado. Listas nulas nas importadas e nas anteriores à fila, que não geram aviso novo.
+  alertPending   Boolean  @default(false)
+  alertUserIds   String[]
+  alertedUserIds String[]
   createdAt    DateTime  @default(now())
 
   @@index([tenantId, status, publishedAt])
@@ -1753,6 +1806,8 @@ model LawsuitMonitor {
   finishedAt DateTime?
   errorCode String?
   errorMessage String?
+  /// Busca por OAB: números sem as duas partes, fora de `result`.
+  withoutParties String[] @default([])
   updatedAt DateTime @default(now()) @updatedAt
   id          String    @id @default(cuid())
   tenantId    String
@@ -1806,7 +1861,7 @@ model Alert {
   @@unique([tenantId, userId, dedupeKey])
 }
 
-/// Feedback sobre as sugestões de audiência extraídas dos andamentos (docs/SUGESTOES_AUDIENCIA.md).
+/// Feedback sobre as sugestões de audiência extraídas dos andamentos (HearingFeedback, no backend).
 /// Um voto por usuário e andamento; o texto e os dados extraídos ficam guardados mesmo se o andamento sair.
 model HearingSuggestionFeedback {
   id           String   @id @default(cuid())
@@ -2398,7 +2453,7 @@ model ApiRateState {
   circuitOpenUntil    DateTime?   @db.Timestamptz(3) // 5 falhas seguidas: circuito aberto por 5 min
   inFlight            Json        @default("[]") // vagas em uso: [{ id, until, generation, probe, diagnostic, recover }] (expiram sozinhas)
   highWaitUntil       DateTime?   @db.Timestamptz(3) // ação do usuário esperando: a rotina cede a vaga
-  accessBlockedStatus Int? // 401/403: suspensão global até diagnóstico e teste administrativo
+  accessBlockedStatus Int? // 401/403: consultas suspensas (DJEN: nova tentativa 30 min depois de accessBlockedAt; JUS.BR: até o teste no painel)
   accessBlockedAt     DateTime?   @db.Timestamptz(3)
   circuitGeneration   Int         @default(0) // respostas antigas não fecham um circuito novo
   lastResetAt         DateTime?   @db.Timestamptz(3) // reset informado em header padronizado

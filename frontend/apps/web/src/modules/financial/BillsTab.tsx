@@ -10,7 +10,7 @@ import {
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -34,14 +34,31 @@ import {
   COLUMN_WIDTH,
 } from '@orvya/ui';
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { ApiError, api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { date, todayIso, plural } from '@/lib/format';
+import { useDebounced } from '@/lib/useDebounced';
+import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { viewApiFile } from '@/components/document-viewer';
 import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
 import type { Bill, BillDetail, BillTaxes, ChargeResult, ToBillRow } from './api';
 import { ChargeInfo, ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
 import { MonthNav, SettleDialog } from './common';
+
+/** Boleto/PIX que o cliente ainda consegue pagar; o cancelado, estornado ou já recebido não conta. */
+const chargeOpen = (b: Bill) =>
+  !!b.chargeExternalId &&
+  ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'].includes(b.chargeStatus ?? 'PENDING');
+
+/** Cancelada, removida ou estornada: não impede emitir outra, e os dados de pagamento dela não valem mais. */
+const chargeDead = (b: Bill) => ['CANCELED', 'DELETED', 'REFUNDED'].includes(b.chargeStatus ?? '');
+
+/** Pagamento confirmado pelo provedor (também o recuperado, o contestado e o que espera estorno): só o estorno reabre a fatura. */
+const chargeReceived = (b: Bill) => !!b.chargeExternalId && !chargeOpen(b) && !chargeDead(b);
+
+/** Motivo do erro para o aviso: o de um campo que não está na tela vale mais do que "Revise os campos indicados". */
+const failure = (e: unknown, shown: string[] = []) =>
+  (e instanceof ApiError && Object.entries(e.fieldErrors).find(([field]) => !shown.includes(field))?.[1]) ||
+  errorMessage(e);
 
 /** Situação das faturas emitidas, no botão único de filtros. */
 const BILL_GROUPS: FilterGroup[] = [
@@ -105,7 +122,8 @@ export default function BillsTab() {
           switcher={switcher}
           openId={billId}
           onOpen={(id) => set({ bill: id })}
-          onCloseDetail={() => set({ bill: null })}
+          // O link do aviso abre a fatura sem dizer a lista: ao fechar, fica em Faturas emitidas.
+          onCloseDetail={() => set({ view: 'issued', bill: null })}
         />
       )}
     </div>
@@ -123,6 +141,8 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
         { signal },
       ),
   });
+  // Na Lixeira, os itens do cliente não se abrem nem se faturam até restaurar o contato.
+  const deleted = (r: ToBillRow & { clientDeleted?: boolean }) => !!r.clientDeleted;
   const rows = (list.data?.items ?? []).filter(
     (r) => !q || r.clientName.toLowerCase().includes(q.toLowerCase()),
   );
@@ -138,7 +158,7 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
         rows={rows}
         loading={list.isLoading || list.isPlaceholderData}
         error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
-        onRowClick={(r) => onOpen(r.clientId)}
+        onRowClick={(r) => !deleted(r) && onOpen(r.clientId)}
         columns={[
           {
             key: 'client',
@@ -146,7 +166,8 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
             render: (r) => (
               <>
                 <span className="font-medium">{r.clientName}</span>
-                <Sub>{r.itemsCount} item(ns)</Sub>
+                <Sub>{plural(r.itemsCount, 'item', 'itens')}</Sub>
+                {deleted(r) && <Sub>Cliente na Lixeira. Restaure o contato para faturar.</Sub>}
               </>
             ),
           },
@@ -173,11 +194,13 @@ function ToBillList({ switcher, onOpen }: { switcher: ReactNode; onOpen: (client
           },
         ]}
         actionsVisibility="always"
-        actions={(r) => (
-          <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>
-            Faturar
-          </Button>
-        )}
+        actions={(r) =>
+          !deleted(r) && (
+            <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>
+              Faturar
+            </Button>
+          )
+        }
         empty={
           <EmptyState
             compact
@@ -210,12 +233,22 @@ function ToBillClientView({
   const [exp, setExp] = useState<string[]>([]);
   /** Itens da fatura a gerar: os marcados nas duas listas ou só o do botão direito. */
   const [generating, setGenerating] = useState<{ hon: string[]; exp: string[] } | null>(null);
+  const seen = useRef(new Set<string>());
   useEffect(() => {
     const d = data.data;
     if (!d) return;
     const today = todayIso();
-    setHon(d.honoraries.filter((h) => !h.dueDate || h.dueDate.slice(0, 10) <= today).map((h) => h.id));
-    setExp(d.expenses.map((e) => e.id));
+    // A lista recarrega sozinha (cadastro pelo "+", volta da rede): só o item novo recebe a marcação padrão.
+    const known = seen.current;
+    seen.current = new Set([...d.honoraries, ...d.expenses].map((row) => row.id));
+    const marked = (row: { id: string }, current: string[], standard: boolean) =>
+      known.has(row.id) ? current.includes(row.id) : standard;
+    setHon((current) =>
+      d.honoraries
+        .filter((h) => marked(h, current, !h.dueDate || h.dueDate.slice(0, 10) <= today))
+        .map((h) => h.id),
+    );
+    setExp((current) => d.expenses.filter((e) => marked(e, current, true)).map((e) => e.id));
   }, [data.data]);
   const d = data.data;
   const sum = useMemo(() => {
@@ -225,15 +258,26 @@ function ToBillClientView({
       d.expenses.filter((e) => exp.includes(e.id)).reduce((a, e) => a + Number(e.value), 0)
     );
   }, [d, hon, exp]);
-  if (data.isLoading || !d) return <PageLoading />;
+  const back = (
+    <div className="row">
+      <Button variant="link" size="sm" icon={<Icon name="arrow-left" />} onClick={onBack}>
+        A faturar
+      </Button>
+    </div>
+  );
+  if (!d)
+    return data.isError ? (
+      <div className="stack-sm">
+        {back}
+        <ErrorCard error={data.error} onRetry={() => data.refetch()} />
+      </div>
+    ) : (
+      <PageLoading />
+    );
   const count = hon.length + exp.length;
   return (
     <div className="stack-sm">
-      <div className="row">
-        <Button variant="link" size="sm" icon={<Icon name="arrow-left" />} onClick={onBack}>
-          A faturar
-        </Button>
-      </div>
+      {back}
       <h2 style={{ margin: 0 }}>{d.client.name}</h2>
       {d.honoraries.length > 0 && (
         <Card title="Honorários">
@@ -341,7 +385,7 @@ function ToBillClientView({
       )}
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3">
         <span>
-          {count} item(ns) · <strong>{formatBRL(sum)}</strong> bruto
+          {plural(count, 'item', 'itens')} · <strong>{formatBRL(sum)}</strong> bruto
         </span>
         <Button
           icon={<Icon name="file-alt" />}
@@ -382,12 +426,9 @@ function GenerateBillModal({
 }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const [dueDate, setDueDate] = useState<string | null>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 10);
-    return d.toISOString().slice(0, 10);
-  });
+  const [dueDate, setDueDate] = useState<string | null>(() => addDaysIso(todayIso(), 10));
   const [notes, setNotes] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const sel = { clientId, honoraryIds, expenseIds };
   const preview = useQuery({
     queryKey: ['financial', 'bill-preview', sel],
@@ -403,7 +444,10 @@ function GenerateBillModal({
       qc.invalidateQueries({ queryKey: ['billing'] });
       onIssued(b.id);
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      setErrors(e instanceof ApiError ? e.fieldErrors : {});
+      toast.error(failure(e, ['dueDate', 'notes']), { id });
+    },
   });
   const editor = useEditorGuard({ dueDate, notes, honoraryIds, expenseIds }, create.isPending);
   const requestClose = () => editor.close(onClose);
@@ -428,11 +472,22 @@ function GenerateBillModal({
       }
     >
       <div className="stack-sm">
-        <Field label="Vencimento" required error={dueDate ? undefined : 'Obrigatório'}>
+        <Field label="Vencimento" required error={dueDate ? errors.dueDate : 'Obrigatório'}>
           <DateInput value={dueDate} onChange={setDueDate} aria-label="Vencimento" />
         </Field>
-        <Field label="Observações" htmlFor="bill-notes" hint="Aparecem na fatura impressa">
-          <Textarea id="bill-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <Field
+          label="Observações"
+          htmlFor="bill-notes"
+          hint="Aparecem na fatura impressa"
+          error={errors.notes}
+        >
+          <Textarea
+            id="bill-notes"
+            rows={2}
+            maxLength={2000}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </Field>
         {preview.isError ? (
           <ErrorCard error={preview.error} onRetry={() => preview.refetch()} />
@@ -503,23 +558,29 @@ function IssuedBills({
   const [month, setMonth] = useState(todayIso().slice(0, 7));
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
+  // A busca procura em todos os meses: quem tem o número ou o nome nem sempre sabe o mês da emissão.
+  const term = useDebounced(q).trim();
   const list = useQuery({
-    queryKey: ['financial', 'bills', month, status],
+    queryKey: ['financial', 'bills', term ? { q: term } : month, status],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<{ items: Bill[]; count: number; totals: { gross: string; net: string; paid: string } }>(
         '/financial/bills',
-        { month, status: status || undefined },
+        { ...(term ? { q: term } : { month }), status: status || undefined },
         { signal },
       ),
   });
-  const rows = (list.data?.items ?? []).filter(
-    (b) => !q || b.client.name.toLowerCase().includes(q.toLowerCase()) || String(b.number) === q.trim(),
-  );
+  const rows = list.data?.items ?? [];
   return (
     <>
       <Toolbar>
         {switcher}
-        <MonthNav value={month} onChange={setMonth} />
+        <MonthNav
+          value={month}
+          onChange={(value) => {
+            setMonth(value);
+            setQ('');
+          }}
+        />
         <FilterButton
           title="Filtros das faturas"
           groups={BILL_GROUPS}
@@ -538,10 +599,11 @@ function IssuedBills({
         <TableCount>
           {plural(list.data.count, 'fatura', 'faturas')} · {formatBRL(list.data.totals.net)} líquido ·{' '}
           {formatBRL(list.data.totals.paid)} pago
+          {term && ' · em todos os meses'}
         </TableCount>
       )}
       <Table
-        selectionScope={{ month, status, q }}
+        selectionScope={{ month, status, term }}
         onBulkComplete={() => {
           void qc.invalidateQueries({ queryKey: ['financial'] });
           void qc.invalidateQueries({ queryKey: ['billing'] });
@@ -562,7 +624,7 @@ function IssuedBills({
                 {
                   label: 'Marcar como pagas',
                   one: 'Marcar como paga',
-                  when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status) && !row.chargeExternalId,
+                  when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status) && !chargeOpen(row),
                   run: (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`),
                   prepare: async () => {
                     const value = await new Promise<{ date: string; accountId: string | null } | null>(
@@ -576,9 +638,8 @@ function IssuedBills({
                 {
                   label: 'Desfazer pagamentos',
                   one: 'Desfazer pagamento',
-                  when: (row: Bill) => row.status === 'PAID',
-                  confirmation:
-                    'As faturas voltarão a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.',
+                  when: (row: Bill) => row.status === 'PAID' && !chargeReceived(row),
+                  confirmation: 'As faturas voltarão a ficar em aberto.',
                   run: (row: Bill) => api.post(`/financial/bills/${row.id}/reopen`),
                 },
                 {
@@ -606,6 +667,7 @@ function IssuedBills({
             width: COLUMN_WIDTH.number,
             render: (b) => <strong>{b.number}</strong>,
           },
+          { key: 'issue', header: 'Emissão', width: COLUMN_WIDTH.date, render: (b) => date(b.issueDate) },
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (b) => date(b.dueDate) },
           {
             key: 'paid',
@@ -643,12 +705,23 @@ function IssuedBills({
           },
         ]}
         empty={
-          <EmptyState
-            compact
-            illustration="invoice"
-            title="Nenhuma fatura emitida neste mês"
-            description="Gere faturas a partir da aba A faturar."
-          />
+          term ? (
+            <EmptyState
+              compact
+              filtered
+              title="Nenhuma fatura encontrada"
+              description="Confira o nome do cliente ou o número da fatura. A busca vale para todos os meses."
+            />
+          ) : status ? (
+            <EmptyState compact filtered title="Nenhuma fatura com esta situação neste mês" />
+          ) : (
+            <EmptyState
+              compact
+              illustration="invoice"
+              title="Nenhuma fatura emitida neste mês"
+              description="Gere faturas a partir da aba A faturar."
+            />
+          )
         }
       />
       {bulkSettle && (
@@ -673,6 +746,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
+  const perms = usePerms();
   const [paying, setPaying] = useState(false);
   const [charge, setCharge] = useState<ChargeResult | null>(null);
   const bill = useQuery({
@@ -707,8 +781,54 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
       setPaying(false);
       refresh();
     },
-    onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
+    onError: (e, _v, toastId) => {
+      toast.error(failure(e), { id: toastId });
+      // A recusa por conflito vem de uma situação que mudou: a tela mostra a atual.
+      if (e instanceof ApiError && e.status === 409) refresh();
+    },
   });
+  /** Com boleto/PIX em aberto, a baixa cancela a cobrança junto; mantê-la só depois de a pessoa saber que falhou. */
+  const markPaid = async (value: { date: string; accountId: string | null }) => {
+    if (!b || !chargeOpen(b)) return action.mutate({ path: 'mark-paid', body: value });
+    const cancelToo = await confirm({
+      title: `Cancelar o boleto/PIX da fatura nº ${b.number}?`,
+      message:
+        'Esta fatura tem uma cobrança em aberto. Ela será cancelada junto com a baixa, para o cliente não pagar duas vezes.',
+      confirmLabel: 'Cancelar cobrança e marcar paga',
+      cancelLabel: 'Voltar',
+    });
+    if (!cancelToo) return;
+    // Enquanto a conta usa o provedor que emitiu a cobrança, manter o boleto/PIX prende o recebimento a ela.
+    const issuer = b.entry?.account;
+    const keepsAccount =
+      !!issuer?.chargeEnabled &&
+      (issuer.chargeProvider ?? 'ASAAS') === (b.chargeProvider ?? 'ASAAS') &&
+      !!value.accountId &&
+      value.accountId !== issuer.id;
+    try {
+      await action.mutateAsync({ path: 'mark-paid', body: { ...value, cancelCharge: true } });
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.code === 'BILL_CHARGE_CANCEL_FAILED' &&
+        (await confirm({
+          title: 'Marcar como paga mesmo assim?',
+          message: `${error.message} Se continuar, o boleto/PIX segue valendo e o cliente ainda pode pagá-lo.${
+            keepsAccount
+              ? ` Com ele valendo, o recebimento ficará na conta "${issuer.name}", que o emitiu, e não na conta escolhida.`
+              : ''
+          }`,
+          danger: true,
+          confirmLabel: 'Marcar paga e manter a cobrança',
+          cancelLabel: 'Voltar',
+        }))
+      )
+        action.mutate({
+          path: 'mark-paid',
+          body: { ...value, accountId: keepsAccount ? null : value.accountId, cancelCharge: false },
+        });
+    }
+  };
   const emit = useMutation({
     mutationFn: () => api.post<ChargeResult>(`/financial/bills/${id}/charge`, { billingType: 'UNDEFINED' }),
     onMutate: () => toast.loading('Emitindo cobrança…'),
@@ -719,13 +839,16 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     },
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
+  // Cancelar ou dar baixa durante a emissão deixaria um boleto vivo de uma fatura encerrada.
+  const busy = perms.readOnly || emit.isPending || action.isPending;
   // A fatura abre no visualizador em tela cheia, sem sair da tela, com Imprimir e Baixar no cabeçalho (17/12/2026; antes,
   // numa nova aba).
   const print = (layout: 'grouped' | 'separated') =>
     viewApiFile(`/financial/bills/${id}/pdf`, { name: 'fatura.pdf', query: { layout } });
   const b = bill.data;
   const open = b && (b.status === 'OPEN' || b.status === 'OVERDUE');
-  const existingCharge = b ? chargeFromRecord(b) : null;
+  const lastCharge = b ? chargeFromRecord(b) : null;
+  const existingCharge = b && !chargeDead(b) ? lastCharge : null;
   return (
     <Modal
       open
@@ -743,6 +866,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 variant="outline"
                 className="sm:mr-auto"
                 icon={<Icon name="ban" />}
+                disabled={busy}
                 onClick={async () =>
                   (await confirm({
                     title: `Cancelar a fatura nº ${b.number}?`,
@@ -769,16 +893,16 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 { label: 'Separada', icon: <Icon name="print" />, onClick: () => print('separated') },
               ]}
             />
-            {b.status === 'PAID' && (
+            {b.status === 'PAID' && !chargeReceived(b) && (
               <Button
                 variant="outline"
                 icon={<Icon name="undo-alt" />}
+                disabled={busy}
                 onClick={async () => {
                   if (
                     await confirm({
                       title: `Desfazer pagamento da fatura nº ${b.number}?`,
-                      message:
-                        'A fatura voltará a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.',
+                      message: 'A fatura voltará a ficar em aberto.',
                       confirmLabel: 'Desfazer pagamento',
                     })
                   )
@@ -793,13 +917,14 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
                 variant="outline"
                 icon={<Icon name="qrcode" />}
                 loading={emit.isPending}
+                disabled={perms.readOnly || action.isPending || b.entry?.account?.chargeEnabled === false}
                 onClick={() => emit.mutate()}
               >
                 Emitir boleto/PIX
               </Button>
             )}
             {open && (
-              <Button icon={<Icon name="check" />} onClick={() => setPaying(true)}>
+              <Button icon={<Icon name="check" />} disabled={busy} onClick={() => setPaying(true)}>
                 Marcar paga
               </Button>
             )}
@@ -808,7 +933,11 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
       }
     >
       {!b ? (
-        <Spinner />
+        bill.isError ? (
+          <ErrorCard error={bill.error} onRetry={() => bill.refetch()} />
+        ) : (
+          <Spinner />
+        )
       ) : (
         <div className="stack-sm">
           <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
@@ -916,14 +1045,31 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
               {b.notes}
             </p>
           )}
-          {existingCharge && (
+          {lastCharge && (
             <Card title="Cobrança (boleto/PIX)">
-              <ChargeInfo c={existingCharge} />
+              <ChargeInfo
+                c={
+                  existingCharge ?? {
+                    status: lastCharge.status,
+                    invoiceUrl: null,
+                    bankSlipUrl: null,
+                    identificationField: null,
+                    pix: null,
+                  }
+                }
+              />
             </Card>
+          )}
+          {b.status === 'PAID' && chargeReceived(b) && (
+            <p className="muted" style={{ margin: 0 }}>
+              Pagamento confirmado pelo provedor de cobrança. Para reabrir a fatura, faça o estorno no
+              provedor.
+            </p>
           )}
           {open && !existingCharge && b.entry?.account && !b.entry.account.chargeEnabled && (
             <p className="muted" style={{ margin: 0 }}>
-              Credencie a conta "{b.entry.account.name}" em Configurações › Contas para emitir boleto/PIX.
+              Credencie a conta "{b.entry.account.name}" em Financeiro › Configurações › Contas para emitir
+              boleto/PIX.
             </p>
           )}
         </div>
@@ -935,7 +1081,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
           loading={action.isPending}
           confirmLabel="Marcar paga"
           onClose={() => setPaying(false)}
-          onConfirm={(v) => action.mutate({ path: 'mark-paid', body: v })}
+          onConfirm={markPaid}
         />
       )}
       {charge && <ChargeResultModal result={charge} onClose={() => setCharge(null)} />}

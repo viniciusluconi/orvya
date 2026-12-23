@@ -28,7 +28,7 @@ final class SuperadminUtil
         'superadmin.grant' => 'Papel de plataforma concedido', 'superadmin.update' => 'Papel de plataforma alterado', 'superadmin.revoke' => 'Papel de plataforma removido',
         'plan.create' => 'Plano criado', 'plan.update' => 'Plano editado', 'plan.delete' => 'Plano excluído', 'plan.archive' => 'Plano arquivado', 'plan.reorder' => 'Planos reordenados',
         'subscription.checkout' => 'Assinatura contratada', 'subscription.plan.change' => 'Plano alterado', 'subscription.cancel' => 'Assinatura cancelada', 'subscription.cancel.undo' => 'Cancelamento desfeito',
-        'billing.invoice.paid' => 'Fatura paga', 'billing.invoice.overdue' => 'Fatura vencida', 'billing.invoice.cancel' => 'Fatura cancelada', 'billing.invoice.refund' => 'Fatura estornada',
+        'billing.invoice.paid' => 'Fatura paga', 'billing.invoice.overdue' => 'Fatura vencida', 'billing.invoice.cancel' => 'Fatura cancelada', 'billing.invoice.refund' => 'Fatura estornada', 'billing.invoice.charge_replaced' => 'Fatura paga por outra cobrança',
         'billing.invoice.receive_in_cash' => 'Fatura recebida em dinheiro', 'billing.invoice.simulate' => 'Pagamento simulado', 'billing.dunning.stage' => 'Etapa da cobrança automática', 'billing.dunning.pause' => 'Cobrança automática pausada',
         'setting.update' => 'Configuração alterada', 'notice.create' => 'Aviso criado', 'notice.update' => 'Aviso alterado', 'notice.delete' => 'Aviso excluído', 'integration.update' => 'Integração alterada',
         'news.create' => 'Notícia criada', 'news.update' => 'Notícia alterada', 'news.delete' => 'Notícia excluída',

@@ -331,11 +331,13 @@ class OfficeLlmCli implements OfficeLlm
         $errTail = '';
         $deadline = time() + self::TIMEOUT;
         $paused = false;
+        $timedOut = false;
 
         try {
             while (true) {
                 if (time() > $deadline) {
-                    throw new OfficeLlmException('UPSTREAM', 'O Claude Code demorou demais para responder. Tente de novo.');
+                    $timedOut = true;
+                    break;
                 }
                 $r = [$stdout, $stderr];
                 $w = null;
@@ -497,13 +499,6 @@ class OfficeLlmCli implements OfficeLlm
             self::removeDir($home);
         }
 
-        if ($result !== null && ($result['is_error'] ?? false) === true && $result['subtype'] !== 'error_max_turns') {
-            throw self::resultError($result);
-        }
-        if ($result === null && ! $paused && ! $stopped) {
-            throw new OfficeLlmException('UPSTREAM', 'O Claude Code parou sem responder'.($errTail !== '' ? ': '.mb_substr(trim($errTail), -300) : '.'));
-        }
-
         $usage = is_array($result['usage'] ?? null) ? [$result['usage']] : array_values($usageById);
         $sum = static fn (string $k) => array_sum(array_map(static fn ($u) => (int) ($u[$k] ?? 0), $usage));
         $in = $sum('input_tokens');
@@ -513,6 +508,16 @@ class OfficeLlmCli implements OfficeLlm
         $cacheWrite1h = array_sum(array_map(static fn ($u) => (int) ($u['cache_creation']['ephemeral_1h_input_tokens'] ?? 0), $usage));
         $base = ['tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h];
 
+        $failure = match (true) {
+            $timedOut => new OfficeLlmException('UPSTREAM', 'O Claude Code demorou demais para responder. Tente de novo.'),
+            $result !== null && ($result['is_error'] ?? false) === true && $result['subtype'] !== 'error_max_turns' => self::resultError($result),
+            $result === null && ! $paused && ! $stopped => new OfficeLlmException('UPSTREAM', 'O Claude Code parou sem responder'.($errTail !== '' ? ': '.mb_substr(trim($errTail), -300) : '.')),
+            default => null,
+        };
+        if ($failure !== null) {
+            $failure->usage = array_diff_key($base, ['tools' => true]);
+            throw $failure;
+        }
         if ($stopped) {
             return ['text' => trim($shown), ...$base, 'stopped' => true];
         }

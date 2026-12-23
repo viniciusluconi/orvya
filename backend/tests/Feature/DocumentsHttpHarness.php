@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Http;
 use ReflectionProperty;
 use Symfony\Component\Process\Process;
 use Tests\ApiClient;
+use Tests\PortaLivre;
 use Throwable;
 use ZipArchive;
 
@@ -24,7 +25,7 @@ trait DocumentsHttpHarness
 
     private function startServer(): void
     {
-        $this->port = 33000 + (getmypid() % 4000);
+        $this->port = PortaLivre::escolhe();
         $env = ['APP_ENV' => 'testing', 'APP_DEBUG' => 'true', 'DB_DATABASE' => 'orvya_test', 'REDIS_DB' => '15', 'REDIS_CACHE_DB' => '14', 'REDIS_PREFIX' => 'orvya_test:', 'S3_BUCKET' => 'orvya-test-files', 'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'redis', 'LOG_LEVEL' => 'error', 'PHP_CLI_SERVER_WORKERS' => '3'];
         $this->server = new Process(['php', '-S', "127.0.0.1:{$this->port}", '-t', 'public', 'public/index.php'], base_path(), $env);
         $this->server->setTimeout(null);

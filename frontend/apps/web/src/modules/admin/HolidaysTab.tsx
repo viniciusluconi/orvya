@@ -19,7 +19,7 @@ import {
 import { UFS } from '@orvya/shared';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 
 export interface HolidayRow {
   id: string;
@@ -36,6 +36,12 @@ const SCOPES = [
   { value: 'MUNICIPAL', label: 'Municipal' },
   { value: 'ESTADUAL', label: 'Estadual' },
 ];
+/** Em que processos o feriado adia o prazo sugerido (HolidaysService::appliesTo). */
+const SCOPE_HINT: Record<string, string> = {
+  FORENSE: 'Sem estado e cidade, vale para os prazos de todos os processos.',
+  MUNICIPAL: 'Vale para os prazos dos processos da comarca informada.',
+  ESTADUAL: 'Vale para os prazos dos processos do estado informado.',
+};
 const SCOPE_LABEL: Record<string, string> = {
   NACIONAL: 'Nacional',
   FORENSE: 'Forense',
@@ -49,7 +55,8 @@ type HolidayPlace = { scope: string; uf: string; city: string };
 
 /**
  * Configurações › Feriados: os feriados nacionais (calculados) e os do escritório (forenses, municipais e estaduais),
- * que a contagem dos prazos sugeridos e os workflows pulam. Sem eles, a sugestão só conhece os feriados nacionais.
+ * que a contagem dos prazos sugeridos (só nos processos do local) e os workflows pulam. Sem eles, a sugestão só conhece os
+ * feriados nacionais.
  * O ano e o "Adicionar feriado" ficam no topo da lista; o cadastro abre num modal.
  */
 export default function HolidaysTab() {
@@ -187,12 +194,19 @@ function HolidayModal({
       qc.invalidateQueries({ queryKey: ['holidays'] });
       onSaved({ scope: form.scope, uf: form.uf, city: form.city });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => {
+      if (e instanceof ApiError) setErrors(e.fieldErrors);
+      toast.error(errorMessage(e), { id });
+    },
   });
+  // A cidade sem o estado não diz qual é: há nomes repetidos.
+  const needsState = form.scope !== 'FORENSE' || !!form.city.trim();
   const submit = () => {
     const next: Record<string, string> = {};
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date)) next.date = 'Informe a data';
     if (!form.name.trim()) next.name = 'Obrigatório';
+    if (needsState && !form.uf) next.uf = 'Informe o estado';
+    if (form.scope === 'MUNICIPAL' && !form.city.trim()) next.city = 'Informe a cidade';
     setErrors(next);
     if (Object.keys(next).length === 0) save.mutate();
   };
@@ -226,7 +240,7 @@ function HolidayModal({
             invalid={!!errors.date}
           />
         </Field>
-        <Field label="Abrangência" htmlFor="h-scope">
+        <Field label="Abrangência" htmlFor="h-scope" hint={SCOPE_HINT[form.scope]}>
           <Select
             id="h-scope"
             value={form.scope}
@@ -234,21 +248,23 @@ function HolidayModal({
             options={SCOPES}
           />
         </Field>
-        <Field label="Estado" htmlFor="h-uf">
+        <Field label="Estado" required={needsState} htmlFor="h-uf" error={errors.uf}>
           <Select
             id="h-uf"
             value={form.uf}
             onChange={(e) => setForm({ ...form, uf: e.target.value })}
             options={UFS.map((u) => ({ value: u, label: u }))}
             placeholder="UF"
+            invalid={!!errors.uf}
           />
         </Field>
-        <Field label="Cidade" htmlFor="h-city">
+        <Field label="Cidade" required={form.scope === 'MUNICIPAL'} htmlFor="h-city" error={errors.city}>
           <TextInput
             id="h-city"
             value={form.city}
             maxLength={120}
             onChange={(e) => setForm({ ...form, city: e.target.value })}
+            invalid={!!errors.city}
           />
         </Field>
       </FormRow>

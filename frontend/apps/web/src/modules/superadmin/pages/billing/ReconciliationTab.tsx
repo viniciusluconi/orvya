@@ -23,7 +23,7 @@ import {
   type ToastResult,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import {
   adminListing,
   apiQuery,
@@ -45,7 +45,7 @@ interface Run {
   status: string;
   startedAt: string;
   finishedAt: string | null;
-  totals: { checked: number; divergences: number; autoFixed: number; open: number } | null;
+  totals: { checked: number; divergences: number; autoFixed: number; open: number; skipped?: number } | null;
   error: string | null;
 }
 interface Item {
@@ -132,6 +132,12 @@ export function ReconciliationTab() {
   const [tracking, setTracking] = useState<OperationTracking | null>(null);
   const running = (r: Run) => r.status === 'RUNNING' || r.status === 'QUEUED';
   const finish = (r: Run): ToastResult => {
+    if (r.status === 'DONE_WITH_ERRORS')
+      return {
+        tone: 'warning',
+        message:
+          'Conferência concluída, mas nem todas as contas responderam. Veja quais na lista de conferências.',
+      };
     if (r.status === 'FAILED' || r.error)
       return {
         tone: 'error',
@@ -142,9 +148,16 @@ export function ReconciliationTab() {
         tone: 'warning',
         message: `Conferência concluída: ${r.totals.open} ${r.totals.open === 1 ? 'divergência aberta' : 'divergências abertas'} para análise.`,
       };
+    const counts = r.totals
+      ? [
+          plural(r.totals.checked, 'verificada', 'verificadas'),
+          plural(r.totals.autoFixed, 'corrigida', 'corrigidas'),
+          ...(r.totals.skipped ? [plural(r.totals.skipped, 'avulsa fora', 'avulsas fora')] : []),
+        ]
+      : [];
     return {
       tone: 'success',
-      message: `Conferência concluída${r.totals ? `: ${r.totals.checked} verificadas, ${r.totals.autoFixed} corrigidas` : ''}.`,
+      message: `Conferência concluída${counts.length ? `: ${counts.join(', ')}` : ''}.`,
     };
   };
   const run = useMutation({
@@ -182,7 +195,8 @@ export function ReconciliationTab() {
   return (
     <>
       <p className="mt-0 mb-4 text-sm text-muted-foreground">
-        Conferência diária com os provedores (03:00 e 03:30); o que não se corrige sozinho aparece aqui.
+        Conferência diária com os provedores (03:00 e 03:30); o que não se corrige sozinho aparece aqui. As
+        cobranças avulsas e os carnês dos escritórios ficam fora: não têm lançamento nem fatura para comparar.
       </p>
       {perms.canBilling && (
         <div className="mb-4 flex justify-end">
@@ -280,7 +294,13 @@ function Runs({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> })
             key: 'status',
             header: 'Status',
             width: COLUMN_WIDTH.status,
-            render: (r) => <StatusBadge kind="generic" status={r.status} />,
+            render: (r) => (
+              <StatusBadge
+                kind="generic"
+                status={r.status}
+                label={r.status === 'DONE_WITH_ERRORS' ? 'Concluída com falhas' : undefined}
+              />
+            ),
           },
           {
             key: 'checked',

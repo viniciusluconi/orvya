@@ -50,9 +50,10 @@ class MovementsController extends Controller
         return $this->svc->create($id, MattersUtil::zb(Schemas::movement(), Controller::rawBody(request())));
     }
 
+    /** `If-Match` leva a `version` do andamento aberto: se alguém o alterou depois, responde 409 com a versão atual em vez de sobrescrever. */
     public function update(string $id, string $mid)
     {
-        return $this->svc->update($id, $mid, MattersUtil::zb(Schemas::movement(), Controller::rawBody(request())));
+        return $this->svc->update($id, $mid, MattersUtil::zb(Schemas::movement(), Controller::rawBody(request())), request()->header('if-match'));
     }
 
     #[HttpCode(204)]

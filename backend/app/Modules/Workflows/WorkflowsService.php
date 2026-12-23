@@ -53,7 +53,13 @@ class WorkflowsService
     {
         $w = $this->find($id);
 
-        return array_merge($w->toArray(), ['steps' => $w->steps->map(self::outStep(...))->all()]);
+        return array_merge($w->toArray(), ['steps' => $w->steps->map(self::outStep(...))->all(), 'version' => self::version($w)]);
+    }
+
+    /** Identifica o conteúdo lido: salvar substitui todas as etapas, e só vale sobre o que a pessoa viu. */
+    private static function version(Workflow $w): string
+    {
+        return md5((string) json_encode([$w->title, $w->description, $w->steps->map(static fn (WorkflowStep $s) => array_diff_key(self::outStep($s), ['id' => true]))->all()]));
     }
 
     /** Responsável fixo do passo precisa ser integrante ativo do escritório. @param array{steps: list<array<string, mixed>>} $b */
@@ -102,13 +108,22 @@ class WorkflowsService
         return $this->get($w->id);
     }
 
-    /** @param array<string, mixed> $b */
-    public function update(string $id, array $b): array
+    /**
+     * `$ifMatch`: a versão que a pessoa abriu (`version`); sem ela (aplicativo antigo), salva sem conferir.
+     *
+     * @param  array<string, mixed>  $b
+     */
+    public function update(string $id, array $b, ?string $ifMatch = null): array
     {
         $w = $this->find($id);
         $previous = $w->title;
         $this->assertResponsibles($b);
-        Db::tx(function () use ($w, $b) {
+        $expected = trim((string) preg_replace('~^W/~', '', (string) $ifMatch), '"');
+        Db::tx(function () use ($w, $b, $expected) {
+            Workflow::query()->where('id', $w->id)->lockForUpdate()->first();
+            if ($expected !== '' && $expected !== self::version($this->find($w->id))) {
+                throw Errors::conflict('VERSION_CONFLICT', 'Este workflow foi alterado por outra pessoa. Recarregue a página para ver a versão atual e refaça a sua alteração.');
+            }
             Workflow::query()->where('id', $w->id)->update(['title' => $b['title'], 'description' => $b['description']]);
             WorkflowStep::query()->where('workflowId', $w->id)->delete();
             $this->saveSteps($w->id, $b);

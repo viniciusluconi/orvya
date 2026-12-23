@@ -32,7 +32,7 @@ class WorkflowsController extends Controller
     #[RequireOffice('admin.access')]
     public function update(string $id)
     {
-        return $this->svc->update($id, $this->body(Schemas::workflow()));
+        return $this->svc->update($id, $this->body(Schemas::workflow()), request()->header('If-Match'));
     }
 
     #[HttpCode(204)]

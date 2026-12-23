@@ -80,7 +80,7 @@ class AutoImport
     }
 
     /** @param list<string>|null $candidates */
-    public function enqueueAutoImports(LawsuitMonitor $row, ?array $candidates = null): void
+    private function enqueueAutoImports(LawsuitMonitor $row, ?array $candidates = null): void
     {
         if (! LawsuitMonitor::query()->where('id', $row->id)->where('searchAttempt', $row->searchAttempt)->whereNull('pausedAt')->exists()) {
             return;
@@ -121,24 +121,36 @@ class AutoImport
         $rows = LawsuitMonitor::admin()->where($pending)->whereIn('tenantId', $usable)->orderBy('updatedAt')->limit(100)->get();
         foreach ($rows as $row) {
             try {
-                $creator = Js::truthy($row->createdById) ? Membership::admin()->where('tenantId', $row->tenantId)->where('userId', $row->createdById)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
-                    ->whereHas('user', static fn ($u) => $u->where('isActive', true))->first(['userId']) : null;
                 // Sem quem criou, `runAsJobUser` recusaria o job: o cron o recriaria a cada minuto.
-                if (! $creator) {
+                if (! self::activeMember($row->tenantId, $row->createdById)) {
                     $this->closeAutoImport($row->id, $row->tenantId);
 
                     continue;
                 }
-                Ctx::runAsTenant($row->tenantId, function () use ($row) {
-                    $this->enqueueAutoImports($row);
-                    $this->settleAutoImport($row->id);
-                }, ['userId' => $row->createdById]);
+                $this->enqueueAsCreator($row);
+                Ctx::runAsTenant($row->tenantId, fn () => $this->settleAutoImport($row->id), ['userId' => $row->createdById]);
             } catch (Throwable $e) {
                 Log::error("monitors.auto-import.recover {$row->id}: ".$e->getMessage());
             }
         }
 
         return null;
+    }
+
+    /**
+     * Os processos entram em nome de quem criou a busca, mesmo quando outra pessoa a repete ou retoma.
+     *
+     * @param  list<string>|null  $candidates
+     */
+    public function enqueueAsCreator(LawsuitMonitor $row, ?array $candidates = null): void
+    {
+        Ctx::runAsTenant($row->tenantId, fn () => $this->enqueueAutoImports($row, $candidates), ['userId' => $row->createdById]);
+    }
+
+    private static function activeMember(string $tenantId, ?string $userId): bool
+    {
+        return Js::truthy($userId) && Membership::admin()->where('tenantId', $tenantId)->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->whereHas('user', static fn ($u) => $u->where('isActive', true))->exists();
     }
 
     private function closeAutoImport(string $id, string $tenantId): void
@@ -165,9 +177,12 @@ class AutoImport
         $row = Db::tx(function () use ($id) {
             $tenantId = Ctx::tenantId();
             $this->locks->lockRow('LawsuitMonitor', $id, $tenantId);
-            $current = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('autoImport', true)->where('createdById', Ctx::userId())->first();
+            $current = LawsuitMonitor::query()->where('id', $id)->where('tenantId', $tenantId)->where('autoImport', true)->first();
             if (! $current) {
                 throw Errors::notFound('Busca não encontrada.');
+            }
+            if (! Permissions::canDeleteRecord(Ctx::member(), ['createdById' => $current->createdById ?? ''])) {
+                throw Errors::forbidden();
             }
             if ($current->pausedAt) {
                 throw Errors::conflict('SEARCH_PAUSED', 'Retome a busca antes de adicionar os processos pendentes.');
@@ -181,12 +196,19 @@ class AutoImport
                 }
             }
             unset($item);
+            // Quem criou saiu do escritório: a busca passa a quem repetiu, ou o cron encerraria a pendência de novo.
+            if (! self::activeMember($tenantId, $current->createdById)) {
+                if (! self::activeMember($tenantId, Ctx::userId())) {
+                    throw Errors::rule('SEARCH_WITHOUT_OWNER', 'Quem criou esta busca não tem mais acesso ao escritório. Peça à coordenação do escritório para adicionar os processos pendentes.');
+                }
+                $current->createdById = Ctx::userId();
+            }
             $current->update(['result' => $results, 'autoImportPending' => $missing]);
             $this->audit->log(['action' => 'lawsuitMonitor.autoImport.retry', 'entity' => 'LawsuitMonitor', 'entityId' => $id], 'pgsql');
 
             return $current;
         });
-        $this->enqueueAutoImports($row);
+        $this->enqueueAsCreator($row);
 
         return ['queued' => true];
     }

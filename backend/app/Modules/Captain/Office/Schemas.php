@@ -35,6 +35,8 @@ final class Schemas
         return Z::object([
             'operation' => Z::enum(OfficeTasks::OPERATIONS, 'Operação inválida.'),
             'text' => Z::string('Escreva o texto.')->trim()->min(1, 'Escreva o texto.')->max(20000, 'Use até 20.000 caracteres.'),
+            // O processo a que o texto pertence. As versões anteriores do app não o enviam.
+            'matterId' => Z::string()->max(40)->optional()->nullable(),
         ]);
     }
 

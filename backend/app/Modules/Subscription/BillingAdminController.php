@@ -220,7 +220,10 @@ class BillingAdminController extends Controller
     #[HttpCode(200)]
     public function refund(string $id)
     {
-        return $this->invoices->refund($id, $this->body(Schemas::refund()));
+        $body = $this->body(Schemas::refund());
+
+        // Dois estornos ao mesmo tempo devolveriam em dobro. A ferramenta do atendimento já chama o serviço dentro da trava dela.
+        return $this->subs->withLock($this->invoices->tenantOf($id), fn () => $this->invoices->refund($id, $body));
     }
 
     #[RequirePlatform('platform.billing.write')]

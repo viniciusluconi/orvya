@@ -37,6 +37,9 @@ final class Schemas
         return Z::object([
             'contactId' => Z::string()->min(1)->optional(),
             'matterId' => Z::string()->min(1)->optional(),
+            // Sem `limit`, as 200 mais recentes em lista (clientes antigos); com ele, página `{ items, nextCursor, total }`.
+            'limit' => Z::coerceNumber()->int()->min(1)->max(100)->optional(),
+            'cursor' => Z::string()->optional(),
         ])->refine(static fn ($v) => ! empty($v['contactId']) || ! empty($v['matterId']), 'Informe o contato ou o processo.');
     }
 

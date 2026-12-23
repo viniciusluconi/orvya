@@ -5,11 +5,14 @@ namespace App\Modules\Captain\Office;
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
+use App\Core\Services\MailTemplates;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\User;
 use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Tools\RunService;
+use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -53,6 +56,7 @@ class OfficeAccountService
         private OfficeLlmCli $cli,
         private CaptainSettings $platform,
         private AuditService $audit,
+        private TenantLifecycleService $lifecycle,
     ) {}
 
     public function account(): CaptainAccount
@@ -153,6 +157,7 @@ class OfficeAccountService
             'canUse' => $allowed && ! $credits['blocked'],
             'features' => self::features($a),
             'credits' => $credits,
+            'triagePaused' => $ready && $this->triagePaused($tenantId, $a),
             'reason' => ! $ready
                 ? 'O Assistente está indisponível no momento. Tente mais tarde.'
                 : (! $allowed ? 'Só os administradores do escritório usam o Assistente.' : ($credits['blocked'] ? self::blockedMessage() : null)),
@@ -172,6 +177,7 @@ class OfficeAccountService
             'features' => self::features($a),
             'members' => $a->members,
             'monthlyCreditLimit' => $a->monthlyCreditLimit,
+            'triagePaused' => $this->triagePaused($tenantId, $a),
             'usage' => [
                 'month' => Carbon::now(self::TZ)->format('Y-m'),
                 'actions' => self::monthActions($tenantId),
@@ -226,6 +232,20 @@ class OfficeAccountService
         return max(0, (int) floor($room / $each));
     }
 
+    /** A triagem automática das publicações está ligada nas preferências do escritório? */
+    public static function triageOn(CaptainAccount $a): bool
+    {
+        $f = self::features($a);
+
+        return $f['publications'] && $f['triage'];
+    }
+
+    /** O escritório usa a triagem automática, mas ela parou por falta de créditos até o mês seguinte? */
+    private function triagePaused(string $tenantId, CaptainAccount $a): bool
+    {
+        return self::triageOn($a) && FeatureAccess::enabled('publications', $tenantId) && $this->triageRoom($a) < 1;
+    }
+
     /**
      * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
      * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Assistente trabalhando sozinho (a triagem
@@ -238,7 +258,9 @@ class OfficeAccountService
             throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Assistente não está disponível no plano do escritório.');
         }
         $a = $this->account();
-        if (! $system && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
+        // O documento da base é lido no job, sem pessoa no contexto; quem o cadastra é sempre administrador.
+        $job = $feature === 'knowledge' && Ctx::get()->member === null;
+        if (! $system && ! $job && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
             throw Errors::forbidden('Só os administradores do escritório usam o Assistente.');
         }
         if (! self::features($a)[$feature] || ($system && ! self::features($a)['triage'])) {
@@ -278,7 +300,8 @@ class OfficeAccountService
      * os créditos ({@see CHARGE_QUESTION}, {@see CHARGE_EXACT} ou {@see CHARGE_NONE}).
      *
      * Na rota Forte, uma falha do motor antes de qualquer texto chegar à pessoa passa a resposta para a Reserva (se
-     * estiver ligada). A tentativa que falhou fica registrada, sem cobrar.
+     * estiver ligada), que segue da última volta completa, sem repetir as consultas. A tentativa que falhou fica registrada
+     * com o custo real, sem cobrar.
      *
      * Com `$onEvent`, a resposta chega em tempo real ({@see OfficeLlm::run()}); interrompida pela pessoa, é cobrada (os
      * tokens foram gastos) e volta com `stopped`.
@@ -307,17 +330,18 @@ class OfficeAccountService
         try {
             $r = $llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
         } catch (OfficeLlmException $e) {
-            $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $e->getMessage());
+            $this->recordFailure($a, $feature, $task, $target['model'], $route, $e);
             // A assinatura falhou antes de qualquer texto: com a chave de API configurada, a resposta vai por ela.
             $apiKey = $subscription && ! $emitted ? $this->platform->apiKey() : null;
             if ($apiKey !== null) {
-                $this->subscriptionFailed($e);
                 Log::warning('Assistente: a assinatura do Claude falhou e a chave de API respondeu', ['mensagem' => $e->getMessage()]);
                 try {
                     $r = $this->llm->run($apiKey, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
                     $subscription = false;
+                    $this->subscriptionFailed($e);
                 } catch (OfficeLlmException $again) {
-                    $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $again->getMessage());
+                    $this->recordFailure($a, $feature, $task, $target['model'], $route, $again);
+                    $this->subscriptionFailed($e, $again->kind !== 'AUTH');
                     $this->fail($again);
                 }
             }
@@ -332,9 +356,9 @@ class OfficeAccountService
             $route = OfficePolicy::FALLBACK;
             $target = $fallback;
             try {
-                $r = $llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
+                $r = $llm->run($key, $target['model'], $system, $e->transcript !== [] ? $e->transcript : $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
             } catch (OfficeLlmException $again) {
-                $this->record($a, $feature, $task, $target['model'], $route, 'FAILED', error: $again->getMessage());
+                $this->recordFailure($a, $feature, $task, $target['model'], $route, $again);
                 $this->fail($again, $subscription);
             }
         }
@@ -382,7 +406,7 @@ class OfficeAccountService
             try {
                 $r = $llm->run($key, $target['model'], $system, [['role' => 'user', 'content' => $content]], [], null, $maxTokens, null, $target['effort']);
             } catch (OfficeLlmException $e) {
-                $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, 'FAILED', error: $e->getMessage());
+                $this->recordFailure($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, $e);
 
                 return null;
             }
@@ -397,28 +421,64 @@ class OfficeAccountService
         }
     }
 
-    /** Token da assinatura recusado: fica registrado em Super Admin › Assistente › Configurações. */
-    private function subscriptionFailed(OfficeLlmException $e): void
+    /**
+     * Token da assinatura recusado: fica registrado em Super Admin › Assistente › Configurações. `$keyWorks`: a chave de
+     * API, se houver, não foi recusada também e responde no lugar da assinatura.
+     */
+    private function subscriptionFailed(OfficeLlmException $e, bool $keyWorks = true): void
     {
         if ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou o token da assinatura do Claude', ['mensagem' => $e->getMessage()]);
-            $this->platform->recordFailure($e->getMessage(), true);
+            $this->refused($e, true, $keyWorks && $this->platform->apiKey() !== null);
         }
     }
 
-    /** Falha do motor como erro da API do Orvya; chave (ou token da assinatura) recusada fica registrada para a plataforma. */
+    /**
+     * Sem a chave, o Assistente para em todos os escritórios que dependem dela: os Super Admins recebem um e-mail por
+     * ocorrência. Com `$reserve`, a chave de API responde no lugar da assinatura e nenhum escritório percebe.
+     */
+    private function refused(OfficeLlmException $e, bool $subscription = false, bool $reserve = false): void
+    {
+        if (! $this->platform->recordFailure($e->getMessage(), $subscription)) {
+            return;
+        }
+        if ($reserve) {
+            $this->lifecycle->notifySuperAdmins('ops.alert', 'Assistente: token da assinatura recusado — Orvya', 'Assistente respondendo pela chave de API',
+                '<p>A Anthropic recusou o token da assinatura do Assistente. Até a troca, os escritórios da assinatura continuam atendidos pela chave de API, com custo por uso.</p>'
+                .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Troque o token em Super Admin › Assistente › Configurações.</p>');
+
+            return;
+        }
+        $this->lifecycle->notifySuperAdmins('ops.alert', 'Assistente parado: '.($subscription ? 'token recusado' : 'chave recusada').' — Orvya', 'Assistente indisponível para os escritórios',
+            '<p>A Anthropic recusou '.($subscription ? 'o token da assinatura' : 'a chave de API').' do Assistente. Até a troca, os escritórios que dependem '.($subscription ? 'dele' : 'dela').' leem que o Assistente está indisponível no momento.</p>'
+            .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Confira em Super Admin › Assistente › Configurações.</p>');
+    }
+
+    /**
+     * Falha do motor como erro da API do Orvya, sem nome de fornecedor nem código técnico: o detalhe fica no registro do
+     * uso. Chave (ou token da assinatura) recusada fica registrada para a plataforma.
+     */
     private function fail(OfficeLlmException $e, bool $subscription = false): never
     {
         if ($subscription && $e->kind === 'AUTH') {
             $this->subscriptionFailed($e);
-            throw Errors::upstream('O token da assinatura do Claude foi recusado. Gere outro com claude setup-token em Super Admin › Assistente.');
-        }
-        if ($e->kind === 'AUTH') {
+        } elseif ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
-            $this->platform->recordFailure($e->getMessage());
-            throw Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.');
+            $this->refused($e);
         }
-        throw $e->kind === 'LIMIT' ? Errors::rateLimited($e->getMessage()) : Errors::upstream($e->getMessage());
+        throw match ($e->kind) {
+            'AUTH' => Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.'),
+            'LIMIT' => Errors::rateLimited('O Assistente está com pedidos demais agora. Tente de novo em alguns minutos.'),
+            'REQUEST' => Errors::upstream('O Assistente não conseguiu atender a este pedido. Se continuar assim, fale com o suporte do Orvya.'),
+            default => Errors::upstream($e->userMessage ?? 'O Assistente não conseguiu responder agora. Tente de novo.'),
+        };
+    }
+
+    /** A tentativa que falhou, com o que ela gastou: sai do custo da plataforma, não dos créditos do escritório. */
+    private function recordFailure(CaptainAccount $a, string $feature, string $task, string $model, string $route, OfficeLlmException $e): void
+    {
+        [$in, $out, $read, $write, $write1h] = array_map(static fn (string $k) => $e->usage[$k] ?? 0, ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'cacheWrite1hTokens']);
+        $this->record($a, $feature, $task, $model, $route, 'FAILED', $in, $out, $read, $write, $this->policy->cost($model, $in, $out, $read, $write, $write1h), error: $e->getMessage());
     }
 
     private function record(CaptainAccount $a, string $feature, string $task, string $model, string $route, string $status, int $in = 0, int $out = 0, int $cacheRead = 0, int $cacheWrite = 0, float $cost = 0.0, float $credits = 0.0, ?string $error = null): void

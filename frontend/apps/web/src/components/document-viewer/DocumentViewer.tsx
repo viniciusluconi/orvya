@@ -3,7 +3,7 @@ import { Button, Icon, IconButton, Logo, Modal, Spinner, useToast } from '@orvya
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { errorMessage } from '@/lib/api';
 import { DocxDocument } from './DocxDocument';
-import { DocxEditor, docEditorEnabled, finishDocEditing } from './DocxEditor';
+import { DocxEditor, docEditorEnabled, finishDocEditing, type FinishedEditing } from './DocxEditor';
 import { PdfDocument } from './PdfDocument';
 import { printPdf } from './pdf';
 import './document-viewer.css';
@@ -70,13 +70,30 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
   const name = loaded?.name ?? source.name;
   const canEdit = editable && !!edit && loaded?.kind === 'docx' && !unreadable;
 
-  /** Concluir edição: salva agora, espera a gravação e volta para a prévia do arquivo novo. */
+  /** A edição não entrou no original (outra pessoa o trocou no meio) e ficou num documento à parte. */
+  const warnCopy = (documentId: string) =>
+    toast.warning('Sua edição ficou em outro documento.', {
+      description: 'O arquivo original foi substituído ou excluído por outra pessoa enquanto você editava.',
+      action: { label: 'Abrir', onClick: () => window.location.assign(`/app/documents/${documentId}/edit`) },
+    });
+
+  /**
+   * Concluir edição: salva agora, espera a gravação e volta para a prévia do arquivo novo. Se a gravação falhar, o editor
+   * continua aberto: é onde o texto ainda está.
+   */
   const finishEditing = async () => {
     if (finishing) return;
     setFinishing(true);
     try {
-      const { saved } = editKey ? await finishDocEditing(editKey) : { saved: true };
-      if (!saved) {
+      const result: FinishedEditing = editKey ? await finishDocEditing(editKey) : { saved: true };
+      if (result.failed) {
+        toast.error('A edição não foi gravada.', {
+          description: `${result.message ?? ''} O texto continua aberto: tente concluir de novo ou baixe uma cópia.`.trim(),
+        });
+        return;
+      }
+      if (result.documentId) warnCopy(result.documentId);
+      if (!result.saved) {
         toast.error('As alterações ainda estão sendo salvas.', {
           description: 'Elas ficam gravadas em alguns segundos. Abra o arquivo de novo para ver a versão final.',
         });
@@ -97,8 +114,16 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
   const close = () => {
     if (editing && editKey) {
       void finishDocEditing(editKey).then(
-        () => onSaved?.(),
-        () => undefined,
+        (result) => {
+          if (result.failed)
+            toast.error('A edição não foi gravada.', {
+              description: `${result.message ?? ''} Abra o arquivo no editor para conferir o texto.`.trim(),
+            });
+          else if (result.documentId) warnCopy(result.documentId);
+          onSaved?.();
+        },
+        (e) =>
+          toast.error('Não foi possível confirmar se a edição foi gravada.', { description: errorMessage(e) }),
       );
     }
     onClose();

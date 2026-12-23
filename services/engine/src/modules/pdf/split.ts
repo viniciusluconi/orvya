@@ -25,7 +25,7 @@ export async function splitPdf(bytes: Buffer, ranges: SplitRange[]): Promise<{ t
   const totalPages = source.getPageCount();
   const outside = ranges.find((r) => r.from < 1 || r.to < r.from || r.to > totalPages);
   if (outside) {
-    throw Errors.field('ranges', `O PDF tem ${totalPages} página(s): o intervalo ${outside.from}-${outside.to} fica fora dele.`);
+    throw Errors.field('ranges', `O PDF tem ${totalPages} ${totalPages === 1 ? 'página' : 'páginas'}: o intervalo ${outside.from}-${outside.to} fica fora dele.`);
   }
   const segments: SplitSegment[] = [];
   for (const range of ranges) {

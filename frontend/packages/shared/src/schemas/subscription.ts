@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { couponCode } from './coupons';
-import { isValidCpfCnpj, onlyDigits } from '../validators';
+import { cleanCpfCnpj, isValidCpfCnpj } from '../validators';
 import { email, isoDate, money } from './common';
 
 // Schemas Zod de Plano de uso / assinatura do escritório e cobrança Asaas (doc 06 Parte A).
@@ -88,7 +88,7 @@ export const billingCustomerSchema = z.object({
   cpfCnpj: z
     .string({ error: 'Informe o CPF/CNPJ.' })
     .refine((v) => isValidCpfCnpj(v), 'CPF/CNPJ inválido.')
-    .transform((v) => onlyDigits(v)),
+    .transform((v) => cleanCpfCnpj(v)),
   email,
   phone: optText(20),
   postalCode: optText(9),
@@ -153,9 +153,18 @@ export const chargeAccountSettingsSchema = z.object({
   interestPct: z.coerce.number().min(0, 'Mínimo 0').max(10, 'Máximo 10').default(1),
   discount: z
     .object({
-      value: z.coerce.number().min(0),
+      value: z.coerce.number().min(0, 'Mínimo 0'),
       type: z.enum(['FIXED', 'PERCENTAGE']).default('PERCENTAGE'),
-      dueDateLimitDays: z.coerce.number().int().min(0).max(60).default(0),
+      dueDateLimitDays: z.coerce
+        .number()
+        .int('Informe um número inteiro.')
+        .min(0, 'Mínimo 0')
+        .max(60, 'Máximo 60')
+        .default(0),
+    })
+    .superRefine((v, ctx) => {
+      if (v.type === 'PERCENTAGE' && v.value >= 100)
+        ctx.addIssue({ code: 'custom', path: ['value'], message: 'O desconto deve ser menor que 100%.' });
     })
     .nullable()
     .optional(),
@@ -345,6 +354,8 @@ export const invoiceCreateSchema = z.object({
     .enum(BILLING_TYPES, { error: 'Selecione PIX, boleto ou cartão de crédito.' })
     .default(DEFAULT_BILLING_TYPE),
 });
+/** Avisos de atraso que a cobrança automática envia antes de suspender (o servidor aplica a mesma regra). */
+export const DUNNING_NOTICES = 3;
 export const dunningPolicySchema = z
   .object({
     enabled: z.boolean().default(true),
@@ -359,6 +370,18 @@ export const dunningPolicySchema = z
     for (const key of ['reminderBeforeDueDays', 'overdueNoticeDays'] as const)
       if (new Set(v[key]).size !== v[key].length)
         ctx.addIssue({ code: 'custom', path: [key], message: 'Não repita os dias.' });
+    if (v.overdueNoticeDays.length > DUNNING_NOTICES)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['overdueNoticeDays'],
+        message: 'Cadastre no máximo três avisos.',
+      });
+    if (v.overdueNoticeDays.some((day) => day >= v.suspendAfterDays))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['overdueNoticeDays'],
+        message: 'Os avisos precisam sair antes da suspensão.',
+      });
     if (v.cancelAfterDays !== 0 && v.cancelAfterDays <= v.suspendAfterDays)
       ctx.addIssue({
         code: 'custom',

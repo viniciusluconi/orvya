@@ -2,7 +2,7 @@ import { FormErrorSummary, ModalActions } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -45,12 +45,50 @@ import {
   type Entry,
 } from './api';
 import { ChargeResultModal } from './ChargeResult';
+import { DetachedChargeNotice } from './common';
 import { EntryAttachments } from './EntryAttachments';
+import { linkOption } from '../billing/shared';
 
 const DEFAULT_FOR: Record<string, string> = {
   HONORARY: 'HONORARY',
   ADVANCE: 'ADVANCE_EXPENSE',
   CLIENT_EXPENSE: 'EXPENSE',
+};
+
+/** Cobrança que não impede outra emissão (mesma regra do servidor). */
+const DEAD_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
+
+/** Lançamento de fatura emite pela fatura, para a cobrança levar o número e a referência dela. */
+const chargePath = (e: Entry) => `/financial/${e.billId ? `bills/${e.billId}` : `entries/${e.id}`}/charge`;
+
+const futureHint = (date: string | null) =>
+  date && date > todayIso()
+    ? 'Esta data está no futuro, mas o valor já entra no saldo de hoje. Confira o dia e o ano.'
+    : undefined;
+
+/** O lançamento no formato do envio: a edição manda só o que difere disto. */
+const savedValues = (e: Entry) => ({
+  kind: e.kind,
+  settled: e.settled,
+  dueDate: e.dueDate.slice(0, 10),
+  settledAt: e.settled ? (e.settledAt?.slice(0, 10) ?? todayIso()) : null,
+  counterpartId: e.counterpartId ?? '',
+  description: e.description,
+  value: e.value,
+  documentNumber: e.documentNumber || null,
+  categoryId: e.categoryId,
+  costCenterId: e.costCenterId,
+  accountId: e.accountId,
+  matterId: e.matterId,
+});
+
+/** Recebido ou pago tem data: sem ela, o servidor manteria a antiga ou usaria o vencimento sem avisar. */
+const settledNeedsDate = (
+  v: { settled?: boolean; settledAt?: string | null },
+  ctx: { addIssue: (issue: { code: 'custom'; path: string[]; message: string }) => void },
+) => {
+  if (v.settled && !v.settledAt)
+    ctx.addIssue({ code: 'custom', path: ['settledAt'], message: 'Obrigatório' });
 };
 
 /** Lançamentos: Entrada, Saída e Transferência (doc 01 §3.12; crawl parte 10). */
@@ -101,7 +139,10 @@ function EntryForm({
   const [chargeError, setChargeError] = useState<unknown>(null);
   const [chargeBusy, setChargeBusy] = useState(false);
   const [charge, setCharge] = useState<ChargeResult | null>(null);
-  const { errors, validate, apiError, clear } = useFormErrors();
+  const { errors, setErrors, validate, apiError, clear } = useFormErrors();
+
+  // O que estava salvo quando o formulário foi preenchido.
+  const loaded = useRef<Entry | null>(null);
 
   const existing = useQuery({
     queryKey: ['financial', 'entry', editId],
@@ -113,6 +154,7 @@ function EntryForm({
     const e = existing.data;
     if (!e || editor.dirty) return;
     editor.hydrate();
+    loaded.current = e;
     setDirection(e.direction);
     setSettled(e.settled);
     setDueDate(e.dueDate.slice(0, 10));
@@ -125,32 +167,34 @@ function EntryForm({
     setCategoryId(e.categoryId);
     setCostCenterId(e.costCenterId ?? '');
     setAccountId(e.accountId);
-    setMatter(e.matter ? { id: e.matter.id, label: e.matter.title } : null);
+    setMatter(linkOption(e));
   }, [existing.data]);
 
   // Padrões: conta padrão e categoria padrão do tipo.
+  const defaultAccountId =
+    (accounts.data?.find((a) => a.isDefault && a.isActive) ?? accounts.data?.find((a) => a.isActive))?.id ??
+    '';
   useEffect(() => {
-    if (!accountId && accounts.data?.length && !editId)
-      setAccountId(
-        (accounts.data.find((a) => a.isDefault && a.isActive) ?? accounts.data.find((a) => a.isActive))?.id ??
-          '',
-      );
-  }, [accounts.data, accountId, editId]);
-  const flatCats = useMemo(
-    () => (categories.data?.items ?? []).flatMap((c) => [c, ...(c.children ?? [])]),
-    [categories.data],
-  );
-  useEffect(() => {
-    if (editId) return;
+    if (!accountId && defaultAccountId && !editId) setAccountId(defaultAccountId);
+  }, [defaultAccountId, accountId, editId]);
+  const defaultCategoryId = useMemo(() => {
+    const flat = (categories.data?.items ?? []).flatMap((c) => [c, ...(c.children ?? [])]);
     const df = DEFAULT_FOR[entryKind];
-    const c = df ? flatCats.find((x) => x.defaultFor === df) : null;
-    if (c) setCategoryId(c.id);
-  }, [entryKind, flatCats, editId]);
+    return (df && flat.find((x) => x.defaultFor === df)?.id) || '';
+  }, [categories.data, entryKind]);
+  useEffect(() => {
+    if (!editId && defaultCategoryId) setCategoryId(defaultCategoryId);
+  }, [defaultCategoryId, entryKind, editId]);
 
   const account = accounts.data?.find((a) => a.id === accountId);
   const isIn = direction === 'IN';
   const kinds = isIn ? ENTRY_IN_KIND_LABEL : ENTRY_OUT_KIND_LABEL;
   const fromBill = !!existing.data?.billId;
+  const canCharge =
+    isIn &&
+    !settled &&
+    !existing.data?.isTransfer &&
+    (!existing.data?.chargeExternalId || DEAD_CHARGE.includes(existing.data.chargeStatus ?? ''));
 
   const payload = () => ({
     direction,
@@ -196,7 +240,7 @@ function EntryForm({
       editor.commit();
       toast.loading('Lançamento salvo. Emitindo boleto…', { id });
       try {
-        const c = await api.post<ChargeResult>(`/financial/entries/${entry.id}/charge`, {
+        const c = await api.post<ChargeResult>(chargePath(entry), {
           billingType: 'UNDEFINED',
         });
         qc.invalidateQueries({ queryKey: ['financial'] });
@@ -213,9 +257,22 @@ function EntryForm({
     onError: (e, _v, id) => apiError(e, id),
   });
   const validBody = () => {
-    if (!editId) return validate(entrySchema, payload());
-    const { direction: _d, recurringMonthly: _r, ...rest } = payload();
-    return validate(entryUpdateSchema, { ...rest, scope });
+    if (!editId || !loaded.current) return validate(entrySchema.superRefine(settledNeedsDate), payload());
+    // Só o que a pessoa mudou: o resto pode ter sido alterado por outra pessoa enquanto o formulário estava aberto.
+    const saved = savedValues(loaded.current);
+    const now = payload();
+    const keys = (Object.keys(saved) as (keyof typeof saved)[]).filter((key) => now[key] !== saved[key]);
+    if (scope === 'following' && keys.length === 0) {
+      setErrors({
+        scope:
+          'Os próximos só recebem o que for mudado nesta edição. Para levar a eles uma alteração já salva aqui, abra o próximo lançamento da série, faça a mesma alteração e escolha “Este e os próximos em aberto”.',
+      });
+      toast.error('Nenhum campo foi alterado.');
+      return null;
+    }
+    if (keys.includes('settledAt') && !keys.includes('settled')) keys.push('settled');
+    const changed = Object.fromEntries(keys.map((key) => [key, now[key]]));
+    return validate(entryUpdateSchema.superRefine(settledNeedsDate), { ...changed, scope });
   };
   const submit = async (withCharge: boolean) => {
     if (attachmentsPending) return;
@@ -227,7 +284,7 @@ function EntryForm({
     setChargeBusy(true);
     const id = toast.loading('Emitindo boleto…');
     try {
-      const result = await api.post<ChargeResult>(`/financial/entries/${entry.id}/charge`, {
+      const result = await api.post<ChargeResult>(chargePath(entry), {
         billingType: 'UNDEFINED',
       });
       qc.invalidateQueries({ queryKey: ['financial'] });
@@ -253,9 +310,10 @@ function EntryForm({
       description,
       value,
       documentNumber,
-      categoryId,
+      categoryId: !editId && categoryId === defaultCategoryId ? '' : categoryId,
       costCenterId,
-      accountId,
+      // Conta e categoria preenchidas sozinhas não são alteração da pessoa.
+      accountId: !editId && accountId === defaultAccountId ? '' : accountId,
       matter,
       recurring,
       scope,
@@ -309,12 +367,12 @@ function EntryForm({
           <Button variant="cancel" onClick={requestClose}>
             Cancelar
           </Button>
-          {isIn && !settled && !editId && (
+          {canCharge && (
             <Button
               variant="outline"
               onClick={() => run(() => submit(true))}
               loading={save.isPending}
-              disabled={!account?.chargeEnabled || (!!editId && !existing.data)}
+              disabled={!account?.chargeEnabled || attachmentsPending || (!!editId && !existing.data)}
               title={account?.chargeEnabled ? undefined : 'Credencie esta conta para emitir boletos'}
             >
               Salvar e emitir boleto
@@ -334,7 +392,7 @@ function EntryForm({
       <FormErrorSummary errors={errors} />
       {editId && existing.isError ? (
         <ErrorCard error={existing.error} onRetry={() => existing.refetch()} />
-      ) : editId && existing.isLoading ? (
+      ) : editId && existing.isPending ? (
         <Spinner />
       ) : (
         <fieldset disabled={save.isPending} className="stack-sm m-0 min-w-0 border-0 p-0">
@@ -346,8 +404,12 @@ function EntryForm({
           {fromBill && (
             <Banner tone="gray">
               Lançamento gerado pela fatura nº {existing.data?.bill?.number}. Valor e contato seguem a fatura.
+              {existing.data?.settled
+                ? ' Para voltar a deixá-lo em aberto, use “Desfazer baixa”.'
+                : ' Marcá-lo como recebido também paga a fatura.'}
             </Banner>
           )}
+          {existing.data?.chargeDetached && <DetachedChargeNotice />}
           <Segmented
             value={settled ? 'Y' : 'N'}
             onChange={(v) => setSettled(v === 'Y')}
@@ -374,10 +436,16 @@ function EntryForm({
               />
             </Field>
             {settled && (
-              <Field label={isIn ? 'Recebida em' : 'Paga em'} error={errors.settledAt}>
+              <Field
+                label={isIn ? 'Recebida em' : 'Paga em'}
+                required
+                error={errors.settledAt}
+                hint={futureHint(settledAt)}
+              >
                 <DateInput
                   value={settledAt}
-                  onChange={setSettledAt}
+                  onChange={(v) => (clear('settledAt'), setSettledAt(v))}
+                  invalid={!!errors.settledAt}
                   aria-label={isIn ? 'Recebida em' : 'Paga em'}
                 />
               </Field>
@@ -493,11 +561,14 @@ function EntryForm({
               Serão criadas 12 ocorrências mensais; as próximas são geradas automaticamente.
             </p>
           )}
-          {editId && existing.data?.recurrenceGroupId && (
-            <Field label="Aplicar alteração a">
+          {editId && existing.data?.recurrenceGroupId && existing.data.recurringMonthly && (
+            <Field label="Aplicar alteração a" error={errors.scope}>
               <RadioGroup
                 value={scope}
-                onChange={setScope}
+                onChange={(v) => {
+                  setScope(v);
+                  clear('scope');
+                }}
                 options={[
                   { value: 'this', label: 'Somente este lançamento' },
                   { value: 'following', label: 'Este e os próximos em aberto' },
@@ -526,6 +597,7 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
   const qc = useQueryClient();
   const me = useMe();
   const { members } = useMembers();
+  const active = members.filter((m) => m.status === 'ACTIVE');
   const accounts = useAccounts();
   const empty = () => ({
     fromAccountId: '',
@@ -624,7 +696,7 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
           </Field>
         </FormRow>
         <FormRow>
-          <Field label="Data" required error={errors.date}>
+          <Field label="Data" required error={errors.date} hint={futureHint(f.date)}>
             <DateInput
               value={f.date}
               onChange={(v) => set({ date: v })}
@@ -664,8 +736,8 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
               value={f.responsibleId}
               onChange={(e) => set({ responsibleId: e.target.value })}
               options={
-                members.length
-                  ? members.map((m) => ({ value: m.userId, label: m.name }))
+                active.length
+                  ? active.map((m) => ({ value: m.userId, label: m.name }))
                   : [{ value: me.user.id, label: me.user.name }]
               }
               invalid={!!errors.responsibleId}

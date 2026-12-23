@@ -1,5 +1,6 @@
 // Schemas Zod do módulo "financial" (contas, categorias, centros de custo, lançamentos, transferências, faturas) — doc 01 §3.12.
 import { z } from 'zod';
+import { isValidISODate } from '../dates';
 import { isoDate } from './common';
 
 const fId = z
@@ -17,10 +18,11 @@ const fKeepDate = z
   .optional()
   .transform((v) => (v === undefined ? undefined : v || null));
 const fReq = z.string({ error: 'Obrigatório' }).min(1, 'Obrigatório');
+/** Data com ano possível: "0026-12-10" é data válida, mas só nasce de erro de digitação. */
 function fDateRe() {
-  return isoDate;
+  return isoDate.refine((v) => !isValidISODate(v) || v >= '1900', 'Data inválida');
 }
-const fDate = isoDate;
+const fDate = fDateRe();
 const fOptDate = z
   .union([fDate, z.literal(''), z.null()])
   .optional()

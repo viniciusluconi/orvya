@@ -191,8 +191,8 @@ test.describe('F-09 Processos', () => {
     await page.getByRole('button', { name: 'Mais ações' }).click();
     await page.getByRole('menuitem', { name: 'Excluir' }).click();
     const dlg = page.getByRole('dialog', { name: `Excluir ${m.title}?` });
-    await expect(dlg).toContainText('Esta operação irá excluir o processo, prazos e audiências vinculados');
-    await expect(dlg).toContainText('Contatos e atendimentos serão mantidos');
+    await expect(dlg).toContainText('O processo vai para a lixeira, onde fica por 30 dias, com partes, andamentos, prazos, audiências');
+    await expect(dlg).toContainText('Contatos, atendimentos, tarefas, eventos, documentos e processos apensados são mantidos, sem o vínculo.');
     await dlg.getByRole('button', { name: 'Excluir processo' }).click();
     await expectToastText(page, 'O processo foi excluído');
     await expect(page).toHaveURL(/\/app\/workspace/);

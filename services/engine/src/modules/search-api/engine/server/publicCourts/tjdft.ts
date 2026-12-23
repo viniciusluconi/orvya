@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { formatCnjNumber } from '../../lib/cnj';
 import { publicCourtDate } from './dates';
 import { CourtSession } from './session';
-import { PublicCourtError, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import { PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
 import type { ConnectorDeps } from './connectors';
 import { PUBLIC_COURT_DEFS } from './courts';
 
@@ -59,11 +59,11 @@ function oabOf(participant: string | null): string | null {
   return match ? match[1].replace(/\s+/g, '').toUpperCase().slice(0, 40) : null;
 }
 
-/** Começo visível do CPF/CNPJ do texto da parte (no máximo 3 dígitos), nunca o documento. */
+/** Começo visível do CPF/CNPJ do texto da parte (no máximo 3 caracteres), nunca o documento. */
 function documentOf(participant: string | null): { kind: PublicParty['kind']; prefix: string | null } {
-  const match = /\b(CPF|CNPJ):\s*([\d.*/-]+)/i.exec(participant ?? '');
+  const match = /\b(CPF|CNPJ):\s*([\dA-Z.*/-]+)/i.exec(participant ?? '');
   if (!match) return { kind: null, prefix: null };
-  const visible = /^[\d.]+/.exec(match[2])?.[0].replace(/\D/g, '') ?? '';
+  const visible = /^(?:[\dA-Z]{2}\.[\dA-Z]*|[\d.]+)/.exec(match[2])?.[0].replace(/\./g, '') ?? '';
   return {
     kind: match[1].toUpperCase() === 'CPF' ? 'INDIVIDUAL' : 'COMPANY',
     prefix: visible ? visible.slice(0, 3) : null,
@@ -137,6 +137,8 @@ export function parseTjdftMovements(
   items: unknown[],
   deps: Pick<ConnectorDeps, 'court'>,
   occurrences = new Map<string, number>(),
+  /** Conta os andamentos sem data ou texto, deixados de fora. */
+  unreadable = { count: 0 },
 ): PublicMovement[] {
   const movements: PublicMovement[] = [];
   for (const item of items) {
@@ -144,7 +146,10 @@ export function parseTjdftMovements(
     if (item.movimentoExcluido === true) continue;
     const at = publicCourtDate(item.dataAtualizacao, deps.court);
     const description = text(item.movimento);
-    if (!at || !description) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!at || !description) {
+      unreadable.count++;
+      continue;
+    }
     // O movimento não traz id estável (o `idDocumento` muda por consulta): chave pela data e o título.
     const base = `${at}:${createHash('sha256').update(description).digest('hex').slice(0, 16)}`;
     const occurrence = (occurrences.get(base) ?? 0) + 1;
@@ -178,7 +183,9 @@ export function parseTjdftProcess(
     throw new PublicCourtError('INVALID_RESPONSE');
   const classe = nameAndCode(result.classeJudicial);
   if (!classe) throw new PublicCourtError('INVALID_RESPONSE');
-  const movements = parseTjdftMovements(input.movements, deps).sort((a, b) => b.at.localeCompare(a.at));
+  const unreadable = { count: 0 };
+  const movements = parseTjdftMovements(input.movements, deps, undefined, unreadable).sort((a, b) => b.at.localeCompare(a.at));
+  const partialReason = unreadableReason(movements.length, unreadable.count);
   return {
     court: deps.court,
     system: 'PJE',
@@ -198,7 +205,8 @@ export function parseTjdftProcess(
     ],
     claimAmount: null,
     movements,
-    movementsComplete: input.movementsComplete,
+    movementsComplete: input.movementsComplete && !partialReason,
+    partialReason,
   };
 }
 

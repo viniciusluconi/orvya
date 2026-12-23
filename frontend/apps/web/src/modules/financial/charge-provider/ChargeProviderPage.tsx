@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   Icon,
   Banner,
@@ -36,7 +36,7 @@ import {
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
-import { applyApiErrors, onInvalid } from '@/lib/forms';
+import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { ErrorCard } from '@/components/ErrorCard';
 import { EfiCertificateCard } from './EfiCertificateCard';
 
@@ -70,6 +70,10 @@ interface TestResult {
   code?: string;
 }
 type SettingsForm = z.input<typeof chargeAccountSettingsSchema>;
+/** A Efí aceita até 0,33% de juros ao dia: acima disso, o boleto sairia com menos do que a tela mostra. */
+const efiSettingsSchema = chargeAccountSettingsSchema.extend({
+  interestPct: z.coerce.number().min(0, 'Mínimo 0').max(9.9, 'Máximo 9,9').default(1),
+});
 
 const STATUS_LABEL: Record<string, string> = {
   ACTIVE: 'Webhook ativo',
@@ -117,7 +121,7 @@ export function ChargeProviderSettings({
   const [replacing, setReplacing] = useState(false);
 
   const form = useForm<SettingsForm>({
-    resolver: zodResolver(chargeAccountSettingsSchema),
+    resolver: zodResolver(provider === 'EFI' ? efiSettingsSchema : chargeAccountSettingsSchema),
     defaultValues: {
       finePct: 2,
       interestPct: 1,
@@ -236,6 +240,12 @@ export function ChargeProviderSettings({
     onSuccess: (r, _v, toastId) => {
       qc.invalidateQueries({ queryKey: key });
       if (r.status === 'ACTIVE') toast.success('Webhook encontrado e ativo.', { id: toastId });
+      else if (r.status === 'ERROR')
+        toast.warning('O Asaas interrompeu o envio de avisos para este webhook.', {
+          id: toastId,
+          description:
+            'Reative o webhook no painel do Asaas, em Integrações › Webhooks, e verifique de novo.',
+        });
       else toast.warning('Webhook ainda não encontrado no Asaas.', { id: toastId });
     },
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
@@ -280,6 +290,8 @@ export function ChargeProviderSettings({
     ...(data.simulatedAvailable ? [{ value: 'SIMULATED' as Env, label: 'Simulado (demonstração)' }] : []),
   ];
 
+  const discountError = (name: 'value' | 'dueDateLimitDays') =>
+    fieldError(form.formState.errors, `discount.${name}`);
   const settingsFields = (
     <>
       <FormRow cols={3}>
@@ -299,7 +311,9 @@ export function ChargeProviderSettings({
           error={form.formState.errors.interestPct?.message}
           htmlFor="as-int"
           hint={
-            efi ? 'A Efí aplica juros diários: o valor é convertido (1% ao mês ≈ 0,033% ao dia).' : undefined
+            efi
+              ? 'Até 9,9%. A Efí aplica juros diários: o valor é convertido (1% ao mês ≈ 0,033% ao dia).'
+              : undefined
           }
         >
           <TextInput
@@ -307,7 +321,7 @@ export function ChargeProviderSettings({
             type="number"
             step="0.01"
             min={0}
-            max={10}
+            max={efi ? 9.9 : 10}
             disabled={!canEdit}
             {...form.register('interestPct')}
           />
@@ -347,11 +361,12 @@ export function ChargeProviderSettings({
             />
             {field.value && (
               <FormRow cols={3}>
-                <Field label="Desconto">
+                <Field label="Desconto" error={discountError('value')}>
                   {field.value.type === 'FIXED' ? (
                     <MoneyInput
                       aria-label="Valor do desconto"
                       disabled={!canEdit}
+                      invalid={!!discountError('value')}
                       value={field.value.value === '' ? null : String(field.value.value ?? '')}
                       onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
                     />
@@ -359,6 +374,7 @@ export function ChargeProviderSettings({
                     <PercentInput
                       aria-label="Valor do desconto"
                       disabled={!canEdit}
+                      invalid={!!discountError('value')}
                       value={field.value.value === '' ? null : String(field.value.value ?? '')}
                       onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
                     />
@@ -376,13 +392,14 @@ export function ChargeProviderSettings({
                     ]}
                   />
                 </Field>
-                <Field label="Dias antes do vencimento">
+                <Field label="Dias antes do vencimento" error={discountError('dueDateLimitDays')}>
                   <TextInput
                     aria-label="Dias antes do vencimento"
                     type="number"
                     min={0}
                     max={60}
                     disabled={!canEdit}
+                    invalid={!!discountError('dueDateLimitDays')}
                     value={String(field.value.dueDateLimitDays ?? 0)}
                     onChange={(e) => field.onChange({ ...field.value, dueDateLimitDays: e.target.value })}
                   />
@@ -466,7 +483,7 @@ export function ChargeProviderSettings({
                   onClick={async () => {
                     const ok = await confirm({
                       title: 'Remover credenciamento?',
-                      message: `Cobranças já emitidas continuarão válidas no ${label}, mas o Orvya deixará de receber as baixas automáticas.`,
+                      message: `As cobranças já emitidas continuam válidas no ${label}, mas o Orvya deixa de receber os pagamentos: enquanto a conta estiver sem credenciamento, dê a baixa à mão. Se você credenciar a mesma conta de novo, a baixa automática volta, também para as cobranças já emitidas.`,
                       confirmLabel: 'Remover credenciamento',
                       danger: true,
                     });
@@ -696,14 +713,14 @@ export function ChargeProviderSettings({
             {data.enabled && (
               <div className="row" style={{ marginTop: 'var(--space-4)' }}>
                 <span>Status: {data.status ? (STATUS_LABEL[data.status] ?? data.status) : '—'}</span>
-                {data.status === 'WEBHOOK_PENDING' && canEdit && (
+                {(data.status === 'WEBHOOK_PENDING' || data.status === 'ERROR') && canEdit && (
                   <Button
                     variant="outline"
                     size="sm"
                     loading={verify.isPending}
                     onClick={() => verify.mutate()}
                   >
-                    Já cadastrei — verificar
+                    {data.status === 'ERROR' ? 'Verificar de novo' : 'Já cadastrei — verificar'}
                   </Button>
                 )}
               </div>
@@ -713,7 +730,15 @@ export function ChargeProviderSettings({
         {showWizard && canEdit && (
           <div className="form-actions">
             {replacing && (
-              <Button variant="cancel" onClick={() => setReplacing(false)}>
+              <Button
+                variant="cancel"
+                disabled={connect.isPending}
+                onClick={() => {
+                  setReplacing(false);
+                  clearSecrets();
+                  if (data.environment) setEnv(data.environment);
+                }}
+              >
                 Cancelar
               </Button>
             )}

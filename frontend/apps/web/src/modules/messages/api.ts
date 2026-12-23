@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 
 export type MessageChannel = 'EMAIL' | 'WHATSAPP';
 export type MessageTemplateKind = 'TEMPLATE' | 'QUICK';
@@ -34,6 +35,8 @@ export interface MessageContext {
   emails: { address: string; blocked: 'OPT_OUT' | 'SUPPRESSED' | null }[];
   phones: { number: string; type: string | null }[];
   matters: { id: string; title: string; cnjNumber: string | null }[];
+  /** Processos do contato que a pessoa vê; `matters` traz só os 50 atualizados por último. */
+  mattersTotal?: number;
 }
 
 export const messageTemplatesKey = ['messages', 'templates'] as const;
@@ -47,9 +50,18 @@ export function useMessageTemplates() {
 }
 
 export function useMessages(params: { contactId?: string; matterId?: string }) {
-  return useQuery({
+  return usePagedQuery({
     queryKey: ['messages', 'list', params],
-    queryFn: ({ signal }) => api.get<ContactMessage[]>('/messages', params, { signal }),
+    queryFn: async (page, signal, offset) =>
+      toCursorPage(
+        await api.get<ContactMessage[] | CursorPage<ContactMessage>>(
+          '/messages',
+          { ...params, ...page },
+          { signal },
+        ),
+        offset,
+        page.limit,
+      ),
   });
 }
 

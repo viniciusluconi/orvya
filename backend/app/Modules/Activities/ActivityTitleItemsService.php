@@ -75,8 +75,8 @@ class ActivityTitleItemsService
 
     private function ensureUnique(string $type, string $name, ?string $exceptId = null): void
     {
-        // `equals` + `mode: insensitive` do Prisma equivale a ILIKE, sem escapar curingas.
-        $duplicate = ActivityTitleItem::query()->where('type', $type)->where('name', 'ilike', $name)
+        // A mesma comparação do índice único do banco.
+        $duplicate = ActivityTitleItem::query()->where('type', $type)->whereRaw('LOWER(BTRIM("name")) = LOWER(BTRIM(?))', [$name])
             ->when($exceptId, static fn ($q) => $q->where('id', '!=', $exceptId))->exists();
         if ($duplicate) {
             throw Errors::field('name', 'Já existe um item com este nome nesta tabela.');

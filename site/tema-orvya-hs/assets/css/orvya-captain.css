@@ -246,15 +246,15 @@ html.tr-js .tr-hero .cpt-panel--dock.tr-reveal.is-visible{transform:none}
 .cpt-emblem__mark{display:block;overflow:visible;transform-origin:center;animation:cpt-emblem-pulse 5s ease-in-out infinite}
 .cpt-emblem__sheen{animation:cpt-emblem-sheen 5s linear infinite}
 .cpt-emblem__eye{transform-box:fill-box;transform-origin:50% 60%;animation:cpt-emblem-blink 15s ease-in-out infinite}
-.cpt-emblem::after{content:"";position:absolute;inset:calc(9.9% - 3px) calc(2.2% - 3px) calc(10.4% - 3px);padding:1.5px;border-radius:30%/34%;
+.cpt-emblem::after{content:"";position:absolute;inset:calc(21.6% - 3px) calc(15% - 3px) calc(8.75% - 3px) calc(1.9% - 3px);padding:1.5px;border-radius:30%/34%;
   background:conic-gradient(from var(--cpt-trace),transparent 0turn .62turn,#2781F6 .8turn,#7FD4FF .97turn,transparent 1turn);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:0;pointer-events:none;animation:cpt-trace-loop 5s linear infinite}
-.cpt-emblem--xl::after{padding:3px;inset:calc(9.9% - 7px) calc(2.2% - 7px) calc(10.4% - 7px)}
+.cpt-emblem--xl::after{padding:3px;inset:calc(21.6% - 7px) calc(15% - 7px) calc(8.75% - 7px) calc(1.9% - 7px)}
 @keyframes cpt-trace-loop{0%{--cpt-trace:0deg;opacity:0}2%,40%{opacity:1}44%{--cpt-trace:720deg;opacity:0}100%{--cpt-trace:720deg;opacity:0}}
 @keyframes cpt-emblem-pulse{0%,50%,100%{transform:scale(1)}10%,36%{transform:scale(1.07)}}
 @keyframes cpt-emblem-blink{0%,20.667%,22.067%,54.667%,56.067%,57%,58.4%,90.667%,92.067%,100%{transform:scaleY(1)}21.133%,21.4%,55.133%,55.4%,57.467%,57.733%,91.133%,91.4%{transform:scaleY(.12)}}
-@keyframes cpt-emblem-sheen{0%,28%{transform:translateX(0)}46%,100%{transform:translateX(1112px)}}
+@keyframes cpt-emblem-sheen{0%,28%{transform:translateX(0)}46%,100%{transform:translateX(1280px)}}
 @media (prefers-reduced-motion:reduce){.cpt-emblem__mark,.cpt-emblem__eye,.cpt-emblem__sheen,.cpt-emblem::after{animation:none}}
 /* Safari/WebKit (iPhone, iPad, Mac): a faixa de luz animada por CSS sai do clip-path e vira um quadrado claro atrás do emblema. */
 @supports (font:-apple-system-body){.cpt-emblem__sheen{animation:none;display:none}}

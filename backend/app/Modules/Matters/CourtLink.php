@@ -2,6 +2,7 @@
 
 namespace App\Modules\Matters;
 
+use App\Core\Shared\CourtCodes;
 use App\Models\Court;
 
 /** Resultado de busca vinculado ao tribunal (court-link.ts). */
@@ -25,7 +26,7 @@ final class CourtLink
         $text = (string) preg_replace('/^PUBLIC-COURTS:/D', '', mb_strtoupper($value, 'UTF-8'));
         $text = (string) preg_replace('/(?:[_\-\s](?:PJE|EPROC|PROJUDI|ESAJ|SAJ|G1|G2|1G|2G))+$/D', '', $text);
 
-        return (string) preg_replace('/[^A-Z0-9]/', '', $text);
+        return CourtCodes::catalog((string) preg_replace('/[^A-Z0-9]/', '', $text));
     }
 
     public static function resolveResultCourt(?string $code, ?string $selectedId): ?Court

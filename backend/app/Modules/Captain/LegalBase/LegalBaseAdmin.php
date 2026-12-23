@@ -9,7 +9,9 @@ use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
 use App\Models\LegalKnowledgeSection;
 use App\Models\LegalKnowledgeVersion;
+use App\Modules\Captain\Office\OfficeChat;
 use App\Modules\Captain\Office\OfficePolicy;
+use App\Modules\Captain\Office\OfficeTasks;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -44,11 +46,61 @@ class LegalBaseAdmin
     {
         $versions = LegalKnowledgeVersion::admin()->orderByDesc('version')->get(self::FIELDS);
 
+        $left = $this->leftOut($versions->pluck('id')->all());
+
         return [
-            'versions' => $versions->map(static fn (LegalKnowledgeVersion $v) => self::versionView($v))->values()->all(),
+            'versions' => $versions->map(static fn (LegalKnowledgeVersion $v) => self::versionView($v) + ['leftOut' => $left[$v->id] ?? []])->values()->all(),
             'settings' => $this->policy->legalBase(),
             'defaults' => OfficePolicy::DEFAULT_LEGAL_BASE,
         ];
+    }
+
+    /**
+     * O que cada uso do Assistente deixaria de levar em cada versão, com os orçamentos atuais: as seções que ele fixa e que
+     * não cabem ({@see LegalBaseService::search()} pula o trecho maior que o espaço que resta), e o orçamento em que caberiam.
+     *
+     * @param  list<string>  $versionIds
+     * @return array<string, list<array{use: string, setting: string, budget: int, needed: int, sections: list<string>}>>
+     */
+    private function leftOut(array $versionIds): array
+    {
+        $cfg = $this->policy->legalBase();
+        $uses = [['Triagem de publicações (automática e pelo botão)', 'triageBudget', OfficeTasks::LEGAL_PINS]];
+        foreach (OfficeChat::LEGAL_PINS as $skill => $pins) {
+            $uses[] = ['Conversa: '.OfficeChat::SKILLS[$skill]['label'], 'budget', $pins];
+        }
+        if (! $cfg['deepFull']) {
+            $uses[] = ['Análise profunda', 'deepBudget', OfficeChat::DEEP_PINS];
+        }
+        $rows = LegalKnowledgeSection::admin()->whereIn('versionId', $versionIds)->where('isCore', false)
+            ->whereIn('number', array_values(array_unique(array_merge(...array_column($uses, 2)))))->get(['versionId', 'number', 'title', 'tokens'])->groupBy('versionId');
+        $out = [];
+        foreach ($rows as $versionId => $sections) {
+            $byNumber = $sections->keyBy('number');
+            foreach ($uses as [$use, $setting, $pins]) {
+                $left = $cfg[$setting];
+                $needed = 0;
+                $missing = [];
+                foreach ($pins as $number) {
+                    $s = $byNumber[$number] ?? null;
+                    if ($s === null) {
+                        continue;
+                    }
+                    $needed += $s->tokens;
+                    if ($s->tokens > $left) {
+                        $missing[] = trim($s->number.' '.$s->title);
+
+                        continue;
+                    }
+                    $left -= $s->tokens;
+                }
+                if ($missing !== []) {
+                    $out[$versionId][] = ['use' => $use, 'setting' => $setting, 'budget' => $cfg[$setting], 'needed' => $needed, 'sections' => $missing];
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -169,7 +221,9 @@ class LegalBaseAdmin
         $sections = $r['parsed']['sections'];
         $id = Cuid::generate();
         DB::connection('admin')->transaction(function () use ($id, $r, $file, $sha, $sections) {
-            $next = ((int) LegalKnowledgeVersion::admin()->lockForUpdate()->max('version')) + 1;
+            // O PostgreSQL não aceita FOR UPDATE com max(): a trava faz dois envios ao mesmo tempo receberem números diferentes.
+            DB::connection('admin')->statement("SELECT pg_advisory_xact_lock(hashtextextended('captain-legal-base-version', 0))");
+            $next = ((int) LegalKnowledgeVersion::admin()->max('version')) + 1;
             LegalKnowledgeVersion::admin()->create([
                 'id' => $id, 'version' => $next, 'label' => $r['parsed']['label'], 'baseDate' => $r['baseDate'], 'isActive' => false,
                 'fileName' => mb_substr((string) $file?->originalname, 0, 200), 'sha256' => $sha, 'source' => $r['source'],

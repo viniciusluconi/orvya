@@ -3,6 +3,7 @@ import { CourtSession } from './session';
 import {
   PUBLIC_SEALED_MESSAGE,
   PublicCourtError,
+  unreadableReason,
   type PublicMovement,
   type PublicParty,
   type PublicProcess,
@@ -170,11 +171,15 @@ export function parseTjpaResponse(xml: string, digits: string): TjpaAnswer {
     if (code && label) documents.set(code, label);
   }
   const occurrences = new Map<string, number>();
-  const movements: PublicMovement[] = blocks(value, 'movimentos').map((item) => {
+  let unreadable = 0;
+  const movements: PublicMovement[] = blocks(value, 'movimentos').flatMap((item) => {
     const own = without(item, 'subMovimentoList', 'tramitacaoMovimento');
     const at = publicCourtDate(field(own, 'dataMovimento'), 'TJPA');
     const description = field(own, 'detpmovimento');
-    if (!at || !description) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!at || !description) {
+      unreadable++;
+      return [];
+    }
     const transfer = blocks(item, 'tramitacaoMovimento')[0];
     const route = transfer ? [field(transfer, 'origem'), field(transfer, 'destino')] : [];
     const child = field(own, 'cddocumentofilho');
@@ -188,14 +193,19 @@ export function parseTjpaResponse(xml: string, digits: string): TjpaAnswer {
     const base = `${field(own, 'cddocumento') ?? '0'}:${sequence ?? at}`;
     const occurrence = (occurrences.get(base) ?? 0) + 1;
     occurrences.set(base, occurrence);
-    return {
-      key: `TJPA:PJE:${base}${occurrence > 1 ? `:${occurrence}` : ''}`.slice(0, 300),
-      at,
-      description,
-      detail,
-      sequence: null,
-    };
+    return [
+      {
+        key: `TJPA:PJE:${base}${occurrence > 1 ? `:${occurrence}` : ''}`.slice(0, 300),
+        at,
+        description,
+        detail,
+        sequence: null,
+      },
+    ];
   });
+  const partialReason = unreadableReason(movements.length, unreadable);
+  if (!movements.length && blocks(value, 'movimentos2g').length)
+    throw new PublicCourtError('INVALID_RESPONSE', 'Os andamentos do TJPA vieram num formato não reconhecido.');
   movements.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 
   const subjects = blocks(value, 'assuntos').flatMap((item) => {
@@ -235,7 +245,8 @@ export function parseTjpaResponse(xml: string, digits: string): TjpaAnswer {
       // O SAP grava 0 quando a causa não tem valor informado.
       claimAmount: Number.isFinite(claim) && claim > 0 ? claim : null,
       movements,
-      movementsComplete: true,
+      movementsComplete: !partialReason,
+      partialReason,
     },
   };
 }

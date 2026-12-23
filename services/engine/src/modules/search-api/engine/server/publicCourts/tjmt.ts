@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { formatCnjNumber } from '../../lib/cnj';
 import { CourtSession } from './session';
-import { PUBLIC_SEALED_MESSAGE, PublicCourtError, type PublicProcess, type PublicParty } from './types';
+import { PUBLIC_SEALED_MESSAGE, PublicCourtError, unreadableReason, type PublicProcess, type PublicParty } from './types';
 import type { ConnectorDeps } from './connectors';
 import { publicCourtDate } from './dates';
 
@@ -47,13 +47,17 @@ export function parseTjmtDetail(value: unknown, digits: string): PublicProcess {
     ];
   });
   const occurrences = new Map<string, number>();
+  let unreadable = 0;
   const movements = value.eventos.flatMap((item) => {
     if (!record(item)) throw new PublicCourtError('INVALID_RESPONSE');
     if (item.sigiloso === true) return [];
     const occurredAt = publicCourtDate(item.data, 'TJMT');
     const description = text(item.tipo);
     const detail = text(item.descricao);
-    if (!occurredAt || !description) throw new PublicCourtError('INVALID_RESPONSE');
+    if (!occurredAt || !description) {
+      unreadable++;
+      return [];
+    }
     const base = `${occurredAt}:${createHash('sha256')
       .update(`${description}\u0000${detail ?? ''}`)
       .digest('hex')
@@ -62,6 +66,7 @@ export function parseTjmtDetail(value: unknown, digits: string): PublicProcess {
     occurrences.set(base, occurrence);
     return [{ key: `TJMT:PJE:${base}:${occurrence}`, at: occurredAt, description, detail, sequence: null }];
   });
+  const partialReason = unreadableReason(movements.length, unreadable);
   const subjects = Array.isArray(value.assuntos)
     ? value.assuntos.flatMap((item) =>
         record(item) && name(item) ? [{ name: name(item)!, path: [], main: item.principal === true }] : [],
@@ -83,7 +88,9 @@ export function parseTjmtDetail(value: unknown, digits: string): PublicProcess {
     parties,
     claimAmount: typeof value.valorCausa === 'number' && value.valorCausa >= 0 ? value.valorCausa : null,
     movements,
-    movementsComplete: value.partial !== true && value.truncated !== true && value.hasNext !== true,
+    movementsComplete:
+      !partialReason && value.partial !== true && value.truncated !== true && value.hasNext !== true,
+    partialReason,
   };
 }
 

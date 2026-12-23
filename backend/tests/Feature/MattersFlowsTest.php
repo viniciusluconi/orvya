@@ -159,7 +159,7 @@ class MattersFlowsTest extends TestCase
         $this->assertSame(1, $c->get('/movements?q='.urlencode($private['title']))->json('total'));
     }
 
-    public function test_valores_recalculo_por_quem_ve_e_escrita_por_quem_edita(): void
+    public function test_valores_so_grava_quem_edita_e_exportacao(): void
     {
         $t = $this->createTenantWithOwner();
         $matter = $this->matter($t);
@@ -171,7 +171,10 @@ class MattersFlowsTest extends TestCase
         $this->assertSame(1, $created->json('interestType'));
         $this->assertFalse($created->json('calc.indexMissing'));
         $collaborator['client']->post("/matters/$id/demands", ['subject' => 'x', 'originalValue' => '1.00', 'baseDate' => '2025-01-01'])->assertStatus(403);
-        $collaborator['client']->post("/matters/$id/demands/recalculate")->assertOk();
+        // "Atualizar valores" regrava o corrigido de cada linha: é edição, como criar ou alterar.
+        $collaborator['client']->post("/matters/$id/demands/recalculate")->assertStatus(403);
+        $collaborator['client']->get("/matters/$id/demands")->assertOk();
+        $t['client']->post("/matters/$id/demands/recalculate")->assertOk();
         $t['client']->put("/matters/$id/demands/inexistente", ['subject' => 'x', 'originalValue' => '1.00', 'baseDate' => '2025-01-01'])->assertStatus(404);
         $other = $this->matter($t);
         $t['client']->put("/matters/{$other['id']}/demands/{$created->json('id')}", ['subject' => 'x', 'originalValue' => '1.00', 'baseDate' => '2025-01-01'])->assertStatus(404);
@@ -343,5 +346,43 @@ class MattersFlowsTest extends TestCase
         $court = Court::admin()->firstOrCreate(['code' => 'TJSP'], ['name' => 'Tribunal TJSP', 'kind' => 'JUSTICA_ESTADUAL']);
         $changed = $c->put("/matters/{$matter['id']}", ['courtId' => $court->id] + $body);
         $changed->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'courtId');
+    }
+
+    public function test_andamento_alterado_por_outra_pessoa_nao_e_gravado_por_cima_nem_volta_a_ser_compartilhado(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Ação', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $body = ['contentHtml' => '<p>Contato</p>', 'date' => '2026-12-01', 'time' => null, 'responsibleId' => $t['user']->id, 'instanceId' => null, 'shareWithClient' => true];
+        $id = $t['client']->post("/matters/{$matter->id}/movements", $body)->assertStatus(201)->json('id');
+        $url = "/matters/{$matter->id}/movements/$id";
+        $opened = $t['client']->get("/matters/{$matter->id}/movements")->assertOk()->json('items.0');
+        $this->assertNotEmpty($opened['version'] ?? null);
+
+        // Outra pessoa tira do portal e acrescenta um texto interno enquanto o formulário está aberto.
+        $internal = $t['client']->put($url, ['contentHtml' => '<p>Contato, com nota interna</p>', 'shareWithClient' => false] + $body, ['If-Match' => $opened['version']])->assertOk()->json();
+        $this->assertNotSame($opened['version'], $internal['version']);
+        $t['client']->put($url, ['contentHtml' => '<p>Contato feito</p>'] + $body, ['If-Match' => $opened['version']])->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT')->assertJsonPath('error.details.movement.version', $internal['version'])
+            ->assertJsonPath('error.details.movement.contentHtml', '<p>Contato, com nota interna</p>');
+        $row = Movement::admin()->find($id);
+        $this->assertSame(['<p>Contato, com nota interna</p>', false], [$row->contentHtml, $row->shareWithClient]);
+
+        // Com a versão atual, a da lista ou a devolvida ao salvar, grava; sem o cabeçalho (aplicativos já instalados), também.
+        $this->assertSame($internal['version'], $t['client']->get("/matters/{$matter->id}/movements")->json('items.0.version'));
+        $t['client']->put($url, ['contentHtml' => '<p>Contato feito</p>', 'shareWithClient' => false] + $body, ['If-Match' => $internal['version']])->assertOk();
+        $t['client']->put($url, ['contentHtml' => '<p>Pelo aplicativo</p>'] + $body)->assertOk()->assertJsonPath('shareWithClient', true);
+    }
+
+    public function test_encerrar_nao_avisa_honorario_de_exito_ja_faturado_ou_recebido(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $alerts = static fn () => Alert::admin()->where('userId', $lawyer['user']->id)->where('category', 'FINANCIAL')->count();
+        foreach (['BILLED', 'RECEIVED', 'CANCELED'] as $status) {
+            $matter = $this->matter($t);
+            $this->honorary($t, $matter, ['alertOnClose' => true, 'responsibleId' => $lawyer['user']->id, 'status' => $status]);
+            $t['client']->post("/matters/{$matter['id']}/close")->assertOk();
+            $this->assertSame(0, $alerts(), $status);
+        }
     }
 }

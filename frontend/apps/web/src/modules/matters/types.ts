@@ -127,6 +127,8 @@ export interface MatterDetail {
 export interface Movement {
   provenance?: { source: string; provisional: boolean; loadedAt?: string };
   id: string;
+  /** Conteúdo aberto (só no andamento manual): volta no `If-Match` da edição. */
+  version?: string | null;
   matterId: string;
   instanceId: string | null;
   source: 'MANUAL' | 'AUTOMATIC' | 'PUBLICATION';

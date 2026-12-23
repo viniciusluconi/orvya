@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import EntriesTab from './EntriesTab';
 
-vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => true, readOnly: true }) }));
+vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => true, readOnly: true, feature: () => true }) }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
 vi.mock('./FinancialPage', () => ({ AddEntryMenu: () => null }));
 afterEach(() => {

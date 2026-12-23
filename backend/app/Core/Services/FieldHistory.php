@@ -26,9 +26,11 @@ final class FieldHistory
         ],
         'Matter' => [
             'title' => 'Título', 'type' => 'Tipo', 'status' => 'Situação', 'cnjNumber' => 'Número CNJ', 'instance' => 'Instância',
-            'courtDivision' => 'Juízo', 'actionType' => 'Classe', 'subject' => 'Assunto', 'claimValue' => 'Valor da causa', 'notes' => 'Observações',
+            'courtDivision' => 'Juízo', 'actionType' => 'Classe', 'subject' => 'Assunto', 'claimValue' => 'Valor da causa',
+            'convictionValue' => 'Valor da condenação', 'tribunalUrl' => 'Link no tribunal', 'notes' => 'Observações', 'parties' => 'Partes',
             'distributedAt' => 'Distribuição', 'responsibleId' => 'Responsável', 'responsibleTeamId' => 'Equipe responsável',
-            'visibility' => 'Visibilidade', 'teamId' => 'Equipe', 'courtId' => 'Tribunal',
+            'visibility' => 'Visibilidade', 'teamId' => 'Equipe', 'judicialSecrecy' => 'Segredo de justiça', 'courtId' => 'Tribunal',
+            'parentMatterId' => 'Apensado a',
         ],
         'Consultation' => [
             'subject' => 'Assunto', 'status' => 'Situação', 'responsibleId' => 'Responsável', 'matterId' => 'Processo',
@@ -43,13 +45,14 @@ final class FieldHistory
 
     /**
      * Campos que "Restaurar" não volta sozinho: dependem de regras que só a ficha completa confere (vínculo com o
-     * tribunal, cobrança emitida no provedor, situação com efeitos próprios).
+     * tribunal, cobrança emitida no provedor, situação com efeitos próprios) ou vêm de outro cadastro (o título do
+     * processo sai das partes, e o banco o refaz a cada gravação).
      *
      * @var array<string, list<string>>
      */
     public const NOT_RESTORABLE = [
         'Contact' => ['kind'],
-        'Matter' => ['type', 'status', 'cnjNumber', 'courtId', 'instance', 'visibility', 'teamId'],
+        'Matter' => ['title', 'parties', 'type', 'status', 'cnjNumber', 'courtId', 'instance', 'visibility', 'teamId', 'judicialSecrecy', 'parentMatterId'],
         'Consultation' => ['status', 'waitingOn', 'clientIds', 'matterId'],
         'FinancialEntry' => ['value', 'dueDate', 'accountId', 'matterId'],
     ];
@@ -85,6 +88,10 @@ final class FieldHistory
     {
         $out = [];
         foreach (array_keys(self::FIELDS[$model] ?? []) as $field) {
+            // As partes ficam em outra tabela: quem as altera grava o antes e o depois (MatterHistory).
+            if ($field === 'parties') {
+                continue;
+            }
             $value = is_array($row) ? ($row[$field] ?? null) : ($row->{$field} ?? null);
             $out[$field] = self::normalize($value);
         }
@@ -121,8 +128,8 @@ final class FieldHistory
 
     public static function same(mixed $a, mixed $b, ?string $field = null): bool
     {
-        // Só os valores em reais (lançamento e valor da causa) comparam como número ("100" = "100.00"); nos demais, "001" e "1" são diferentes.
-        if (in_array($field, ['value', 'claimValue'], true) && is_numeric($a) && is_numeric($b)) {
+        // Só os valores em reais (lançamento, causa e condenação) comparam como número ("100" = "100.00"); nos demais, "001" e "1" são diferentes.
+        if (in_array($field, ['value', 'claimValue', 'convictionValue'], true) && is_numeric($a) && is_numeric($b)) {
             return abs((float) $a - (float) $b) < 0.000001;
         }
 

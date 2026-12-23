@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Chave `aiAnalysisOpenAi` em "FeatureFlag", desligada (docs/modulos/analise-ia.md): libera, para todos ou por
+ * Chave `aiAnalysisOpenAi` em "FeatureFlag", desligada (removida em 12/2026: docs/modulos/descontinuados.md): libera, para todos ou por
  * escritório, os modelos da OpenAI escolhidos nas tarefas da análise com IA. Sem ela, essas tarefas usam o Claude Opus
  * 5.5 pela Anthropic e nenhum dado do escritório vai para a OpenAI.
  */

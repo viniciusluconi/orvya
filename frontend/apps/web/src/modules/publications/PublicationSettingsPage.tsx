@@ -29,7 +29,11 @@ export default function PublicationSettingsPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
-  const { name } = useMembers();
+  const { name, data: members } = useMembers();
+  // Quem saiu ou foi desativado segue na lista e não recebe nada. Sem os membros carregados, não dá para afirmar.
+  const unattended = (r: PublicationSearch) =>
+    !r.recipientIds.length ||
+    (!!members && !members.some((m) => m.status === 'ACTIVE' && r.recipientIds.includes(m.userId)));
   const [form, setForm] = useState<{ initial: PublicationSearch | null } | null>(null);
   const q = useQuery({
     queryKey: ['publication-searches'],
@@ -150,7 +154,16 @@ export default function PublicationSettingsPage() {
                   key: 'rec',
                   header: 'Quem recebe',
                   width: '17%',
-                  render: (r) => r.recipientIds.map((id) => name(id)).join(', '),
+                  render: (r) => (
+                    <>
+                      {r.recipientIds.map((id) => name(id)).join(', ')}
+                      {unattended(r) && (
+                        <div>
+                          <Badge tone="danger">Ninguém recebe os avisos</Badge>
+                        </div>
+                      )}
+                    </>
+                  ),
                 },
                 {
                   key: 'status',

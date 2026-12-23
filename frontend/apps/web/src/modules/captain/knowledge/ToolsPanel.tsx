@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Badge,
   Banner,
@@ -17,6 +17,7 @@ import {
   TextInput,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
+import { errorMessage } from '@/lib/api';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
 import {
   customToolsKey,
@@ -37,12 +38,16 @@ const AUTH = [
   { value: 'header', label: 'Cabeçalho próprio' },
 ];
 
-const SERVER_STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }> = {
+const SERVER_STATUS: Record<McpServer['status'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
   ACTIVE: { label: 'Conectado', tone: 'success' },
-  PENDING: { label: 'Nunca conectou', tone: 'neutral' },
-  ERROR: { label: 'Com erro', tone: 'danger' },
-  NEEDS_AUTH: { label: 'Credencial recusada', tone: 'warning' },
+  FAILED: { label: 'Não conectou', tone: 'danger' },
+  NEEDS_CREDENTIALS: { label: 'Credencial recusada', tone: 'warning' },
 };
+
+/** A API responde com a situação da conexão: a que falhou grava o servidor, mas não o deixa conectado. */
+const ifConnected = (ok: string, failed: string) => (srv: McpServer) =>
+  srv.status === 'ACTIVE' ? ok : { warning: `${failed} ${srv.lastError ?? ''}`.trim() };
+const reread = (ok: string) => ifConnected(ok, 'A lista não foi relida.');
 
 interface ToolDraft {
   id: string | null;
@@ -104,14 +109,14 @@ const EMPTY_SERVER: ServerDraft = {
 };
 
 /**
- * Ferramentas de fora do Orvya que o Assistente pode usar: um endereço do próprio escritório, ou um servidor que oferece
- * várias ferramentas de uma vez. Ferramenta que só consulta roda direto; ferramenta que altera dados sempre para e
- * espera a confirmação de quem perguntou, na tela.
+ * Ferramentas de fora do Orvya: um endereço do próprio escritório, ou um servidor que oferece várias ferramentas de uma
+ * vez. O chat ainda não as usa (OfficeChat::tools): esta tela cadastra, testa e aprova, e diz isso.
  */
 export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   const { save, saving } = useSave();
   const [tool, setTool] = useState<ToolDraft | null>(null);
   const [server, setServer] = useState<ServerDraft | null>(null);
+  const [testing, setTesting] = useState<CustomTool | null>(null);
   const [openServer, setOpenServer] = useState<McpServer | null>(null);
   const [removing, setRemoving] = useState<{ kind: 'tool' | 'server'; id: string; name: string } | null>(
     null,
@@ -168,7 +173,10 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         server.id
           ? knowledgeApi.updateMcpServer(server.id, body)
           : knowledgeApi.createMcpServer(assistantId, body),
-      server.id ? 'Servidor salvo.' : 'Servidor conectado. Confira as ferramentas que ele oferece.',
+      ifConnected(
+        server.id ? 'Servidor salvo.' : 'Servidor conectado. Confira as ferramentas que ele oferece.',
+        'O servidor foi salvo, mas a conexão falhou.',
+      ),
       serverKeys,
     );
     if (ok) setServer(null);
@@ -190,14 +198,14 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   return (
     <div className="flex flex-col gap-5">
       <Banner tone="info">
-        Ferramenta que só consulta o Assistente usa na hora. Ferramenta que altera dados sempre para e pede a
-        confirmação de quem perguntou, antes de qualquer alteração.
+        As ferramentas ainda não são usadas nas conversas do Assistente. Por enquanto, aqui você as cadastra,
+        testa e aprova.
       </Banner>
 
       <Card
         flush
         title="Ferramentas do escritório"
-        meta="Um endereço do sistema do escritório que o Assistente pode chamar"
+        meta="Um endereço de um sistema do escritório"
         action={<Button onClick={() => setTool({ ...EMPTY_TOOL })}>Nova ferramenta</Button>}
       >
         <div className="px-4 pb-4">
@@ -208,7 +216,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 compact
                 illustration="integrations"
                 title="Nenhuma ferramenta própria"
-                description="Use uma ferramenta própria para o Assistente consultar um sistema que só o escritório tem."
+                description="Cadastre o endereço de um sistema que só o escritório tem e teste se ele responde."
               />
             }
           >
@@ -221,16 +229,8 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 menu={[
                   { label: 'Editar', onClick: () => setTool(toolDraftOf(t)) },
                   {
-                    label: 'Testar agora',
-                    onClick: () =>
-                      void save(
-                        async () => {
-                          const r = await knowledgeApi.testCustomTool(t.id, { input: {} });
-                          if (!r.ok) throw new Error(r.error ?? 'A ferramenta não respondeu.');
-                        },
-                        'A ferramenta respondeu.',
-                        toolKeys,
-                      ),
+                    label: 'Testar',
+                    onClick: () => setTesting(t),
                   },
                   {
                     label: 'Excluir',
@@ -282,7 +282,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 compact
                 illustration="server"
                 title="Nenhum servidor conectado"
-                description="Conecte um servidor para o Assistente usar as ferramentas que ele oferece, uma a uma, depois de você aprovar."
+                description="Conecte um servidor e aprove, uma a uma, as ferramentas que ele oferece."
               />
             }
           >
@@ -299,7 +299,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                     onClick: () =>
                       void save(
                         () => knowledgeApi.refreshMcpServer(srv.id),
-                        'Lista de ferramentas atualizada.',
+                        reread('Lista de ferramentas atualizada.'),
                         [...serverKeys, mcpToolsKey(srv.id)],
                       ),
                   },
@@ -326,9 +326,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 }
                 meta={
                   <>
-                    <Badge tone={SERVER_STATUS[srv.status]?.tone ?? 'neutral'}>
-                      {SERVER_STATUS[srv.status]?.label ?? srv.status}
-                    </Badge>
+                    <Badge tone={SERVER_STATUS[srv.status].tone}>{SERVER_STATUS[srv.status].label}</Badge>
                     <CardMeta icon="link" title={srv.url}>
                       {srv.url}
                     </CardMeta>
@@ -359,7 +357,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         placement="drawer"
         onClose={() => setTool(null)}
         title={tool?.id ? 'Editar ferramenta' : 'Nova ferramenta'}
-        description="O Assistente chama este endereço quando a pergunta pedir. Descreva bem para que serve: é por essa descrição que ele decide usar."
+        description="O endereço de um sistema do escritório, o que ele faz e o que precisa receber."
         confirmLabel={tool?.id ? 'Salvar' : 'Criar ferramenta'}
         loading={saving}
         disabled={(tool?.title.trim().length ?? 0) < 2 || !(tool?.endpointUrl ?? '').startsWith('https://')}
@@ -377,7 +375,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
           <Field
             label="Para que serve"
             htmlFor="tool-description"
-            hint="O Assistente lê isto para decidir quando usar a ferramenta."
+            hint="Descreva bem: é por este texto que o Assistente vai saber quando usar a ferramenta."
           >
             <TextInput
               id="tool-description"
@@ -401,7 +399,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
             <Field
               label="Tipo de chamada"
               htmlFor="tool-method"
-              hint="Só GET roda direto. As outras sempre pedem confirmação de quem perguntou."
+              hint="GET só consulta. As outras são tratadas como ferramenta que altera dados."
             >
               <Select
                 id="tool-method"
@@ -448,7 +446,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
           )}
           <Field
             label="Parâmetros"
-            hint="O que o Assistente precisa descobrir para chamar a ferramenta. Use {{ nome }} no endereço."
+            hint="O que a ferramenta precisa receber. Use {{ nome }} no endereço."
           >
             <div className="flex flex-col gap-2">
               {(tool?.params ?? []).map((p, i) => (
@@ -525,7 +523,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         placement="drawer"
         onClose={() => setServer(null)}
         title={server?.id ? 'Editar servidor' : 'Conectar servidor'}
-        description="Depois de conectar, você escolhe uma a uma quais ferramentas do servidor o Assistente pode usar."
+        description="Depois de conectar, você aprova uma a uma as ferramentas do servidor."
         confirmLabel={server?.id ? 'Salvar' : 'Conectar'}
         loading={saving}
         disabled={(server?.name.trim().length ?? 0) < 2 || !(server?.url ?? '').startsWith('https://')}
@@ -591,13 +589,15 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
         </FormStack>
       </FormModal>
 
+      {testing && <ToolTestModal tool={testing} onClose={() => setTesting(null)} />}
+
       {openServer && <ServerToolsModal server={openServer} onClose={() => setOpenServer(null)} />}
 
       <FormModal
         open={removing !== null}
         onClose={() => setRemoving(null)}
         title={removing?.kind === 'tool' ? 'Excluir ferramenta' : 'Excluir servidor'}
-        description={removing ? `«${removing.name}» deixa de estar à disposição do Assistente.` : ''}
+        description={removing ? `«${removing.name}» sai da lista. Não tem como desfazer.` : ''}
         confirmLabel="Excluir"
         danger
         loading={saving}
@@ -616,7 +616,77 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   );
 }
 
-/** As ferramentas de um servidor, uma a uma: só o que a pessoa aprovar fica à disposição do Assistente. */
+/** O valor digitado no tipo que o parâmetro declara: o corpo da chamada é JSON, e lá 10 é diferente de "10". */
+const typed = (type: string | undefined, value: string) => {
+  if (type === 'number' || type === 'integer') return Number(value.replace(',', '.'));
+  return type === 'boolean' ? /^(sim|true|1)$/i.test(value.trim()) : value;
+};
+
+/** Chama a ferramenta com os valores que a pessoa informar e mostra a resposta. */
+function ToolTestModal({ tool, onClose }: { tool: CustomTool; onClose: () => void }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const filled = tool.params.filter((p) => (values[p.name] ?? '').trim() !== '');
+  const test = useMutation({
+    mutationFn: () =>
+      knowledgeApi.testCustomTool(tool.id, {
+        input: Object.fromEntries(filled.map((p) => [p.name, typed(p.type, values[p.name])])),
+      }),
+  });
+  const answer = test.data?.result.resposta;
+
+  return (
+    <FormModal
+      open
+      onClose={onClose}
+      title={`Testar «${tool.title}»`}
+      confirmLabel="Testar"
+      loading={test.isPending}
+      disabled={tool.params.some((p) => p.required && !filled.includes(p))}
+      onConfirm={() => test.mutate()}
+    >
+      <FormStack>
+        {!tool.readOnly && (
+          <Banner tone="warning">
+            Esta ferramenta altera dados: no teste, a alteração é feita de verdade no sistema do escritório.
+          </Banner>
+        )}
+        {tool.params.map((p) => (
+          <Field
+            key={p.name}
+            label={p.name}
+            htmlFor={`tool-test-${p.name}`}
+            required={p.required}
+            hint={p.description || undefined}
+          >
+            <TextInput
+              id={`tool-test-${p.name}`}
+              value={values[p.name] ?? ''}
+              onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
+              placeholder={p.type === 'boolean' ? 'sim ou não' : undefined}
+            />
+          </Field>
+        ))}
+        {tool.params.length === 0 && (
+          <p className="m-0 text-sm text-muted-foreground">Esta ferramenta não precisa de nenhum valor.</p>
+        )}
+        {test.isError && <Banner tone="danger">{errorMessage(test.error)}</Banner>}
+        {test.data && !test.data.ok && (
+          <Banner tone="danger">{test.data.error ?? 'A ferramenta não respondeu.'}</Banner>
+        )}
+        {test.data?.ok && (
+          <>
+            <Banner tone="success">A ferramenta respondeu.</Banner>
+            <pre className="m-0 max-h-60 overflow-auto rounded-md border border-border p-3 text-xs whitespace-pre-wrap">
+              {typeof answer === 'string' ? answer || 'Resposta vazia.' : JSON.stringify(answer, null, 2)}
+            </pre>
+          </>
+        )}
+      </FormStack>
+    </FormModal>
+  );
+}
+
+/** As ferramentas de um servidor, uma a uma, com o aval do administrador em cada uma. */
 function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () => void }) {
   const { save, saving } = useSave();
   const q = useQuery({
@@ -631,14 +701,16 @@ function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () 
       placement="drawer"
       onClose={onClose}
       title={`Ferramentas de ${server.name}`}
-      description="Aprove só o que o escritório quer que o Assistente use. O que altera dados ainda vai pedir confirmação de quem perguntou."
+      description="Aprove só as ferramentas que o escritório quer liberar ao Assistente."
       confirmLabel="Fechar"
       onConfirm={onClose}
       footerStart={
         <Button
           variant="outline"
           loading={saving}
-          onClick={() => void save(() => knowledgeApi.refreshMcpServer(server.id), 'Lista atualizada.', keys)}
+          onClick={() =>
+            void save(() => knowledgeApi.refreshMcpServer(server.id), reread('Lista atualizada.'), keys)
+          }
         >
           Reler do servidor
         </Button>
