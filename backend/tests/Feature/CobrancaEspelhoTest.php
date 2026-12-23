@@ -6,6 +6,7 @@ use App\Models\FinancialAccount;
 use App\Models\ProviderCharge;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
@@ -38,7 +39,11 @@ class CobrancaEspelhoTest extends TestCase
         $before = count($this->calls('#^/v1/charges$#'));
         $summary = $t['client']->get("/financial/charges/summary?accountId={$t['id']}")->assertStatus(200);
         $this->assertSame([1, 'UNAVAILABLE'], [$summary->json('groups.PENDING.count'), $summary->json('mirror.problem')]);
-        $this->assertCount(1, $this->sheet($t));
+        // A planilha segue para fora do Orvya (e vira o PDF do relatório): o aviso vai dentro dela.
+        [$notice, $row] = $this->sheet($t);
+        $this->assertSame(['Aviso', '', '90,00'], [$notice['Situação'], $notice['Valor'], $row['Valor']]);
+        $this->assertStringContainsString($list['mirror']['message'], $notice['Descrição']);
+        $this->assertStringContainsString(Carbon::parse($list['mirror']['syncedAt'])->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i'), $notice['Descrição']);
         $contact = $t['client']->get("/financial/charges/contacts/{$t['contact']->id}")->assertStatus(200);
         $this->assertSame([1, 'UNAVAILABLE'], [count($contact->json('items')), $contact->json('accounts.0.mirror.problem')]);
         $this->assertCount($before, $this->calls('#^/v1/charges$#'));
@@ -47,6 +52,7 @@ class CobrancaEspelhoTest extends TestCase
         $t['client']->post('/financial/charges/sync', ['accountId' => $t['id']])->assertStatus(200);
         $list = $this->list($t);
         $this->assertSame([2, null], [$list['total'], $list['mirror']['problem']]);
+        $this->assertSame(['90,00', '90,00'], array_column($this->sheet($t), 'Valor'));
     }
 
     public function test_conta_nunca_sincronizada_mostra_o_erro_da_efi(): void
@@ -73,11 +79,14 @@ class CobrancaEspelhoTest extends TestCase
         $GLOBALS['orvyaChargesNoSleep'] = true;
         try {
             $list = $this->list($t);
+            $sheet = $this->sheet($t);
         } finally {
             $GLOBALS['orvyaChargesNoSleep'] = false;
             Redis::connection()->del("efi:mirror:lock:{$t['id']}");
         }
         $this->assertSame([1, 'BUSY'], [$list['total'], $list['mirror']['problem']]);
+        $this->assertSame([2, 'Aviso'], [count($sheet), $sheet[0]['Situação']]);
+        $this->assertStringContainsString('em andamento', $sheet[0]['Descrição']);
         $this->assertSame([2, null], [($after = $this->list($t))['total'], $after['mirror']['problem']]);
     }
 
@@ -125,6 +134,9 @@ class CobrancaEspelhoTest extends TestCase
         $this->assertSame($none, $limited(['from' => $within]));
         $this->assertSame(0, $this->list($t, $old = ['from' => self::day(-2600), 'to' => self::day(-2400)])['total']);
         $this->assertSame($all, $limited($old));
+        $sheet = $this->sheet($t, $old);
+        $this->assertSame([1, 'Aviso'], [count($sheet), $sheet[0]['Situação']]);
+        $this->assertStringContainsString('últimos 5 anos', $sheet[0]['Descrição']);
         // O que vence depois do limite pode ter sido emitido antes dele.
         $this->assertSame($all, $limited(['from' => self::day(364 - ProviderChargeMirrorService::MAX_COVER_DAYS)]));
         // "Todo o período", com a busca já no limite: não há como trazer as anteriores.

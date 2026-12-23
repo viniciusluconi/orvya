@@ -13,6 +13,7 @@ use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
 use Collator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -240,10 +241,31 @@ class TenantChargeListing
         ];
     }
 
+    /**
+     * O que pode faltar na planilha, que segue para fora do Orvya sem os avisos da tela.
+     *
+     * @param  ?array<string, mixed>  $mirror
+     * @return list<string>
+     */
+    private static function sheetNotices(?array $mirror, array $q): array
+    {
+        $synced = Js::truthy($mirror['syncedAt'] ?? null) ? ' Última sincronização: '.Carbon::parse($mirror['syncedAt'])->setTimezone('America/Sao_Paulo')->format('d/m/Y \à\s H:i').'.' : '';
+
+        return array_values(array_filter([
+            match ($mirror['problem'] ?? null) {
+                'UNAVAILABLE' => "Cobranças sem as últimas mudanças da Efí. {$mirror['message']}$synced",
+                'BUSY' => "As cobranças podem estar incompletas: a sincronização com a Efí estava em andamento.$synced",
+                default => null,
+            },
+            Js::truthy($mirror['limited'] ?? null) && Js::truthy($q['from'] ?? null) ? 'Só há cobranças emitidas desde '.implode('/', array_reverse(explode('-', $mirror['from']))).'. Da Efí, o Orvya traz só as dos últimos 5 anos.' : null,
+        ]));
+    }
+
     /** Uma linha por cobrança: a parcela do carnê vem com o vencimento, o pagamento e a situação dela. */
     public function exportCsv(array $q): string
     {
-        $rows = self::sorted($this->rows($q)['charges'], $q);
+        ['charges' => $charges, 'mirror' => $mirror] = $this->rows($q);
+        $rows = self::sorted($charges, $q);
         $esc = static function (mixed $v): string {
             $s = $v === null ? '' : (string) $v;
             // Evita fórmulas ao abrir no Excel (CSV injection).
@@ -254,7 +276,7 @@ class TenantChargeListing
         $br = static fn (?string $iso) => Js::truthy($iso) ? substr($iso, 8, 2).'/'.substr($iso, 5, 2).'/'.substr($iso, 0, 4) : '';
         $num = static fn (?string $v) => $v === null ? '' : str_replace('.', ',', $v);
         $header = ['Cliente', 'E-mail', 'Valor', 'Valor líquido', 'Descrição', 'Forma de pagamento', 'Vencimento', 'Pagamento', 'Situação', 'Parcela', 'Nota fiscal', 'Link da fatura', 'Identificador no provedor'];
-        $lines = [implode(';', $header)];
+        $lines = [implode(';', $header), ...array_map(static fn (string $notice) => implode(';', array_map($esc, ['', '', '', '', $notice, '', '', '', 'Aviso', '', '', '', ''])), self::sheetNotices($mirror, $q))];
         foreach ($rows as $r) {
             $lines[] = implode(';', array_map($esc, [
                 $r['customerName'], $r['customerEmail'], $num($r['value']), $num($r['netValue']), $r['description'], $r['billingTypeLabel'], $br($r['dueDate']), $br($r['paymentDate']), $r['statusLabel'],
