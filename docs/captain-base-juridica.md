@@ -53,6 +53,22 @@ segredo de justiça) valem sempre.
 
 Versão salva não muda; para corrigir, envia-se outra.
 
+## Versão 2 (23/12/2026)
+
+`backend/resources/captain/base-juridica-v2.md`: a versão 1 com as correções da revisão de dezembro de 2026, nos mesmos
+139 trechos. Não entra sozinha: a versão 1 vale até alguém enviar e ativar a nova pelo passo a passo acima.
+
+Os trechos cresceram, e o que não cabe no orçamento é pulado sem aviso. **Antes de ativar**, ajuste em Super Admin ›
+Assistente › Base jurídica:
+
+| Orçamento | Com a versão 1 | Com a versão 2 | Por quê |
+| --- | --- | --- | --- |
+| Triagem de publicações | 2.000 | 5.000 | a seção 4.1 (contagem de prazos) passou de 1.742 para 4.441 tokens |
+| Pergunta comum | 6.000 | 8.000 | as seções 4.1, 4.2 e 2.10, fixadas em Publicações, somam 7.241; a 7.5 e a 7.8 passam de 6.000 |
+
+Testes: `BaseJuridicaVersao2Test` (divisão igual à da versão 1 e exemplos de prazo iguais aos do cálculo do sistema) e
+`BaseJuridicaTest` (envio, ativação, volta e orçamentos).
+
 ## Documento limpo
 
 Bloqueiam a geração de DOCX/PDF da minuta do Assistente e de documento feito de modelo: colchetes de pendência e campos
