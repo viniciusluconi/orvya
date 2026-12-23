@@ -432,7 +432,9 @@ model PlatformInvoice {
   asaasPaymentId      String?      @unique
   value               Decimal      @db.Decimal(14, 2)
   netValue            Decimal?     @db.Decimal(14, 2)
+  receivedValue       Decimal?     @db.Decimal(14, 2) // valor recebido em dinheiro
   dueDate             DateTime
+  originalDueDate     DateTime? // data da recorrência, quando o vencimento foi prorrogado
   status              String
   billingType         String?
   invoiceUrl          String?

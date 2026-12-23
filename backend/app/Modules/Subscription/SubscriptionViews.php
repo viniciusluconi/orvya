@@ -28,6 +28,7 @@ class SubscriptionViews
             'description' => $i->description,
             'value' => B::money2($i->value),
             'netValue' => B::money2($i->netValue),
+            'receivedValue' => B::money2($i->receivedValue),
             'refundedValue' => B::money2($i->refundedValue),
             'dueDate' => $i->dueDate,
             'status' => $i->status,
