@@ -220,22 +220,49 @@ final class PublicationRules
 
     /**
      * Contagem escrita para o prazo que termina no byte $end: true em dias úteis, false em dias corridos, null quando o texto
-     * não diz. Vale o que vem junto ("dias, corridos", "dias (contínuos)") ou na mesma frase ("..., contados em dias corridos") e,
-     * por último, o que o texto diz de todos os prazos ("Os prazos correm em dias corridos"). "5 dias corridos" adiante é
-     * outro prazo.
+     * não diz. Vale o que vem junto ("dias, corridos", "dias (contínuos)") ou na mesma frase, até a próxima quantidade de dias,
+     * que é outro prazo ("..., contados em dias corridos"), e, por último, o que o texto diz de todos os prazos
+     * ({@see everyDeadlineInCalendarDays}).
      */
     private static function writtenUnit(string $n, int $end): ?bool
     {
         $s = self::JS_SPACE;
         $units = 'uteis|'.self::CALENDAR_DAYS;
-        $rest = substr($n, $end);
-        $sentence = (string) (preg_split("/\\bprazos?[$s]+(?:[a-z]+[$s]+){0,3}de[$s]|;|(?<!art|arts|inc|fl|fls|\\bn|dr|dra)\\.(?=[$s]|$)/u", $rest, 2) ?: [''])[0];
+        $sentence = (string) (preg_split("/\\bprazos?[$s]+(?:[a-z]+[$s]+){0,3}de[$s]/u", self::sentences(substr($n, $end))[0], 2) ?: [''])[0];
+        $sentence = (string) (preg_split('/\\b(?:\\d{1,3}|'.implode('|', array_keys(self::NUM_WORDS)).")[$s]*(?:\\([^()]*\\)[$s]*)?dias?\\b/u", $sentence, 2) ?: [''])[0];
         if (preg_match("/^[$s,(–—-]*($units)\\b/u", $sentence, $m) || preg_match("/(?:\\bem|[,(])[$s]*dias[$s]+($units)\\b/u", $sentence, $m)) {
             return $m[1] === 'uteis';
         }
-        $everyDeadline = "/\\b(?:prazos?|conta[a-z]*|computa[a-z]*|flu[a-z]+|corre[a-z]*)\\b[^.;\\d]{0,60}\\bem[$s]+dias[$s]+(?:".self::CALENDAR_DAYS.')\\b/u';
 
-        return preg_match("/\\bde[$s]+(?:forma|modo)[$s]+(?:continu|corrid|ininterrupt)/u", $sentence) || preg_match($everyDeadline, $n) ? false : null;
+        return preg_match("/\\bde[$s]+(?:forma|modo)[$s]+(?:continu|corrid|ininterrupt)/u", $sentence) || self::everyDeadlineInCalendarDays($n) ? false : null;
+    }
+
+    /** @return non-empty-list<string> */
+    private static function sentences(string $n): array
+    {
+        return preg_split('/;|(?<!art|arts|inc|fl|fls|\bn|dr|dra)\.(?=['.self::JS_SPACE.']|$)/u', $n) ?: [$n];
+    }
+
+    /**
+     * Se uma frase põe todos os prazos em dias corridos ("Os prazos correm em dias corridos"). Com uma quantidade de dias antes
+     * ("o prazo de 5 dias para o depósito será contado em dias corridos"), fala de outro prazo; com "não", diz o contrário.
+     */
+    private static function everyDeadlineInCalendarDays(string $n): bool
+    {
+        $s = self::JS_SPACE;
+        $deadlines = "(?:\\b(?:d?os?[$s]+prazos?|contagem)|^[$s]*prazos?(?![$s]+(?:de|d[ao]s?|para)\\b))\\b";
+        foreach (self::sentences($n) as $sentence) {
+            if (! preg_match("/^(.*?)\\bem[$s]+dias[$s]+(?:".self::CALENDAR_DAYS.')\\b(.*)$/us', $sentence, $m)) {
+                continue;
+            }
+            // Título ou parágrafo sem ponto final não faz parte da frase seguinte.
+            $before = preg_match("/\\n([^\\n]*{$deadlines}[^\\n]*)$/u", $m[1], $line) ? $line[1] : $m[1];
+            if (! preg_match('/\b(?:dias?|nao|nem|jamais)\b/u', $before) && (preg_match("/$deadlines/u", $before) || preg_match("/^[$s]*(?:todos[$s]+)?os[$s]+prazos\\b/u", $m[2]))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

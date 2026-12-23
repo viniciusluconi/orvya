@@ -63,6 +63,34 @@ class Lote03RegrasTest extends TestCase
         ] as $text) {
             $this->assertSame('2026-11-05', self::suggest($text)[0]['dueDate'], $text);
         }
+        // Nem o que o texto diz de outra contagem: 15 dias úteis vencem em 12/11; corridos, em 05/11.
+        foreach ([
+            'Cite-se o réu para contestar no prazo de 15 dias. Cumpra a tutela de urgência em 5 dias, contados em dias corridos.',
+            'Conteste no prazo de 15 dias e cumpra a tutela de urgência em 5 (cinco) dias, contados em dias corridos.',
+            'Conteste no prazo de 15 dias e cumpra a tutela em cinco dias, contados de forma contínua.',
+            'Conteste no prazo de 15 dias. O prazo de 5 dias para o depósito será contado em dias corridos.',
+            'Conteste no prazo de 15 dias. Prazo para o perito contado em dias corridos.',
+            'Conteste no prazo de 15 dias. A multa será computada em dias corridos.',
+            'Conteste no prazo de 15 dias. Os prazos processuais não são contados em dias corridos.',
+            'Conteste no prazo de 15 dias. Não se contam os prazos em dias corridos.',
+            'Conteste no prazo de 15 dias. Os prazos serão contados em dias úteis (art. 219 do CPC), e não em dias corridos.',
+        ] as $text) {
+            $found = self::suggest($text)[0];
+            $this->assertSame('2026-11-12', $found['dueDate'], $text);
+            $this->assertStringContainsString('contados em dias úteis', $found['reason'], $text);
+        }
+        $this->assertSame(['2026-10-26', '2026-11-12'], array_column(self::suggest('Deposite as chaves no prazo de 5 dias, contados em dias corridos. Conteste no prazo de 15 dias.'), 'dueDate'));
+        // O que vale para todos os prazos vale para este.
+        foreach ([
+            'Conteste no prazo de 15 dias. Os prazos correm em dias corridos.',
+            'Conteste no prazo de 15 dias. Fica ciente de que todos os prazos, nos termos do art. 152 da Lei 8.069/1990, são contados em dias corridos.',
+            "Prazo de 15 dias\nOs prazos correm em dias corridos e não se suspendem",
+            'Conteste no prazo de 15 dias. Prazo contado em dias corridos.',
+            'Advirto que a contagem dos prazos se dará em dias corridos. Conteste no prazo de 15 dias.',
+            'Contam-se em dias corridos os prazos deste procedimento. Conteste no prazo de 15 dias.',
+        ] as $text) {
+            $this->assertSame('2026-11-05', self::suggest($text)[0]['dueDate'], $text);
+        }
         // Mesmo número com contagens diferentes: os dois aparecem.
         $this->assertSame(['2026-11-05', '2026-11-03'], array_column(self::suggest('prazo de 10 dias úteis para a autora e prazo de 10 dias corridos para a ré'), 'dueDate'));
     }
