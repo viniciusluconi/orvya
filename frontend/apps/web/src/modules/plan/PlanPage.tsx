@@ -183,7 +183,7 @@ export default function PlanPage() {
   const busy = changePlan.isPending || reactivate.isPending || cancelScheduled.isPending;
   const action = (plan: PlanCardData) => {
     if (!canManage) return null;
-    if (!view || sub.isError)
+    if (!view)
       return (
         <Button block disabled>
           Assinatura indisponível
@@ -328,7 +328,7 @@ export default function PlanPage() {
         </Banner>
       )}
       {canManage &&
-        (sub.isError ? (
+        (sub.isError && !view ? (
           <ErrorCard error={sub.error} onRetry={sub.refetch} />
         ) : sub.isLoading ? (
           <Card>
@@ -532,7 +532,7 @@ export default function PlanPage() {
               <Skeleton key={i} height={420} />
             ))}
           </div>
-        ) : plans.isError ? (
+        ) : plans.isError && !plans.data ? (
           <ErrorCard
             error={plans.error}
             onRetry={plans.refetch}
@@ -574,7 +574,7 @@ export default function PlanPage() {
               />
               <SearchBox inputLabel="Buscar faturas" value={search} onChange={(value) => setSearch(value)} />
             </div>
-            {invoices.isError ? (
+            {invoices.isError && !invoices.data ? (
               <ErrorCard error={invoices.error} onRetry={invoices.refetch} />
             ) : invoices.isLoading ? (
               <Skeleton count={3} />

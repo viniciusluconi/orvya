@@ -144,7 +144,8 @@ export default function CheckoutPage() {
   let body: ReactNode;
   if (!canManage)
     body = <Banner tone="gray">Somente administradores podem contratar um plano para o escritório.</Banner>;
-  else if (sub.isError || plans.isError)
+  // Só sem nada carregado: uma releitura que falha não tira da tela o QR Code nem os dados já digitados.
+  else if ((sub.isError && !sub.data) || (plans.isError && !plans.data))
     body = (
       <ErrorCard
         error={sub.error ?? plans.error}

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api';
 import { fakeApi, invoiceOf, pause, renderPlan, subscriptionOf } from './planTestKit';
 
 vi.mock('@/lib/auth', async (original) => ({
@@ -137,4 +138,20 @@ describe('02-3b-03: cartão que não foi aprovado na hora', () => {
     expect(screen.queryByText('Pagamento em análise')).toBeNull();
     expect(screen.getByRole('button', { name: /^Pagar R\$/ })).toBeTruthy();
   });
+});
+
+describe('02-3b-04: releitura periódica que falha', () => {
+  it('mantém o QR Code do Pix na tela', async () => {
+    const { state } = fakeApi({ subscription: subscriptionOf('PENDING_PAYMENT'), invoices: [invoiceOf()] });
+    const { client } = renderPlan('/app/plan/checkout');
+    fireEvent.click(await screen.findByRole('button', { name: /com Pix$/ }));
+    await screen.findByRole('button', { name: 'Copiar código' });
+    state.failure = new ApiError(502, 'HTTP_ERROR', 'Serviço indisponível.');
+    void client.refetchQueries({ queryKey: ['subscription'], exact: true });
+    // Queda mais longa que as duas novas tentativas do app (1 s e 2 s).
+    await pause(4000);
+    expect(client.getQueryState(['subscription'])?.status).toBe('error');
+    expect(screen.getByRole('button', { name: 'Copiar código' })).toBeTruthy();
+    expect(screen.queryByText('Serviço indisponível.')).toBeNull();
+  }, 15_000);
 });
