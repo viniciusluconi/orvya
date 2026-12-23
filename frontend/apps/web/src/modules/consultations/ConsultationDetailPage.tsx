@@ -155,8 +155,16 @@ export default function ConsultationDetailPage() {
       confirmLabel: 'Carregar a versão atual',
       cancelLabel: 'Continuar editando',
     });
-    const fresh = reload ? (await q.refetch()).data : undefined;
-    if (!fresh) return;
+    if (!reload) return;
+    // Direto na API: a falha da consulta trocaria a tela inteira pelo cartão de erro e levaria junto o texto digitado.
+    let fresh: ConsultationDetail;
+    try {
+      fresh = await api.get<ConsultationDetail>(`/consultations/${id}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return;
+    }
+    set(fresh);
     const row = fresh.notes.find((n) => n.id === noteId);
     editGuard.hydrate();
     setEditing(row ? { id: row.id, html: row.contentHtml, version: row.version } : null);

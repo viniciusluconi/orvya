@@ -52,7 +52,6 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
 
   useEffect(() => {
     if (!editing || (editor.dirty && !discard.current)) return;
-    discard.current = false;
     let active = true;
     setLoading(true);
     setLoadError(null);
@@ -60,6 +59,8 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
       .get<ConsultationDetail>(`/consultations/${context.editId}`)
       .then((c) => {
         if (!active) return;
+        // Só depois de carregar: se a busca falha, tentar de novo ainda precisa passar pelo que foi digitado.
+        discard.current = false;
         editor.hydrate();
         version.current = c.version;
         setClients(c.clients.map((x) => ({ id: x.id, label: x.name })));

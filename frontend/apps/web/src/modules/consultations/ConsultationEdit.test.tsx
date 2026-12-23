@@ -144,3 +144,45 @@ it('não grava o registro por cima do que outra pessoa mudou e oferece a versão
     }),
   );
 });
+
+const offline = () => new ApiError(503, 'UNAVAILABLE', 'Serviço temporariamente indisponível.');
+
+it('se a versão atual do atendimento não carrega, tentar de novo busca outra vez', async () => {
+  vi.mocked(api.get).mockReset();
+  vi.mocked(api.get)
+    .mockResolvedValueOnce(opened)
+    .mockRejectedValueOnce(offline())
+    .mockRejectedValueOnce(offline())
+    .mockResolvedValue(current);
+  vi.mocked(api.put).mockRejectedValueOnce(conflict());
+  show(<ConsultationFormModal kind="CONSULTATION" context={{ editId: 'c1' }} onClose={vi.fn()} />);
+  fireEvent.change(await screen.findByLabelText(/Assunto/), { target: { value: 'Inventário' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Carregar a versão atual' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Tentar/ }));
+  await waitFor(() => expect(api.get).toHaveBeenCalledTimes(3));
+  fireEvent.click(await screen.findByRole('button', { name: /Tentar/ }));
+  expect(await screen.findByDisplayValue('Processo da Ana')).toBeTruthy();
+});
+
+it('se a versão atual do registro não carrega, o texto digitado continua e a tela avisa', async () => {
+  vi.mocked(api.get).mockReset();
+  vi.mocked(api.get).mockResolvedValueOnce(opened).mockRejectedValue(offline());
+  vi.mocked(api.put).mockRejectedValueOnce(conflict());
+  show(
+    <Routes>
+      <Route path="/app/consultations/:id" element={<ConsultationDetailPage />} />
+    </Routes>,
+    '/app/consultations/c1',
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar registro' }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Editar registro' }), {
+    target: { value: '<p>Texto digitado</p>' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Carregar a versão atual' }));
+  expect(await screen.findByText('Serviço temporariamente indisponível.')).toBeTruthy();
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Editar registro' }).value).toBe(
+    '<p>Texto digitado</p>',
+  );
+});
