@@ -1,0 +1,309 @@
+[
+  {
+    "id": 8,
+    "caminho": "/",
+    "motivo": "Dados estruturados iguais ao título e à descrição da página; portal descrito como ele é.",
+    "pares": [
+      {
+        "antes": "Processos, andamentos e pagamentos liberados por você.",
+        "depois": "Processos, audiências, faturas e o que você compartilhar.",
+        "conteudo": 1
+      },
+      {
+        "antes": "Com IA Assistente",
+        "depois": "Com assistente de IA",
+        "conteudo": 1
+      },
+      {
+        "antes": "em um só lugar, com a IA Assistente. Teste",
+        "depois": "em um só lugar, com assistente de IA. Teste",
+        "conteudo": 0,
+        "fora": 1
+      },
+      {
+        "antes": "Software jurídico com assinatura digital e IA | Orvya",
+        "depois": "Software jurídico online com IA para advogados | Orvya",
+        "conteudo": 0,
+        "fora": 1
+      },
+      {
+        "antes": "Gerencie processos, publicações do DJEN, prazos e honorários. Teste grátis por 14 dias, sem cartão de crédito.",
+        "depois": "Processos, publicações do DJEN pela OAB, prazos e honorários em um só lugar, com assistente de IA. Teste grátis por 14 dias, sem cartão de crédito.",
+        "conteudo": 0,
+        "fora": 1
+      }
+    ]
+  },
+  {
+    "id": 27,
+    "caminho": "/campanhas/software-juridico/",
+    "motivo": "Dados estruturados iguais ao título e à descrição da página.",
+    "pares": [
+      {
+        "antes": "Software para advogados: processos e prazos | Orvya",
+        "depois": "Software jurídico para advogados e escritórios | Orvya",
+        "conteudo": 0,
+        "fora": 1
+      },
+      {
+        "antes": "Acompanhe processos, receba publicações do DJEN e distribua prazos no escritório. Teste o software jurídico Orvya por 14 dias, sem cartão.",
+        "depois": "Gestão de processos, publicações do DJEN pela OAB, prazos e financeiro no mesmo sistema. Teste o software jurídico Orvya por 14 dias, sem cartão.",
+        "conteudo": 0,
+        "fora": 1
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "caminho": "/planos/",
+    "motivo": "Concordância.",
+    "pares": [
+      {
+        "antes": "Processos cadastrados ilimitado<",
+        "depois": "Processos cadastrados ilimitados<",
+        "conteudo": 5
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "caminho": "/recursos/",
+    "motivo": "Portal descrito como ele é.",
+    "pares": [
+      {
+        "antes": "Ofereça um acesso individual para o cliente consultar os processos, andamentos e pagamentos disponibilizados pelo seu escritório.",
+        "depois": "Ofereça um acesso individual para o cliente consultar os processos dele, as próximas audiências, as faturas e o que o escritório compartilhar.",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 49,
+    "caminho": "/recursos/portal-do-cliente/",
+    "motivo": "O portal mostra sempre os processos, as audiências futuras e as faturas do cliente; andamento e documento só entram quando o escritório compartilha, e o andamento do tribunal não entra sozinho.",
+    "pares": [
+      {
+        "antes": "Dê ao cliente acesso ao que você compartilha",
+        "depois": "Dê ao cliente acesso aos processos dele",
+        "conteudo": 2
+      },
+      {
+        "antes": "Ofereça um acesso individual para o cliente consultar os processos, andamentos e pagamentos disponibilizados pelo seu escritório.",
+        "depois": "Ofereça um acesso individual para o cliente consultar os processos dele, as próximas audiências, as faturas e o que o escritório compartilhar.",
+        "conteudo": 1,
+        "fora": 1
+      },
+      {
+        "antes": "O portal apresenta os processos e informações associados ao cliente autenticado e liberados pelo escritório.",
+        "depois": "O portal mostra os processos ligados ao cadastro do cliente, as próximas audiências e as faturas emitidas para ele. Andamentos e documentos só aparecem quando o escritório marca a opção de compartilhar. O andamento do tribunal não entra sozinho: o escritório escreve a atualização para o cliente.",
+        "conteudo": 1
+      },
+      {
+        "antes": "A área Pagamentos mostra as referências disponibilizadas, com os respectivos valores e vencimentos.",
+        "depois": "A área Pagamentos mostra as faturas emitidas para o cliente, com os respectivos valores e vencimentos.",
+        "conteudo": 1
+      },
+      {
+        "antes": "Convide o cliente e revise as informações compartilhadas.",
+        "depois": "Convide o cliente e escolha os andamentos e documentos que vai compartilhar.",
+        "conteudo": 1
+      },
+      {
+        "antes": "O portal limita a consulta aos processos e informações liberados para o cliente autenticado.",
+        "depois": "Cada cliente entra com o próprio acesso e vê só os processos, as audiências, as faturas e o que foi compartilhado no cadastro dele.",
+        "conteudo": 2
+      }
+    ]
+  },
+  {
+    "id": 213,
+    "caminho": "/recursos/captain/",
+    "motivo": "Prazo do exemplo com o recesso (publicação disponibilizada em 09/12/2026, 15 dias úteis: 02/02/2027), 15 habilidades e só o que o Assistente faz hoje.",
+    "pares": [
+      {
+        "antes": "intimação para réplica, que vence em 3 dias úteis, e pede",
+        "depois": "intimação para réplica, que vence em 02/02/2027, e pede",
+        "conteudo": 1
+      },
+      {
+        "antes": "<span class=\"cpt-red\">alta: vence em 16/12/2026</span>",
+        "depois": "<span class=\"cpt-blue\">média: vence em 02/02/2027</span>",
+        "conteudo": 1
+      },
+      {
+        "antes": "<span class=\"cpt-blue\">16/12/2026</span>",
+        "depois": "<span class=\"cpt-blue\">02/02/2027</span>",
+        "conteudo": 1
+      },
+      {
+        "antes": "a réplica vence em 16/12/2026",
+        "depois": "a réplica vence em 02/02/2027",
+        "conteudo": 1
+      },
+      {
+        "antes": "<span>Urgência</span><span><span class=\"cpt-red\">alta</span></span>",
+        "depois": "<span>Urgência</span><span><span class=\"cpt-blue\">média</span></span>",
+        "conteudo": 1
+      },
+      {
+        "antes": "19/12/2026 às 14:00",
+        "depois": "18/12/2026 às 14:00",
+        "conteudo": 1
+      },
+      {
+        "antes": "12 habilidades prontas",
+        "depois": "15 habilidades prontas",
+        "conteudo": 1
+      },
+      {
+        "antes": "12 atalhos prontos",
+        "depois": "15 atalhos prontos",
+        "conteudo": 1
+      },
+      {
+        "antes": "<li><b>Redigir minuta</b><span>Petição simples, notificação, procuração, contrato ou parecer, pronta para revisar.</span></li>",
+        "depois": "<li><b>Pesquisar jurisprudência e lei</b><span>Decisões, súmulas e leis em sites oficiais, com o link de cada fonte.</span></li><li><b>Redigir minuta</b><span>Petição, notificação, procuração ou contrato em PDF ou Word, no timbrado do escritório.</span></li>",
+        "conteudo": 1
+      },
+      {
+        "antes": "<li><b>Revisar texto</b><span>Corrige ortografia, gramática e clareza mantendo o tom jurídico.</span></li>",
+        "depois": "<li><b>Revisar texto</b><span>Corrige ortografia, gramática e clareza mantendo o tom jurídico.</span></li><li><b>Enviar para assinatura</b><span>Envelope no ODSign com um documento do Orvya, um anexo ou a peça gerada na conversa.</span></li>",
+        "conteudo": 1
+      },
+      {
+        "antes": "<li><b>Resumo financeiro</b><span>A receber, a pagar, recebidos e em aberto do mês.</span></li>",
+        "depois": "<li><b>Resumo financeiro</b><span>A receber, a pagar, recebidos e em aberto do mês.</span></li><li><b>Emitir cobrança ou carnê</b><span>Boleto, Pix, link ou carnê para um cliente, com o PDF pronto para enviar.</span></li>",
+        "conteudo": 1
+      },
+      {
+        "antes": "<b>Assistentes:</b> quem o Assistente é para a equipe",
+        "depois": "<b>Instruções:</b> quem o Assistente é para a equipe",
+        "conteudo": 1
+      },
+      {
+        "antes": "você cria assistentes com instruções e limites, escreve cenários",
+        "depois": "você define as instruções e os limites do Assistente, escreve cenários",
+        "conteudo": 1,
+        "fora": 1
+      },
+      {
+        "antes": "<path d=\"M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4\"",
+        "depois": "<path d=\"M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5\"",
+        "conteudo": 1
+      },
+      {
+        "antes": "<h3>Conecta os sistemas do escritório</h3><p>Para equipes com sistemas próprios: cadastre uma ferramenta que consulta um endereço do escritório ou conecte um servidor MCP. Você escolhe, uma a uma, quais ferramentas o Assistente pode usar.</p>",
+        "depois": "<h3>Pesquisa em sites oficiais</h3><p>Peça a jurisprudência ou a lei sobre um tema: o Assistente procura decisões, súmulas e leis em sites oficiais e mostra o link de cada fonte, para você conferir antes de usar.</p>",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 216,
+    "caminho": "/blog/como-usar-o-captain-na-triagem-de-publicacoes-e-prazos/",
+    "motivo": "Prazo do exemplo com o recesso.",
+    "pares": [
+      {
+        "antes": "<span class=\"cpt-red\">alta: vence em 16/12/2026</span>",
+        "depois": "<span class=\"cpt-blue\">média: vence em 02/02/2027</span>",
+        "conteudo": 1
+      },
+      {
+        "antes": "<span class=\"cpt-blue\">16/12/2026</span>",
+        "depois": "<span class=\"cpt-blue\">02/02/2027</span>",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 215,
+    "caminho": "/blog/conheca-o-captain-a-ia-do-orvya/",
+    "motivo": "Prazo do exemplo com o recesso e 15 habilidades.",
+    "pares": [
+      {
+        "antes": "<span class=\"cpt-blue\">16/12/2026</span> · <span class=\"cpt-red\">em 3 dias úteis</span>",
+        "depois": "<span class=\"cpt-blue\">02/02/2027</span> · 15 dias úteis",
+        "conteudo": 1
+      },
+      {
+        "antes": "Tem 12 habilidades prontas",
+        "depois": "Tem 15 habilidades prontas",
+        "conteudo": 1
+      },
+      {
+        "antes": "Resumir processo, Minha semana, Triagem de publicações, Preparar audiência, Panorama do cliente, Explicar ao cliente, Redigir minuta, Escrever e-mail, Revisar texto, Calcular prazo, Transformar em tarefas e Resumo financeiro.",
+        "depois": "Resumir processo, Minha semana, Triagem de publicações, Preparar audiência, Panorama do cliente, Explicar ao cliente, Pesquisar jurisprudência e lei, Redigir minuta, Escrever e-mail, Revisar texto, Enviar para assinatura, Calcular prazo, Transformar em tarefas, Resumo financeiro e Emitir cobrança ou carnê.",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 217,
+    "caminho": "/blog/como-ensinar-o-captain-a-trabalhar-do-jeito-do-seu-escritorio/",
+    "motivo": "O chat usa as instruções do assistente padrão e não chama ferramentas de fora.",
+    "pares": [
+      {
+        "antes": "Assistentes, cenários e base de conhecimento para o Assistente responder com as regras e o tom do seu escritório.",
+        "depois": "Instruções, cenários e base de conhecimento para o Assistente responder com as regras e o tom do seu escritório.",
+        "conteudo": 0,
+        "fora": 1
+      },
+      {
+        "antes": "Assistentes, cenários e base de conhecimento: veja como",
+        "depois": "Instruções, cenários e base de conhecimento: veja como",
+        "conteudo": 0,
+        "fora": 1
+      },
+      {
+        "antes": "Como personalizar a IA do escritório: assistentes, cenários e base",
+        "depois": "Como personalizar a IA do escritório: instruções, cenários e base",
+        "conteudo": 0,
+        "fora": 1
+      },
+      {
+        "antes": "Assistentes: quem o Assistente é para a sua equipe",
+        "depois": "Instruções: quem o Assistente é para a sua equipe",
+        "conteudo": 1
+      },
+      {
+        "antes": "O assistente reúne as orientações gerais. Nele você define:",
+        "depois": "As instruções reúnem as orientações gerais. Nelas você define:",
+        "conteudo": 1
+      },
+      {
+        "antes": "O que o escritório escreve no assistente padrão vale em todas as conversas",
+        "depois": "O que o escritório escreve nas instruções vale em todas as conversas",
+        "conteudo": 1
+      },
+      {
+        "antes": "As orientações do assistente padrão valem em todas as conversas",
+        "depois": "As orientações do escritório valem em todas as conversas",
+        "conteudo": 1,
+        "fora": 1
+      },
+      {
+        "antes": "Ferramentas próprias para quem tem sistemas internos",
+        "depois": "Pesquisa em sites oficiais",
+        "conteudo": 1
+      },
+      {
+        "antes": "Se o escritório tem um sistema próprio, dá para cadastrar uma ferramenta que consulta um endereço desse sistema ou conectar um servidor MCP. Depois de conectar, você escolhe, uma a uma, quais ferramentas o Assistente pode usar. O que altera dados continua pedindo a confirmação de quem perguntou.",
+        "depois": "Além do que está no Orvya, o Assistente procura decisões, súmulas e leis em sites oficiais e mostra o link de cada fonte, para você conferir antes de usar. O administrador liga ou desliga essa pesquisa em Configurações › Assistente.",
+        "conteudo": 1
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "caminho": "/cookies/",
+    "juridico": true,
+    "motivo": "Minuta para validação: o chat de atendimento não aparecia na política.",
+    "pares": [
+      {
+        "antes": "O site guarda sua escolha de privacidade no navegador para respeitá-la nas próximas visitas.",
+        "depois": "O site guarda sua escolha de privacidade no navegador para respeitá-la nas próximas visitas. O chat de atendimento só é carregado quando você clica no botão dele. A partir daí, o serviço de atendimento da Orvya (atende.orvya.net) guarda cookies neste navegador, por até um ano, para reconhecer você e retomar a conversa, e recebe o endereço da página em que você está.",
+        "conteudo": 1
+      }
+    ]
+  }
+]

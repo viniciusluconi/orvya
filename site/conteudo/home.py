@@ -7,7 +7,7 @@ MODULES = [
     ('oi-financeiro', 'Gestão financeira', '/recursos/financeiro/', ['Honorários vinculados aos processos.', 'Fluxo de caixa, receitas e despesas.']),
     ('oi-documentos', 'Documentos e modelos', '/recursos/documentos/', ['Modelos com variáveis do caso e do cliente.', 'Arquivos e links organizados por processo.']),
     ('oi-assinatura', 'Assinatura eletrônica', '/recursos/assinatura-eletronica/', ['Envio para assinatura com a sua conta ODSign.', 'Situação dos envelopes dentro do Orvya.']),
-    ('oi-portal-do-cliente', 'Portal do cliente', '/recursos/portal-do-cliente/', ['Acesso individual para o cliente.', 'Processos, andamentos e pagamentos liberados por você.']),
+    ('oi-portal-do-cliente', 'Portal do cliente', '/recursos/portal-do-cliente/', ['Acesso individual para o cliente.', 'Processos, audiências, faturas e o que você compartilhar.']),
     ('oi-workflows', 'Workflows', '/recursos/workflows/', ['Etapas, datas e responsáveis padronizados.', 'Rotinas recorrentes replicadas pela equipe.']),
     ('oi-calculos', 'Cálculos jurídicos', '/recursos/calculos/', ['Atualização monetária e cálculos previdenciários.', 'Documentos dos cálculos prontos para anexar.']),
     ('oi-inteligencia', 'Assistente, a IA do Orvya', '/recursos/captain/', ['Resume processos e publicações com o contexto do escritório.', 'Redige textos e organiza a semana, com a sua confirmação.']),
@@ -81,7 +81,7 @@ def platform():
     return f'''<section class="hs-section hs-platform hs-bg-soft" aria-labelledby="hs-platform-title">
 <div class="hs-container hs-platform__grid">
 <div class="hs-platform__aside"><div class="hs-sticky">
-<p class="hs-chip hs-chip--ai">{icon('oi-inteligencia', 14)}Com IA Assistente</p>
+<p class="hs-chip hs-chip--ai">{icon('oi-inteligencia', 14)}Com assistente de IA</p>
 <h2 class="hs-h2" id="hs-platform-title">Gerir um escritório é trabalhoso. O Orvya simplifica.</h2>
 <p class="hs-body">Planilhas, agendas separadas e a conferência manual do diário deixam tudo mais lento. O Orvya reúne processos, publicações, prazos e honorários em um só lugar.</p>
 {ctas()}
