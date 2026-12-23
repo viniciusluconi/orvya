@@ -59,6 +59,8 @@ jobs:
     name: Tipos, lint e testes
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      TEM_CHAVE: ${{ secrets.ASC_KEY_ID != '' }}
     steps:
       - &codigo
         uses: actions/checkout@v4
@@ -75,6 +77,15 @@ jobs:
         run: npm test -- --ci && npm run test:scripts
       - name: Versões compatíveis com o SDK do Expo
         run: npm run doctor
+      # Só avisa: uma chave recusada aparece aqui em segundos, e não depois de uma hora de Mac.
+      - name: Chave da Apple
+        if: env.TEM_CHAVE == 'true'
+        continue-on-error: true
+        run: node scripts/app-store-connect.mjs situacao
+        env: &apple
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
 
   simulador:
     name: App no simulador

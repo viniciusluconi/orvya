@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { Alert } from 'react-native';
 import { consultation, NOTES } from '../dados/atendimentos';
@@ -99,12 +100,14 @@ describe('atendimento novo', () => {
     await type('Assunto', 'Retorno');
     await type('Primeiro registro', 'Combinado novo encontro.');
     server.offline = true;
+    onlineManager.setOnline(false);
     await press('Salvar');
     expect(
       await screen.findByText('Sem conexão com o servidor. Verifique sua internet e tente novamente.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Assunto').props.value).toBe('Retorno');
     server.offline = false;
+    onlineManager.setOnline(true);
     await press('Salvar');
     await waitFor(() => expect(server.sent('POST /consultations')).toHaveLength(1));
   });
