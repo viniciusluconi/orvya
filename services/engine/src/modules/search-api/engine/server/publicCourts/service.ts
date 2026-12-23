@@ -572,6 +572,20 @@ function withGrade(process: PublicProcess, grade: PublicGrade): PublicProcess {
   };
 }
 
+/**
+ * Coleta do eproc gravada como completa quando só a capa era lida (100 eventos): sem o evento 1 de cada instância, volta a
+ * ser parcial, e a próxima lê o histórico inteiro em vez de parar no que já conhece.
+ */
+function withoutFalseCompleteness(process: PublicProcess): PublicProcess {
+  if (!process.movementsComplete) return process;
+  const first = new Map<PublicGrade, number>();
+  for (const { key, grade = 'G1', sequence } of process.movements)
+    if (/^[^:]+:EPROC:/.test(key)) first.set(grade, Math.min(first.get(grade) ?? Infinity, sequence ?? 1));
+  return [...first.values()].some((sequence) => sequence > 1)
+    ? { ...process, movementsComplete: false, partialReason: 'o começo do histórico não foi lido' }
+    : process;
+}
+
 /** Coleta externa única por CNJ/sistema entre escritórios e instâncias; TEST mantém diagnóstico real. */
 export async function queryPublicCourt(
   digits: string,
@@ -639,7 +653,7 @@ export async function queryPublicCourt(
         if (stored.ok === true) {
           const process = readPublicProcess(stored.process);
           return process && process.digits === digits
-            ? { ok: true, court: answering, process, eventId, captcha, shareable: true }
+            ? { ok: true, court: answering, process: withoutFalseCompleteness(process), eventId, captcha, shareable: true }
             : null;
         }
         if (stored.ok !== false || !stored.error || typeof stored.error !== 'object') return null;

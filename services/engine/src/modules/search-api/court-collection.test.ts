@@ -2,6 +2,8 @@
  * Coleta de um processo no tribunal, do conector ao registro: recurso ilegível, histórico longo, cache e causa das
  * falhas. Portal, banco, limitador e cache simulados; nenhum pedido sai da máquina.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRegionalProcess } from './engine/server/publicCourts/regional';
 import { CIRCUIT_FAILURES, PUBLIC_SEALED_MESSAGE, type PublicProcess } from './engine/server/publicCourts/types';
@@ -149,6 +151,46 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
     const second = await read(esaj(history(40), [], (cursor) => (cursor === 'cursor-antes-de-25' ? html('<p>Sessão encerrada</p>', status) : null)));
     expect(second.movements).toHaveLength(15);
     expect(second).toMatchObject({ movementsComplete: false, movementsCursor: null });
+  });
+});
+
+describe('eproc com mais de 100 eventos', () => {
+  const EPROC = '60012342020268160021';
+  const cover = readFileSync(join(__dirname, '../../../test/fixtures/search-api/eproc-detail.html'), 'utf8');
+  const form = '<form id="frmProcessoLista" action="externo_controlador.php?acao=processo_consulta_publica"><input type="text" name="txtNumProcesso" value=""></form>';
+  const link = '<a href="externo_controlador.php?acao=processo_seleciona_publica&amp;todos=S&amp;hash=9">Listar todos os eventos</a>';
+  const page = (last: number, first: number, extra = '') => {
+    const rows = Array.from({ length: last - first + 1 }, (_, index) => last - index)
+      .map((n) => `<tr id="trEvento${n}"><td>${n}</td><td>09/10/2026 16:46:05</td><td>Ato ${n}</td><td></td><td></td></tr>`);
+    return cover.replace(/<tr class="infraTrClara"><td>2<\/td>[\s\S]*?<\/table>/, `${rows.join('')}</table>${extra}`);
+  };
+  /** Portal que abre a capa com os 100 eventos mais recentes e, pelo link, o histórico inteiro. */
+  const read = async (last: number, requests: string[] = []) => {
+    const answer = (url: URL, init: RequestInit) => {
+      if (init.method === 'POST') return html(page(last, last - 99, link));
+      if (!/todos=S/.test(url.search)) return html(form);
+      requests.push('todos');
+      return html(page(last, 1));
+    };
+    const result = await queryPublicCourt(EPROC, { kind: 'MONITORING', tenantId: 't', fetch: (async (url: URL, init: RequestInit) => answer(url, init)) as never });
+    return (result as { process: PublicProcess }).process;
+  };
+  const stored = (movements: PublicProcess['movements']) => ({ ...(cache.get('row') as { process: PublicProcess }), process: { ...(cache.get('row') as { process: PublicProcess }).process, movements } });
+
+  it('coleta gravada como completa sem o começo do histórico é lida de novo até o evento 1', async () => {
+    const whole = await read(150);
+    expect(whole.movements).toHaveLength(150);
+    cache.set('row', stored(whole.movements.filter((movement) => movement.sequence! > 50)));
+    const again = await read(152);
+    expect(again.movements).toHaveLength(152);
+    expect(again).toMatchObject({ movementsComplete: true, partialReason: null });
+  });
+
+  it('com o histórico inteiro gravado, só a capa é lida', async () => {
+    await read(150);
+    const requests: string[] = [];
+    expect((await read(152, requests)).movements).toHaveLength(152);
+    expect(requests).toEqual([]);
   });
 });
 

@@ -254,7 +254,7 @@ describe('histórico em mais de uma página', () => {
   });
   it('eproc: o que já está gravado não é lido de novo', async () => {
     const requests: string[] = [];
-    const process = await run(eprocPage(rows(150, 51), link), () => eprocPage(rows(150, 1)), requests, new Set(['TJPR:EPROC:51']));
+    const process = await run(eprocPage(rows(150, 51), link), () => eprocPage(rows(150, 1)), requests, new Set(Array.from({ length: 120 }, (_, n) => `TJPR:EPROC:${n + 1}`)));
     expect(process).toMatchObject({ movementsComplete: true, partialReason: null });
     expect(requests).toHaveLength(2);
   });
