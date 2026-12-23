@@ -52,3 +52,16 @@ test('nas campanhas, o botão do chat fica acima da barra fixa do celular', () =
   }
   p.window.close();
 });
+
+test('com menos movimento, a faixa de diretórios mostra todos os logotipos, sem repetição nem botão de pausa', () => {
+  const doc = pagina(ler('site/conteudo/gerado/8.html'));
+  doc.body.className = 'hs-site';
+  const calmo = { largura: 390, reduzido: true };
+  const faixa = doc.querySelector('.hs-marquee__track');
+  assert.equal(estilo(faixa, 'flex-wrap', calmo), 'wrap');
+  assert.equal(estilo(faixa, 'width', calmo), 'auto');
+  assert.equal(estilo(faixa.querySelector('a[aria-hidden=true]'), 'display', calmo), 'none');
+  assert.notEqual(estilo(faixa.querySelector('a:not([aria-hidden])'), 'display', calmo), 'none');
+  assert.equal(estilo(doc.querySelector('.hs-pause'), 'display', calmo), 'none');
+  assert.equal(estilo(faixa, 'width', { largura: 390 }), 'max-content', 'com movimento, nada muda');
+});

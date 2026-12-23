@@ -757,7 +757,9 @@ body.hs-site .store-buttons{display:flex;gap:10px}
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-  .hs-marquee__track{animation:none}
+  .hs-marquee{-webkit-mask-image:none;mask-image:none}
+  .hs-marquee__track{animation:none;flex-wrap:wrap;gap:20px 40px;width:auto}
+  .hs-marquee__track>[aria-hidden=true],.hs-logos .hs-pause{display:none}
 }
 
 /* =====================================================================
