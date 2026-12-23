@@ -4,8 +4,8 @@
 #
 # Uso: enviar-testflight.sh <versão> <build>
 #   ENVIAR=nao monta e assina, sem enviar (ensaio).
-#   Segredos no ambiente: IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD, IOS_APPSTORE_PROFILE_BASE64 e, para enviar,
-#   ASC_KEY_ID, ASC_ISSUER_ID e ASC_KEY_P8_BASE64.
+#   Segredos no ambiente: IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD, ASC_KEY_ID, ASC_ISSUER_ID e
+#   ASC_KEY_P8_BASE64. O perfil vem da Apple; IOS_APPSTORE_PROFILE_BASE64 só vale quando a chave não responde.
 #
 # Certificado, perfil e chave existem só durante o envio, num chaveiro e numa pasta temporários.
 set -euo pipefail
@@ -29,7 +29,12 @@ trap clean EXIT
 
 echo "== Certificado e perfil"
 printf '%s' "$IOS_DIST_CERT_P12_BASE64" | base64 --decode > "$work/dist.p12"
-printf '%s' "$IOS_APPSTORE_PROFILE_BASE64" | base64 --decode > "$work/app.mobileprovision"
+if ! node scripts/app-store-connect.mjs perfil "$work/app.mobileprovision"; then
+  echo "A Apple não entregou o perfil: vale o do segredo IOS_APPSTORE_PROFILE_BASE64."
+  printf '%s' "$IOS_APPSTORE_PROFILE_BASE64" | base64 --decode > "$work/app.mobileprovision"
+fi
+IOS_APPSTORE_PROFILE_BASE64=$(base64 < "$work/app.mobileprovision" | tr -d '\n')
+export IOS_APPSTORE_PROFILE_BASE64
 password=$(openssl rand -hex 24)
 security create-keychain -p "$password" "$keychain"
 security set-keychain-settings -lut 7200 "$keychain"
@@ -114,7 +119,7 @@ if [ "${ENVIAR:-sim}" = nao ]; then
 fi
 
 echo "== Envio"
-printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$work/AuthKey_$ASC_KEY_ID.p8"
+node scripts/app-store-connect.mjs chave "$work/AuthKey_$ASC_KEY_ID.p8"
 $plist -c 'Set :destination upload' "$work/ExportOptions.plist"
 export_archive -authenticationKeyPath "$work/AuthKey_$ASC_KEY_ID.p8" \
   -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"

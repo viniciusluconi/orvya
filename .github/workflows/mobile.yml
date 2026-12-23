@@ -10,9 +10,9 @@
 # `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar.
 #
 # Segredos do repositório (Settings › Secrets and variables › Actions):
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64        chave da API do App Store Connect (ID, emissor e texto do .p8)
 #   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD    certificado de distribuição (.p12 em base64) e a senha
-#   IOS_APPSTORE_PROFILE_BASE64                         perfil de provisionamento da App Store (.mobileprovision em base64)
-#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64        chave da API do App Store Connect (ID, emissor e .p8 em base64)
+#   IOS_APPSTORE_PROFILE_BASE64                         perfil da App Store, só para quando a Apple não o entrega pela chave
 name: App móvel
 
 on:

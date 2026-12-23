@@ -67,7 +67,7 @@ descritos em `codemagic.yaml`. A chave da Apple fica na integração `Orvya ASC`
 grupo de variáveis `orvya_ios`; o certificado e o perfil vêm direto da Apple. **iOS – Situação na Apple** diz, em um
 minuto, se o último envio já foi processado, quem o recebe e o que o perfil permite.
 
-**Pelo GitHub Actions**, depois de atualizar os segredos abaixo:
+**Pelo GitHub Actions**, sem gastar minutos do Codemagic, depois de atualizar a chave da Apple nos segredos abaixo:
 
 - criar a tag `ios-v<versão>` (ex.: `ios-v2.0.0`);
 - em **Actions › App móvel › Run workflow**, marcar "Enviar ao TestFlight" (disponível com o arquivo na `main`).
@@ -75,13 +75,13 @@ minuto, se o último envio já foi processado, quem o recebe e o que o perfil pe
 A etiqueta `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar. Segredos, em **Settings › Secrets
 and variables › Actions**:
 
-| Segredo                                              | O que é                                                              |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD` | Certificado de distribuição (`.p12` em base64) e a senha dele        |
-| `IOS_APPSTORE_PROFILE_BASE64`                        | Perfil de provisionamento da App Store de `net.orvya.ios`, em base64 |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`   | Chave da API do App Store Connect: ID, emissor e o `.p8` em base64   |
+| Segredo                                              | O que é                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`   | Chave da API do App Store Connect: ID, emissor e o texto do arquivo `.p8` |
+| `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD` | Certificado de distribuição (`.p12` em base64) e a senha dele             |
 
-O perfil precisa ter **Push Notifications**. Com **Sign in with Apple** no perfil, o botão "Continuar com a Apple" aparece
+O perfil da App Store vem da Apple, com essa chave; o segredo `IOS_APPSTORE_PROFILE_BASE64` só vale quando ela não responde.
+Ele precisa ter **Push Notifications**. Com **Sign in with Apple** no perfil, o botão "Continuar com a Apple" aparece
 sozinho no envio seguinte; sem ela, o app sai sem o botão.
 
 A partir de abril de 2027, a Apple só aceita envios feitos com o Xcode 27.

@@ -5,8 +5,10 @@
 //   node scripts/app-store-connect.mjs situacao               resumo do app: versões, últimos builds e grupos internos
 //   node scripts/app-store-connect.mjs proxima [versão]       versão e build do próximo envio (também em GITHUB_OUTPUT)
 //   node scripts/app-store-connect.mjs aguardar <versão> <build>   espera o processamento do build no TestFlight
+//   node scripts/app-store-connect.mjs perfil <arquivo>       guarda o perfil da App Store em vigor
+//   node scripts/app-store-connect.mjs chave <arquivo>        guarda a chave .p8 no formato que o xcodebuild lê
 import { createPrivateKey, sign } from 'node:crypto';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -83,7 +85,18 @@ export function nextRelease({ versions, builds, wanted }) {
   return { version, build: String(Math.max(0, ...highestBuild) + 1), highestVersion: highest };
 }
 
-function client() {
+/** Perfil da App Store em vigor que vale por mais tempo; `null` quando não há nenhum. */
+export function currentProfile(profiles, now = Date.now()) {
+  const valid = profiles
+    .map(({ attributes }) => attributes)
+    .filter(
+      ({ profileType, profileState, expirationDate }) =>
+        profileType === 'IOS_APP_STORE' && profileState === 'ACTIVE' && Date.parse(expirationDate) > now,
+    );
+  return valid.sort((a, b) => Date.parse(b.expirationDate) - Date.parse(a.expirationDate))[0] ?? null;
+}
+
+function readCredentials() {
   const { env } = process;
   const given = {
     ASC_KEY_ID: env.ASC_KEY_ID || env.APP_STORE_CONNECT_KEY_IDENTIFIER,
@@ -92,11 +105,15 @@ function client() {
   };
   const missing = Object.keys(given).filter((name) => !given[name]);
   if (missing.length) throw new Error(`Segredos ausentes: ${missing.join(', ')}`);
-  const credentials = {
+  return {
     keyId: given.ASC_KEY_ID.trim(),
     issuerId: given.ASC_ISSUER_ID.trim(),
     privateKey: readPrivateKey(given.ASC_KEY_P8_BASE64),
   };
+}
+
+function client() {
+  const credentials = readCredentials();
   const get = async (path) => {
     const url = path.startsWith('http') ? path : `${API}${path}`;
     const response = await fetch(url, { headers: { Authorization: `Bearer ${createToken(credentials)}` } });
@@ -256,13 +273,36 @@ async function aguardar(version, build, { minutes = 45, interval = 30_000 } = {}
   );
 }
 
+async function perfil(file) {
+  const { all } = client();
+  // O filtro da Apple aceita também os identificadores que só começam igual.
+  const { data } = await all(`/v1/bundleIds?filter[identifier]=${BUNDLE_ID}&filter[platform]=IOS&limit=200`);
+  const app = data.find((item) => item.attributes.identifier === BUNDLE_ID);
+  if (!app) throw new Error(`Identificador ${BUNDLE_ID} não encontrado com esta chave.`);
+  const profile = currentProfile((await all(`/v1/bundleIds/${app.id}/profiles?limit=200`)).data);
+  if (!profile) throw new Error(`Nenhum perfil da App Store em vigor para ${BUNDLE_ID}.`);
+  writeFileSync(file, Buffer.from(profile.profileContent, 'base64'), { mode: 0o600 });
+  console.log(`Perfil da Apple: ${profile.name}, válido até ${profile.expirationDate.slice(0, 10)}.`);
+}
+
+async function chave(file) {
+  writeFileSync(file, readCredentials().privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, ...args] = process.argv.slice(2);
-  const run = { situacao, proxima: () => proxima(args[0]), aguardar: () => aguardar(args[0], args[1]) }[
-    command
-  ];
+  const commands = {
+    situacao,
+    proxima: () => proxima(args[0]),
+    aguardar: () => aguardar(args[0], args[1]),
+    perfil: () => perfil(args[0]),
+    chave: () => chave(args[0]),
+  };
+  const run = commands[command];
   if (!run) {
-    console.error('Uso: situacao | proxima [versão] | aguardar <versão> <build>');
+    console.error(
+      'Uso: situacao | proxima [versão] | aguardar <versão> <build> | perfil <arquivo> | chave <arquivo>',
+    );
     process.exit(2);
   }
   await run().catch((error) => {

@@ -4,7 +4,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { compareVersions, createToken, nextRelease, readPrivateKey } from './app-store-connect.mjs';
+import {
+  compareVersions,
+  createToken,
+  currentProfile,
+  nextRelease,
+  readPrivateKey,
+} from './app-store-connect.mjs';
 
 test('compara versões número a número', () => {
   assert.equal(compareVersions('1.0.14', '1.0.9'), 1);
@@ -75,4 +81,29 @@ test('lê a chave em qualquer formato em que ela costuma chegar, e nunca a mostr
     () => readPrivateKey(broken),
     (error) => /formato conhecido/.test(error.message) && !error.message.includes('segredo'),
   );
+});
+
+test('usa o perfil da App Store em vigor que vale por mais tempo', () => {
+  const profile = (name, changes = {}) => ({
+    attributes: {
+      name,
+      profileType: 'IOS_APP_STORE',
+      profileState: 'ACTIVE',
+      expirationDate: '2027-06-01T00:00:00.000+00:00',
+      ...changes,
+    },
+  });
+  const now = Date.UTC(2026, 11, 23);
+  const profiles = [
+    profile('vencido', { expirationDate: '2026-12-01T00:00:00.000+00:00' }),
+    profile('primeiro'),
+    profile('mais longo', { expirationDate: '2027-12-09T00:00:00.000+00:00' }),
+    profile('invalidado', { profileState: 'INVALID', expirationDate: '2028-01-01T00:00:00.000+00:00' }),
+    profile('de desenvolvimento', {
+      profileType: 'IOS_APP_DEVELOPMENT',
+      expirationDate: '2028-01-01T00:00:00Z',
+    }),
+  ];
+  assert.equal(currentProfile(profiles, now).name, 'mais longo');
+  assert.equal(currentProfile(profiles.slice(0, 1), now), null);
 });
