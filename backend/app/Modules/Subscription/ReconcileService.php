@@ -235,8 +235,13 @@ class ReconcileService
             || (in_array($current, B::DISPUTED_STATUSES, true) && (B::isPaid($target) || in_array($target, B::DISPUTED_STATUSES, true)));
     }
 
-    /** Leva à fatura os dados atuais da cobrança, pelo mesmo caminho dos avisos do provedor. @param array<string, mixed>|null $p */
-    private function applyPlatform(?PlatformInvoice $inv, ?array $p): void
+    /**
+     * Leva à fatura os dados atuais da cobrança, pelo mesmo caminho dos avisos do provedor.
+     *
+     * @param  array<string, mixed>|null  $p
+     * @param  bool  $status  false: só valor e vencimento, sem a situação que não avança sozinha
+     */
+    private function applyPlatform(?PlatformInvoice $inv, ?array $p, bool $status = true): void
     {
         if (! $p || ! empty($p['deleted'])) {
             if ($inv) {
@@ -247,7 +252,7 @@ class ReconcileService
         }
         $this->synthetic('PLATFORM', $inv ? 'PAYMENT_UPDATED' : 'PAYMENT_CREATED', $p);
         $target = B::mapRemoteStatus($p['status'] ?? null);
-        if (Js::truthy($target) && $target !== 'PENDING') {
+        if ($status && Js::truthy($target) && $target !== 'PENDING') {
             $this->synthetic('PLATFORM', B::eventForStatus($target), $p);
         }
     }
@@ -269,9 +274,13 @@ class ReconcileService
         $find = static fn (string $id) => PlatformInvoice::admin()->where('asaasPaymentId', $id)->first();
         $compare = function (string $id, ?PlatformInvoice $inv, ?array $p) use ($add, $snap, $rsnap, $find): void {
             $target = ! $p || ! empty($p['deleted']) ? 'CANCELED' : B::mapRemoteStatus($p['status'] ?? null);
-            $add(['types' => self::platformTypes($inv, $p), 'tenantId' => $inv?->tenantId, 'asaasPaymentId' => $id, 'localRef' => $inv?->id, 'local' => $inv ? $snap($inv) : null, 'remote' => $p ? $rsnap($p) : null]
-                + (! $inv || ($target && ($target === $inv->status || self::advances($target, $inv->status)))
-                    ? ['fix' => fn () => $this->applyPlatform($inv, $p), 'recheck' => static fn () => self::platformTypes($find($id), $p)] : []));
+            $types = self::platformTypes($inv, $p);
+            $status = ! $inv || ($target && self::advances($target, $inv->status));
+            // Fatura não paga segue o valor e o vencimento do provedor mesmo que a situação não avance: a prorrogada lá deixa de estar vencida aqui.
+            $data = $inv && ! B::isPaid($inv->status) && array_intersect($types, ['VALUE_MISMATCH', 'DUE_DATE_MISMATCH']) !== [];
+            $add(['types' => $types, 'tenantId' => $inv?->tenantId, 'asaasPaymentId' => $id, 'localRef' => $inv?->id, 'local' => $inv ? $snap($inv) : null, 'remote' => $p ? $rsnap($p) : null]
+                + ($status || $data
+                    ? ['fix' => fn () => $this->applyPlatform($inv, $p, $status), 'recheck' => static fn () => self::platformTypes($find($id), $p)] : []));
         };
 
         foreach ($remote as $p) {

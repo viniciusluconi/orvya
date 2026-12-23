@@ -6,6 +6,7 @@ use App\Core\Services\SettingsService;
 use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
 use App\Modules\Subscription\BillingUtil as B;
+use App\Modules\Subscription\DunningService;
 use App\Modules\Subscription\ReconcileService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -96,6 +97,34 @@ class ReguaConferenciaTest extends TestCase
         $this->assertSame(0, $this->itens($t)->where('status', 'OPEN')->where('type', 'STATUS_MISMATCH')->count());
         $this->conferir();
         $this->assertSame(0, $this->itens($t)->where('status', 'OPEN')->count());
+    }
+
+    public function test_prorrogada_no_provedor_com_o_aviso_perdido_nao_e_suspensa(): void
+    {
+        $regua = app(DunningService::class);
+        $regua->savePolicy(['enabled' => true, 'overdueNoticeDays' => [1, 5, 10], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60]);
+        $t = $this->ativo();
+        $inv = $this->renovacao($t);
+        $this->vencer($inv->id, 15);
+        $novo = self::emDias(10);
+        $this->gateway()->mutateSilently($inv->asaasPaymentId, ['dueDate' => $novo, 'status' => 'PENDING']);
+        $this->conferir();
+        $this->assertSame(['PENDING', $novo], [$this->fatura($inv->id)->status, B::isoOf($this->fatura($inv->id)->dueDate)]);
+        $this->assertEqualsCanonicalizing(['DUE_DATE_MISMATCH AUTO_FIXED', 'STATUS_MISMATCH AUTO_FIXED'], $this->casos($t));
+        $regua->run();
+        $this->assertSame(['ACTIVE', 'ACTIVE', 0], $this->situacao($t));
+        $this->assertSame([], $this->emails($t, 'dunning%'));
+    }
+
+    public function test_valor_novo_de_fatura_aberta_e_corrigido_sem_mexer_na_situacao_que_nao_avanca(): void
+    {
+        $t = $this->ativo();
+        $inv = $this->renovacao($t);
+        $inv->update(['status' => 'AWAITING_RISK_ANALYSIS']);
+        $this->gateway()->mutateSilently($inv->asaasPaymentId, ['value' => 200, 'status' => 'OVERDUE']);
+        $this->conferir();
+        $this->assertSame(['AWAITING_RISK_ANALYSIS', 200.0], [$this->fatura($inv->id)->status, (float) (string) $this->fatura($inv->id)->value]);
+        $this->assertEqualsCanonicalizing(['STATUS_MISMATCH OPEN', 'VALUE_MISMATCH AUTO_FIXED'], $this->casos($t));
     }
 
     public function test_contestacao_ganha_volta_a_paga_sozinha(): void
