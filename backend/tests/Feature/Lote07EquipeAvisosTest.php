@@ -110,4 +110,41 @@ class Lote07EquipeAvisosTest extends TestCase
             $this->assertStringContainsString('Prazo de hoje', (string) OutboundMessage::admin()->where('tenantId', $t->id)->where('to', $email)->where('template', $job)->firstOrFail()->payload['html']);
         }
     }
+
+    public function test_atrasada_e_resumos_vao_ao_administrador_que_ve_a_atividade(): void
+    {
+        ['user' => $titular, 'tenant' => $t] = $this->createTenantWithOwner();
+        ['user' => $coordenador, 'email' => $email] = $this->addMember($t->id, 'COORDINATOR', ['isAdmin' => true]);
+        // O titular administra o escritório sem ser coordenador: não vê todo processo restrito.
+        Membership::admin()->where('tenantId', $t->id)->where('userId', $titular->id)->update(['profile' => 'AUTONOMOUS_LAWYER']);
+        foreach ([$titular, $coordenador] as $u) {
+            $this->userPreferences($u->id, ['dailyDigest' => 'EVERY_DAY', 'dailyReport' => 'EVERY_DAY', 'email' => [], 'inApp' => []]);
+        }
+        $saiu = $this->addMember($t->id, 'AUTONOMOUS_LAWYER')['user'];
+        $restrito = $this->newMatter($t->id, $saiu->id, ['visibility' => 'PRIVATE']);
+        $this->desativa($t->id, $saiu->id);
+        $ontem = $this->addDays($this->spToday(), -1);
+        $semLembrete = ['responsibleId' => $saiu->id, 'alertAmount' => null, 'alertUnit' => null];
+        $this->prazo($t->id, $titular->id, $semLembrete + ['title' => 'Vencida', 'dueDate' => $ontem]);
+        $this->prazo($t->id, $saiu->id, $semLembrete + ['title' => 'Vencida restrita', 'dueDate' => $ontem, 'matterId' => $restrito->id]);
+        $this->prazo($t->id, $saiu->id, $semLembrete + ['title' => 'Outra restrita', 'dueDate' => $ontem, 'matterId' => $restrito->id]);
+        $this->prazo($t->id, $saiu->id, $semLembrete + ['title' => 'Restrita de hoje', 'dueDate' => $this->spToday(), 'matterId' => $restrito->id]);
+        $this->roda('activities.overdue', $t->id);
+        $this->assertEqualsCanonicalizing([
+            [$titular->id, 'Tarefas atrasadas', '1 atividade atrasada está com quem não tem mais acesso ao escritório. Defina outro responsável.'],
+            [$coordenador->id, 'Tarefas atrasadas', '2 atividades atrasadas estão com quem não tem mais acesso ao escritório. Defina outro responsável.'],
+        ], $this->avisos($t->id));
+        foreach (['alerts.dailyDigest', 'alerts.dailyReport'] as $job) {
+            $this->roda($job, $t->id);
+            $resumos = OutboundMessage::admin()->where('tenantId', $t->id)->where('template', $job)->get();
+            $this->assertSame([$email], $resumos->pluck('to')->all());
+            $this->assertStringContainsString('Restrita de hoje', (string) $resumos[0]->payload['html']);
+        }
+
+        // Sem coordenador ativo ninguém vê as restritas: o titular segue avisado de todas.
+        $this->desativa($t->id, $coordenador->id);
+        Alert::admin()->where('tenantId', $t->id)->delete();
+        $this->roda('activities.overdue', $t->id);
+        $this->assertSame([[$titular->id, 'Tarefas atrasadas', '3 atividades atrasadas estão com quem não tem mais acesso ao escritório. Defina outro responsável.']], $this->avisos($t->id));
+    }
 }
