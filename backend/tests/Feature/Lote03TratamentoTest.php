@@ -235,4 +235,36 @@ class Lote03TratamentoTest extends TestCase
         // Sem cabeçalho, a contagem começa na primeira linha.
         $c->post('/publications/import', ['csv' => 'xx;DJE;Publicação com data errada.;'])->assertStatus(422)->assertJsonPath('error.details.errors.0.line', 1);
     }
+
+    public function test_busca_por_texto_nao_vira_numero_de_processo_e_acha_nome_com_e_comercial(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $number = self::cnj('2024');
+        $joao = $this->publication($tenant->id, ['content' => 'Texto de João', 'cnjNumber' => $number]);
+        $silva = $this->publication($tenant->id, ['source' => 'DJEN', 'content' => 'Autor: SILVA &amp; CIA LTDA']);
+        $search = static fn (string $q) => array_column($c->get('/publications?q='.rawurlencode($q))->assertOk()->json('items'), 'id');
+        $this->assertSame([], $search('Maria 2024'));
+        $this->assertSame([], $search('art. 1023'));
+        $this->assertSame([$silva->id], $search('Silva & Cia'));
+        foreach ([$number, Validators::formatCnj($number), substr($number, 0, 9), 'Processo '.Validators::formatCnj($number)] as $q) {
+            $this->assertSame([$joao->id], $search($q), $q);
+        }
+    }
+
+    public function test_periodo_inclui_o_dia_mais_antigo_inteiro_a_qualquer_hora(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $today = $this->spToday();
+        $day = fn (int $ago) => Carbon::parse($this->addDays($today, -$ago).'T12:00:00-03:00')->utc();
+        $this->publication($tenant->id, ['publishedAt' => $day(7)]);
+        $this->publication($tenant->id, ['publishedAt' => $day(8)]);
+        try {
+            foreach (['10:00', '14:00', '23:30'] as $time) {
+                Carbon::setTestNow(Carbon::parse("{$today}T$time:00-03:00"));
+                $this->assertSame(1, $c->get('/publications?period=7d')->json('total'), $time);
+            }
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

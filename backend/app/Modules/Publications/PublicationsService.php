@@ -241,13 +241,19 @@ class PublicationsService
     {
         $query = self::ofKind(Publication::query()->where('status', $q['status']), $q['kind'] ?? 'ALL');
         if (isset(self::PERIOD_DAYS[$q['period']])) {
-            $query->where('publishedAt', '>=', Carbon::now()->subDays(self::PERIOD_DAYS[$q['period']]));
+            // Do começo do dia: as publicações são gravadas ao meio-dia, e o corte com hora perdia o dia mais antigo à tarde.
+            $query->where('publishedAt', '>=', ActivityUtils::spDayStart(ActivityUtils::addDaysIso(ActivityUtils::spToday(), -self::PERIOD_DAYS[$q['period']])));
         }
         if (Js::truthy($q['q'] ?? null)) {
             $like = '%'.Db::likeEscape($q['q']).'%';
-            $digits = Validators::onlyDigits($q['q']);
-            $query->where(static function ($w) use ($like, $digits) {
+            // O texto capturado é HTML: "Silva & Cia" está gravado como "Silva &amp; Cia".
+            $html = '%'.Db::likeEscape(htmlspecialchars($q['q'], ENT_NOQUOTES)).'%';
+            $digits = self::searchedNumber($q['q']);
+            $query->where(static function ($w) use ($like, $html, $digits) {
                 $w->where('content', 'ilike', $like)->orWhere('journal', 'ilike', $like);
+                if ($html !== $like) {
+                    $w->orWhere('content', 'ilike', $html);
+                }
                 if (strlen($digits) >= 4) {
                     $w->orWhere('cnjNumber', 'like', "%$digits%");
                 }
@@ -255,6 +261,19 @@ class PublicationsService
         }
 
         return $query;
+    }
+
+    /**
+     * Dígitos do número de processo procurado: a busca só de números (inteiro ou parte dele) ou o número completo no meio
+     * do texto. Os de "Maria 2024" ou "art. 1023" são texto, não processo.
+     */
+    private static function searchedNumber(string $q): string
+    {
+        if (preg_match('/\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}/', $q, $m)) {
+            return Validators::onlyDigits($m[0]);
+        }
+
+        return preg_match('/\p{L}/u', $q) ? '' : Validators::onlyDigits($q);
     }
 
     /**
