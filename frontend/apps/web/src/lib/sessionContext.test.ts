@@ -35,3 +35,29 @@ it('outra aba bloqueia operações até conferir a sessão', () => {
   expect(sessionContext.snapshot()).toBe('changed');
   unsubscribe();
 });
+it('outra aba aberta na mesma conta e escritório não bloqueia nem descarta o que está em curso', () => {
+  const verify = vi.fn();
+  const unsubscribe = sessionContext.listen(verify);
+  const notice = () => localStorage.getItem('orvya:session-context-change');
+  const fromOtherTab = (newValue: string | null) =>
+    window.dispatchEvent(new StorageEvent('storage', { key: 'orvya:session-context-change', newValue }));
+  sessionContext.accept(office('a'), true);
+  const same = notice();
+  const generation = sessionContext.generation();
+  fromOtherTab(same);
+  expect(sessionContext.snapshot()).toBeNull();
+  expect(sessionContext.generation()).toBe(generation);
+  expect(verify).not.toHaveBeenCalled();
+  // O aviso não leva os identificadores da conta nem do escritório.
+  expect(same).not.toContain('office');
+  // Troca de escritório na outra aba: bloqueia; a volta ao mesmo escritório confere de novo a sessão.
+  sessionContext.accept(office('b'), true);
+  const other = notice();
+  sessionContext.accept(office('a'));
+  fromOtherTab(other);
+  expect(sessionContext.snapshot()).toBe('changed');
+  expect(verify).toHaveBeenCalledTimes(1);
+  fromOtherTab(same);
+  expect(verify).toHaveBeenCalledTimes(2);
+  unsubscribe();
+});
