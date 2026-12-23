@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
   DateInput,
@@ -17,7 +17,11 @@ import {
 import type { QuickAddProps } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { PendingAttachmentsField, linkPendingDocuments, uploadPendingAttachments } from './PendingAttachments';
+import {
+  PendingAttachmentsField,
+  linkPendingDocuments,
+  uploadPendingAttachments,
+} from './PendingAttachments';
 import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { useMe } from '@/lib/auth';
 import { brasiliaDateTime, toBrasilia } from '@/lib/brasilia';
@@ -27,31 +31,26 @@ import { suggest, useMembers } from '@/lib/lookups';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { invalidateActivities, type ActivityDetail } from './api';
+import { useEditedActivity } from './useEditedActivity';
 
 const VALIDATION = 'Revise os campos indicados';
 
 /** Modal "Registro": mesmo formulário do andamento manual (texto, responsável, data e hora). */
 export default function ActivityRecordModal({ context, onClose }: QuickAddProps) {
-  const editId = context.editId;
-  const detail = useQuery({
-    queryKey: ['activity', editId],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<ActivityDetail>(`/activities/${editId}`, undefined, { signal }),
-    enabled: !!editId,
-  });
-  if (editId && detail.isError)
+  const detail = useEditedActivity(context.editId);
+  if (detail.error)
     return (
       <Modal open onClose={onClose} title="Editar registro">
-        <ErrorCard error={detail.error} onRetry={() => detail.refetch()} />
+        <ErrorCard error={detail.error} onRetry={detail.retry} />
       </Modal>
     );
-  if (editId && detail.isLoading)
+  if (detail.waiting)
     return (
       <Modal open onClose={onClose} title="Editar registro">
         <Spinner />
       </Modal>
     );
-  return <RecordForm context={context} existing={detail.data ?? null} onClose={onClose} />;
+  return <RecordForm context={context} existing={detail.existing} onClose={onClose} />;
 }
 
 function RecordForm({
@@ -81,13 +80,18 @@ function RecordForm({
   const [responsibleId, setResponsibleId] = useState(existing?.responsibleId ?? me.user.id);
   const [day, setDay] = useState<string | null>(initial.date);
   const [time, setTime] = useState(existing?.allDay ? '' : initial.time);
+  // A versão que preencheu os campos: se outra pessoa salvar no meio, o servidor avisa em vez de sobrescrever.
+  const [version] = useState(existing?.version);
 
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [pendingDocs, setPendingDocs] = useState<OrvyaDocumentRef[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
-  const editor = useEditorGuard({ matter, html, responsibleId, day, time, files: pendingFiles.length, docs: pendingDocs.length }, busy);
+  const editor = useEditorGuard(
+    { matter, html, responsibleId, day, time, files: pendingFiles.length, docs: pendingDocs.length },
+    busy,
+  );
   const requestClose = () => editor.close(onClose);
   const flight = useSingleFlight();
   const save = () =>
@@ -109,7 +113,9 @@ function RecordForm({
           ...toBrasilia(day!, time),
         };
         const saved = existing
-          ? await api.put<ActivityDetail>(`/activities/records/${existing.id}`, body)
+          ? await api.put<ActivityDetail>(`/activities/records/${existing.id}`, body, {
+              'If-Match': String(version),
+            })
           : await api.post<ActivityDetail>('/activities/records', body);
         toast.success(existing ? 'O registro foi atualizado.' : 'O registro foi adicionado.', {
           id: toastId,
@@ -135,7 +141,9 @@ function RecordForm({
             await linkPendingDocuments(saved.id, pendingDocs);
           } catch (error) {
             // O registro já existe: avisa e segue; os documentos podem ser escolhidos de novo ao editar.
-            toast.error(`O registro foi adicionado, mas os documentos do Orvya não foram anexados: ${errorMessage(error)}`);
+            toast.error(
+              `O registro foi adicionado, mas os documentos do Orvya não foram anexados: ${errorMessage(error)}`,
+            );
           }
         }
         qc.setQueryData(['activity', saved.id], saved);

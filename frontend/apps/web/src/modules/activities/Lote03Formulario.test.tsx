@@ -181,3 +181,32 @@ it.each(['America/Cuiaba', 'America/Manaus', 'America/Noronha'])(
     expect((await sent())[1]).toMatchObject({ date: '2026-12-10', time: null });
   },
 );
+
+// ---------------- Registro: versão e texto atual ----------------
+
+it('registro abre com o texto atual, e não com o do cache, e envia a versão que preencheu os campos', async () => {
+  edit(
+    { ...record, version: 8, description: '<p>texto novo do colega</p>' },
+    ActivityRecordModal,
+    client(record),
+  );
+  await screen.findByText('texto novo do colega');
+  expect(screen.queryByText('Cliente ligou')).toBeNull();
+  save();
+  const call = await sent();
+  expect(call[1]).toMatchObject({ contentHtml: '<p>texto novo do colega</p>' });
+  expect(call[2]).toEqual({ 'If-Match': '8' });
+});
+
+it.each([
+  ['EVENT', ActivityFormModal, 'Editar evento'],
+  ['RECORD', ActivityRecordModal, 'Editar registro'],
+] as const)(
+  'sem internet, editar %s espera a atividade em vez de abrir uma inclusão',
+  async (kind, Form, title) => {
+    onlineManager.setOnline(false);
+    show(Form, kind, { editId: 'a1' });
+    expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+  },
+);

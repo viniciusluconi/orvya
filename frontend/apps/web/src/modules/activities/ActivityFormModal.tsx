@@ -3,7 +3,6 @@ import { useDraftGuard, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { useQuery } from '@tanstack/react-query';
 import {
   activityCreateSchema,
   MODALITIES,
@@ -52,8 +51,13 @@ import {
 } from './api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
 import { ActivityAttachments } from './ActivityAttachments';
-import { PendingAttachmentsField, linkPendingDocuments, uploadPendingAttachments } from './PendingAttachments';
+import {
+  PendingAttachmentsField,
+  linkPendingDocuments,
+  uploadPendingAttachments,
+} from './PendingAttachments';
 import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
+import { useEditedActivity } from './useEditedActivity';
 import { inlineClass, linkSmClass } from './classes';
 
 interface FormValues {
@@ -104,20 +108,14 @@ const FIELD_MAP: Record<string, keyof FormValues> = {
 
 export default function ActivityFormModal({ kind, context, onClose }: QuickAddProps) {
   const type = (['TASK', 'EVENT', 'DEADLINE', 'HEARING'].includes(kind) ? kind : 'TASK') as ActivityType;
-  const editId = context.editId;
-  const detail = useQuery({
-    queryKey: ['activity', editId],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<ActivityDetail>(`/activities/${editId}`, undefined, { signal }),
-    enabled: !!editId,
-  });
-  if (editId && detail.isError)
+  const detail = useEditedActivity(context.editId);
+  if (detail.error)
     return (
       <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}>
-        <ErrorCard error={detail.error} onRetry={() => detail.refetch()} />
+        <ErrorCard error={detail.error} onRetry={detail.retry} />
       </Modal>
     );
-  if (editId && detail.isLoading)
+  if (detail.waiting)
     return (
       <Modal dividers={false} align="top" open onClose={onClose} title={TYPE_NOUN[type].editTitle}>
         <Spinner />
@@ -125,10 +123,10 @@ export default function ActivityFormModal({ kind, context, onClose }: QuickAddPr
     );
   return (
     <ActivityForm
-      type={detail.data?.type ?? type}
+      type={detail.existing?.type ?? type}
       context={context}
       onClose={onClose}
-      existing={detail.data ?? null}
+      existing={detail.existing}
     />
   );
 }
