@@ -31,6 +31,20 @@ class SubscriptionCancellation
         private SubscriptionGateway $gateway,
     ) {}
 
+    private static function today(): string
+    {
+        return Carbon::now('America/Sao_Paulo')->format('Y-m-d');
+    }
+
+    /**
+     * O fim do período é um dia (meia-noite UTC) e só chega quando esse dia começa em São Paulo, não às 21h da véspera.
+     * O fim do teste é um instante e vale na hora marcada.
+     */
+    private static function reached(Carbon $at): bool
+    {
+        return $at->lte(Carbon::now()) && strcmp((string) B::isoOf($at), self::today()) <= 0;
+    }
+
     public function cancelScheduledChange(string $tenantId): array
     {
         return $this->lock->withLock($tenantId, function () use ($tenantId) {
@@ -76,15 +90,16 @@ class SubscriptionCancellation
             }
             $reason = mb_substr(implode(' — ', array_filter([$input['reason'] ?? null, $input['detail'] ?? null], [Js::class, 'truthy'])), 0, 1000);
             if (($input['when'] ?? null) === 'PERIOD_END') {
-                $now = Carbon::now();
-                $cancelAt = $s->status === 'PENDING_PAYMENT' ? $now
-                    : ($s->currentPeriodEnd && $s->currentPeriodEnd->gt($now) ? $s->currentPeriodEnd
-                        : ($s->status === 'TRIAL' && $s->tenant->trialEndsAt && $s->tenant->trialEndsAt->gt($now) ? $s->tenant->trialEndsAt : $now));
+                $end = $s->status === 'PENDING_PAYMENT' ? null
+                    : ($s->currentPeriodEnd && ! self::reached($s->currentPeriodEnd) ? $s->currentPeriodEnd
+                        : ($s->status === 'TRIAL' && $s->tenant->trialEndsAt?->gt(Carbon::now()) ? $s->tenant->trialEndsAt : null));
+                $cancelAt = $end ?? Carbon::now();
+                $limit = $end ? B::isoOf($end) : self::today();
                 // Assinatura de outro ambiente não existe nesta conta: o cancelamento segue só no Orvya.
                 if (SubscriptionGateway::inEnvironment($gw, $s->asaasSubscriptionId)) {
                     $gw->updateSubscription($s->asaasSubscriptionId, ['status' => 'INACTIVE']);
                     foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
-                        if (empty($p['deleted']) && strcmp((string) $p['dueDate'], B::isoOf($cancelAt)) >= 0 && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true)) {
+                        if (empty($p['deleted']) && strcmp((string) $p['dueDate'], $limit) >= 0 && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true)) {
                             $gw->deletePayment($p['id']);
                             PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->whereIn('status', ['PENDING', 'OVERDUE'])->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'updatedAt' => Carbon::now()]);
                         }
@@ -94,7 +109,7 @@ class SubscriptionCancellation
                     SubscriptionRows::saveSub($s->id, ['cancelAt' => $cancelAt, 'cancelReason' => $reason, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()] + SubscriptionRows::PENDING_CLEAR);
                     $this->audit->log(['action' => 'subscription.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['status' => $s->status], 'after' => ['when' => 'PERIOD_END', 'cancelAt' => $cancelAt], 'reason' => $reason]);
                 });
-                if ($cancelAt->lte(Carbon::now())) {
+                if (! $end) {
                     $this->cancelNow($this->lookup->load($tenantId), $reason, $gw, false);
                 }
 
@@ -199,7 +214,7 @@ class SubscriptionCancellation
             if (! $s->cancelAt) {
                 throw Errors::conflict('NOT_SCHEDULED', 'Não há cancelamento agendado.');
             }
-            if ($s->cancelAt->lte(Carbon::now())) {
+            if (self::reached($s->cancelAt)) {
                 throw Errors::conflict('CANCEL_ALREADY_EFFECTIVE', 'A data do cancelamento já foi atingida. Aguarde a conclusão para solicitar uma nova contratação.');
             }
             $value = B::subscriptionValue($s, $s->plan);

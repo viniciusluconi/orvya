@@ -6,6 +6,7 @@ use App\Models\PlatformInvoice;
 use App\Modules\Plans\PlansService;
 use App\Modules\Subscription\BillingUtil as B;
 use App\Modules\Subscription\SubscriptionService;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 require_once __DIR__.'/AssinaturaFixtures.php';
@@ -78,5 +79,57 @@ class AssinaturaReativacaoTest extends TestCase
         $this->assertSame('700.00', $t['client']->get('/subscription')->json('subscription.value'));
         $this->assertEquals(700, $this->remota($t)['value']);
         $this->assertSame('700.00', B::fixed2($this->renovar($t)->value));
+    }
+
+    private function em(array &$t, string $dia, string $hora): void
+    {
+        Carbon::setTestNow(Carbon::parse("{$dia}T{$hora}:00-03:00"));
+        $t['client'] = $this->clientFor($t['user']->id, $t['tenant']->id);
+    }
+
+    /** O período termina no dia que a tela mostra, no fuso de São Paulo, e não às 21h da véspera. */
+    public function test_na_noite_da_vespera_ainda_da_para_cancelar_com_data_e_reativar(): void
+    {
+        $t = $this->ativo();
+        $fim = B::isoOf($this->sub($t)->currentPeriodEnd);
+        $this->em($t, B::addDaysIso($fim, -1), '22:00');
+
+        $r = $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+        $this->assertSame(['ACTIVE', $fim], [$r->json('status'), substr((string) $r->json('cancelAt'), 0, 10)]);
+        $this->assertSame('ACTIVE', $this->tenantRow($t)->status);
+        $t['client']->post('/subscription/reactivate')->assertOk();
+        $this->assertNull($this->sub($t)->cancelAt);
+
+        $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+        $this->em($t, $fim, '00:05');
+        $this->assertSame('CANCEL_ALREADY_EFFECTIVE', $t['client']->post('/subscription/reactivate')->assertStatus(409)->json('error.code'));
+    }
+
+    public function test_teste_gratis_cancelado_pode_ser_desfeito_ate_a_hora_em_que_termina(): void
+    {
+        $t = $this->trial();
+        $hoje = B::todaySP();
+        $this->em($t, $hoje, '08:00');
+        $this->tenantRow($t)->update(['trialEndsAt' => Carbon::parse("{$hoje}T15:00:00-03:00")->utc()]);
+        $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+        $this->em($t, $hoje, '14:00');
+        $t['client']->post('/subscription/reactivate')->assertOk();
+        $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+        $this->em($t, $hoje, '16:00');
+        $t['client']->post('/subscription/reactivate')->assertStatus(409);
+    }
+
+    /** A renovação que vence hoje não é dívida de quem cancela hoje, de manhã ou à noite. */
+    public function test_cancelar_no_dia_da_renovacao_encerra_a_fatura_do_dia_em_qualquer_horario(): void
+    {
+        foreach (['10:00', '22:00'] as $hora) {
+            $t = $this->ativo();
+            $renovacao = $this->aberta($t);
+            $this->em($t, B::isoOf($this->sub($t)->currentPeriodEnd), $hora);
+            $t['client']->post('/subscription/cancel', ['reason' => 'x'])->assertOk();
+            $this->assertSame(['CANCELED', 'CANCELED'], [$this->sub($t)->status, $renovacao->fresh()->status], $hora);
+            $this->assertTrue($this->gateway()->getPayment($renovacao->asaasPaymentId)['deleted'] ?? false, $hora);
+            Carbon::setTestNow();
+        }
     }
 }
