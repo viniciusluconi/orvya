@@ -70,6 +70,7 @@ export const publicProcessSchema = z.object({
   movementsComplete: z.boolean(),
   partialReason: z.string().max(300).nullable().optional(),
   movementsCursor: z.string().max(600).nullable().optional(),
+  movementsRetry: z.boolean().optional(),
   appealError: z
     .string()
     .refine((code): code is PublicCourtErrorCode => code in PUBLIC_ERROR_MESSAGES)

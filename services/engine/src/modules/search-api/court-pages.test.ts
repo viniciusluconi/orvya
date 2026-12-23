@@ -226,7 +226,7 @@ describe('histórico em mais de uma página', () => {
       .join('');
   const link = '<a href="externo_controlador.php?acao=processo_seleciona_publica&amp;todos=S&amp;hash=9">Listar todos os eventos</a>';
   const form = '<form id="frmProcessoLista" action="externo_controlador.php?acao=processo_consulta_publica"><input type="text" name="txtNumProcesso" value=""></form>';
-  const run = (first: string, more: (url: URL) => string | null, requests: string[] = [], knownKeys?: ReadonlySet<string>) =>
+  const run = (first: string, more: (url: URL) => Response | string | null, requests: string[] = [], knownKeys?: ReadonlySet<string>) =>
     connectorFor('TJPR')(EPROC, {
       ...deps('TJPR', portal((url, init) => (init.method === 'POST' ? first : /todos=S/.test(url.search) ? more(url) : form), requests)),
       knownKeys,
@@ -249,6 +249,10 @@ describe('histórico em mais de uma página', () => {
     const failed = await run(eprocPage(rows(150, 51), link), () => null);
     expect(failed).toMatchObject({ movementsComplete: false, partialReason: reason });
     expect(failed.movements).toHaveLength(100);
+    // Fora do ar, a próxima coleta pode trazer o resto; endereço recusado, não.
+    expect(failed.movementsRetry).toBe(false);
+    const down = await run(eprocPage(rows(150, 51), link), () => html('', { status: 502 }));
+    expect(down).toMatchObject({ movementsComplete: false, partialReason: reason, movementsRetry: true });
     // Página que se repete não prende a coleta.
     expect(await run(eprocPage(rows(150, 51), link), () => eprocPage(rows(150, 51), link))).toMatchObject({ movementsComplete: false });
   });

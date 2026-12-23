@@ -25,6 +25,7 @@ vi.mock('./engine/server/integrationConfig', () => ({
 vi.mock('./engine/server/publicCourts/events', () => ({
   todayCount: vi.fn(async () => 0),
   recordPublicEvent: vi.fn(async (event: Record<string, unknown>) => (events.push(event), 'event')),
+  stoppedBefore: vi.fn(async (event: { message: string }) => events.some((earlier) => earlier.message === event.message)),
 }));
 vi.mock('./engine/server/publicCourts/limiter', () => ({
   acquireCourtSlot: vi.fn(async () => ({ release: async (outcome: unknown) => void released.push(outcome) })),
@@ -222,7 +223,20 @@ describe('e-SAJ com histórico maior que o teto de páginas', () => {
     await read(esaj(history(40), []));
     const second = await read(esaj(history(40), [], (cursor) => (cursor === 'cursor-antes-de-25' ? html('<p>Sessão encerrada</p>', status) : null)));
     expect(second.movements).toHaveLength(15);
-    expect(second).toMatchObject({ movementsComplete: false, movementsCursor: null });
+    expect(second).toMatchObject({ movementsComplete: false, movementsCursor: null, movementsRetry: true });
+  });
+});
+
+describe('leitura que para no meio do histórico', () => {
+  it('é tentada de novo; se para no mesmo ponto, fica o que o tribunal mostrou', async () => {
+    const portal = (url: URL) => {
+      if (url.pathname.endsWith('search.do')) return html(detail);
+      if (url.searchParams.has('cursor')) return html('<h1>Novo portal</h1>');
+      return html(`${table(line('24/05/2026', 'Conclusos'))}<table><tr id="trCursorMovimentacoes" data-cursor="cursor-dois"></tr></table>`);
+    };
+    const read = async () => ((await collect(portal)) as { process: PublicProcess }).process;
+    expect(await read()).toMatchObject({ movementsComplete: false, movementsCursor: null, movementsRetry: true });
+    expect(await read()).toMatchObject({ movementsComplete: false, movementsRetry: false });
   });
 });
 
@@ -253,6 +267,9 @@ describe('eproc com mais de 100 eventos', () => {
     const whole = await read(150);
     expect(whole.movements).toHaveLength(150);
     cache.set('row', stored(whole.movements.filter((movement) => movement.sequence! > 50)));
+    const { sharedPublicCollect } = await import('./engine/server/publicCourts/shared');
+    vi.mocked(sharedPublicCollect).mockImplementationOnce(async (options) => ({ value: options.validate(cache.get('row'))!, collectedAt: new Date(), reused: true, collectionId: 'id' }));
+    expect(await read(152)).toMatchObject({ movementsComplete: false, movementsRetry: true });
     const again = await read(152);
     expect(again.movements).toHaveLength(152);
     expect(again).toMatchObject({ movementsComplete: true, partialReason: null });

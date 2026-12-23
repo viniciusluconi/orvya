@@ -171,6 +171,17 @@ const APPEAL_RETRY_CODES: ReadonlySet<PublicCourtError['code']> = new Set([
   'RATE_LIMITED',
   'CIRCUIT_OPEN',
 ]);
+/** O mesmo no JUS.BR: a cota do dia e as falhas do próprio serviço. */
+const JUSBR_RETRY_CODES: ReadonlySet<string> = new Set([
+  'JUSBR_QUOTA',
+  'PROCESS_DAILY_LIMIT',
+  'PAUSED',
+  'BUSY',
+  'CIRCUIT_OPEN',
+  'UNAVAILABLE',
+  'SSO_UNAVAILABLE',
+  'LOGIN_COOLDOWN',
+]);
 const BUSY_RETRY_MS = 30 * 60_000;
 /**
  * Coletas automáticas pelo JUS.BR por processo e dia: uma basta para a atualização diária. Conta só a
@@ -777,9 +788,9 @@ export class RealCourtDataProvider implements CourtDataProvider {
 
   /**
    * Andamentos do 2º grau pelo JUS.BR quando o tribunal não abre o recurso (o 1º grau já veio dele). Sem cota ou com o
-   * JUS.BR fora, a coleta segue só com o 1º grau.
+   * JUS.BR fora, a coleta segue só com o 1º grau; na primeira carga (`initial`), espera o recurso.
    */
-  private async jusbrAppeal(cnj: string, options?: CourtCollectionOptions): Promise<CourtMovement[]> {
+  private async jusbrAppeal(cnj: string, initial: boolean, options?: CourtCollectionOptions): Promise<CourtMovement[]> {
     try {
       return await this.fetchMovements(cnj, null, null, {
         ...options,
@@ -790,6 +801,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       });
     } catch (error) {
       if (isStop(error)) throw error;
+      if (initial && error instanceof AppError && JUSBR_RETRY_CODES.has(String(error.details?.code ?? error.code))) throw error;
       logServerFailure('search/movements:appeal', error);
       return [];
     }
@@ -836,11 +848,15 @@ export class RealCourtDataProvider implements CourtDataProvider {
         const read = snapshot.movements!.map((movement) => movement.occurredAt).sort()[0];
         if (r.process.movementsCursor && !(since && read < since.toISOString()))
           throw Errors.upstream('O tribunal devolveu um histórico parcial. A sincronização será retomada.');
-        options?.onSnapshot?.(snapshot);
+        // Primeira carga: também espera o recurso e as páginas que costumam abrir na próxima coleta, pelo mesmo motivo.
+        const { appealError } = r.process;
+        if (!since && appealError && options?.automatic && COURT_CAPACITY_CODES.has(appealError))
+          throw courtCapacityError(new PublicCourtError(appealError));
+        if (!since && (r.process.movementsRetry || (appealError && APPEAL_RETRY_CODES.has(appealError))))
+          throw Errors.upstream('O tribunal devolveu um histórico parcial. A sincronização será retomada.');
         const appeal =
-          r.process.appealError && !only && !APPEAL_RETRY_CODES.has(r.process.appealError)
-            ? await this.jusbrAppeal(cnj, options)
-            : [];
+          appealError && !only && !APPEAL_RETRY_CODES.has(appealError) ? await this.jusbrAppeal(cnj, !since, options) : [];
+        options?.onSnapshot?.(snapshot);
         return [...appeal, ...snapshot.movements!];
       }
       const error = r.ok

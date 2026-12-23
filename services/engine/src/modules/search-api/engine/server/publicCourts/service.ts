@@ -19,7 +19,7 @@ import {
   type PublicGrade,
   type PublicRoute,
 } from './courts';
-import { recordPublicEvent, todayCount } from './events';
+import { recordPublicEvent, stoppedBefore, todayCount } from './events';
 import { acquireCourtSlot } from './limiter';
 import {
   CAPTCHA_REFUSAL_MESSAGES,
@@ -517,14 +517,18 @@ async function gradeQuery(
     };
     if (process) {
       complete = process.movementsComplete;
+      // O começo da frase identifica a coleta parcial na situação do conector (`courtStatusFrom`).
+      const message = process.movementsComplete
+        ? null
+        : `Coleta parcial dos andamentos públicos${process.partialReason ? `: ${process.partialReason}` : ''}.`;
+      // Parou de novo no mesmo ponto: é a página do tribunal, e esperar deixaria o processo sem andamento nenhum.
+      if (process.movementsRetry && message && (await stoppedBefore({ court, numberDigits: digits, grade, message })))
+        process.movementsRetry = false;
       const eventId = await recordPublicEvent({
         ...base,
         outcome: 'SUCCESS',
         movements: process.movements.length,
-        // O começo da frase identifica a coleta parcial na situação do conector (`courtStatusFrom`).
-        message: process.movementsComplete
-          ? null
-          : `Coleta parcial dos andamentos públicos${process.partialReason ? `: ${process.partialReason}` : ''}.`,
+        message,
       });
       return { ok: true, court, process, eventId, captcha: trace.captcha, shareable: !account };
     }
@@ -597,7 +601,7 @@ function withoutFalseCompleteness(process: PublicProcess): PublicProcess {
   for (const { key, grade = 'G1', sequence } of process.movements)
     if (/^[^:]+:EPROC:/.test(key)) first.set(grade, Math.min(first.get(grade) ?? Infinity, sequence ?? 1));
   return [...first.values()].some((sequence) => sequence > 1)
-    ? { ...process, movementsComplete: false, partialReason: 'o começo do histórico não foi lido' }
+    ? { ...process, movementsComplete: false, partialReason: 'o começo do histórico não foi lido', movementsRetry: true }
     : process;
 }
 

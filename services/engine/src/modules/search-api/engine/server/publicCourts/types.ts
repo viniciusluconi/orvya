@@ -81,6 +81,11 @@ export type PublicProcess = {
   partialReason?: string | null;
   /** e-SAJ: página em que a leitura parou (a do recurso, com `appellate`); a próxima coleta continua dela (`PublicQueryContext.resume`). */
   movementsCursor?: string | null;
+  /**
+   * A leitura parou no meio, sem cursor, por algo que costuma passar (página fora do ar, cursor recusado): a primeira carga
+   * espera a próxima coleta, para os andamentos que faltam não virarem novidade.
+   */
+  movementsRetry?: boolean;
   /** Falha do recurso em andamento: `movements` traz só o 1º grau (`service.ts`). */
   appealError?: PublicCourtErrorCode | null;
   /** Instância da capa: ausente é o 1º grau (coletas gravadas antes do 2º grau). */

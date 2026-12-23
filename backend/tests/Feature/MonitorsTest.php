@@ -578,6 +578,20 @@ class MonitorsTest extends TestCase
         $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->count());
     }
 
+    public function test_primeira_carga_parcial_e_retomada_sem_aviso_do_historico(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        // O recurso não abriu: o serviço de tribunais não entrega só o 1º grau como carga inicial.
+        $this->court->moves = static fn () => throw Errors::upstream('O tribunal devolveu um histórico parcial. A sincronização será retomada.');
+        $this->assertSame('FAILED', $collect()['outcome']);
+        $this->assertFalse((bool) ProcessMonitoring::admin()->find($monitoring->id)->initialized);
+        $this->court->moves = static fn () => [self::HISTORY, self::FRESH];
+        $this->assertSame(['COMPLETED', 2], [($second = $collect())['outcome'], $second['movementsAdded']]);
+        $this->assertSame(0, Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'MOVEMENT')->count());
+        $this->assertSame(2, Movement::admin()->where('matterId', $matter->id)->count());
+    }
+
     public function test_falha_do_alerta_desfaz_andamentos_e_watermark(): void
     {
         $owner = $this->createTenantWithOwner();

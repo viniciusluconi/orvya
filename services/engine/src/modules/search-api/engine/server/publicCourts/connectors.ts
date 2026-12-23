@@ -205,8 +205,16 @@ async function eprocAccountSearch(
 /** Recusas que valem para a consulta inteira: a falha numa página seguinte não as esconde. */
 const WHOLE_QUERY_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['LOGIN_REQUIRED', 'RATE_LIMITED', 'BLOCKED']);
 
-/** Demais páginas de eventos do eproc, uma a uma, pelo link de cada página; repetida ou fora do ar, termina. */
-export async function* eprocEventPages(session: CourtSession, first: PageResponse, limit: number): AsyncGenerator<PageResponse> {
+/** Falhas de uma página que a próxima coleta costuma resolver (`PublicProcess.movementsRetry`). */
+const PASSING_CODES: ReadonlySet<PublicCourtError['code']> = new Set(['UNAVAILABLE', 'TIMEOUT']);
+
+/** Demais páginas de eventos do eproc, uma a uma, pelo link de cada página; repetida ou fora do ar (`onFailure`), termina. */
+export async function* eprocEventPages(
+  session: CourtSession,
+  first: PageResponse,
+  limit: number,
+  onFailure?: (error: PublicCourtError) => void,
+): AsyncGenerator<PageResponse> {
   const seen = new Set<string>();
   let page = first;
   for (let index = 0; index < limit; index++) {
@@ -218,6 +226,7 @@ export async function* eprocEventPages(session: CourtSession, first: PageRespons
       page = await session.get(url, { Referer: page.url });
     } catch (error) {
       if (!(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
+      onFailure?.(error);
       return;
     }
     yield page;
@@ -236,8 +245,10 @@ async function eprocProcess(
     (movement.sequence ?? 1) <= 1 || Boolean(deps.knownKeys?.has(movement.key));
   if (reachedEnd(process.movements.at(-1)!) && process.movementsComplete) return process;
   let unreadable = parseEprocEvents(detail.text, deps.court).partialReason;
+  let movementsRetry = false;
+  const onFailure = (error: PublicCourtError) => void (movementsRetry = PASSING_CODES.has(error.code));
   if (!reachedEnd(process.movements.at(-1)!))
-    for await (const page of eprocEventPages(session, detail, deps.config.maxMovementPages)) {
+    for await (const page of eprocEventPages(session, detail, deps.config.maxMovementPages, onFailure)) {
       const known = new Set(process.movements.map((movement) => movement.key));
       let more: ReturnType<typeof parseEprocEvents>;
       try {
@@ -254,7 +265,7 @@ async function eprocProcess(
     }
   return reachedEnd(process.movements.at(-1)!)
     ? { ...process, movementsComplete: !unreadable, partialReason: unreadable }
-    : { ...process, ...eprocCompleteness(process.movements, unreadable) };
+    : { ...process, ...eprocCompleteness(process.movements, unreadable), movementsRetry };
 }
 
 /**
@@ -677,6 +688,7 @@ export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<Publ
     movementsComplete: !partialReason,
     partialReason,
     movementsCursor: stopped ? cursor : null,
+    movementsRetry: stopped !== null && !cursor,
   };
 }
 
@@ -947,6 +959,7 @@ async function projudiMovementPages(
     } catch (error) {
       if (!(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
       failure = `a página ${number} dos andamentos não abriu`;
+      process.movementsRetry = PASSING_CODES.has(error.code);
       break;
     }
   }

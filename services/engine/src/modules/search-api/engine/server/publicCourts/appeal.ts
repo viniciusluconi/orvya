@@ -98,5 +98,6 @@ export function mergeAppeal(first: PublicProcess, appeal: PublicProcess): Public
     movementsComplete: first.movementsComplete && appeal.movementsComplete,
     partialReason: first.partialReason ?? appeal.partialReason ?? null,
     movementsCursor: first.movementsComplete ? appeal.movementsCursor : null,
+    movementsRetry: first.movementsRetry || appeal.movementsRetry,
   };
 }

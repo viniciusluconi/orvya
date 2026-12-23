@@ -76,6 +76,31 @@ export async function recordPublicEvent(input: PublicEventInput): Promise<string
   }
 }
 
+/** Tempo entre duas coletas para a segunda valer como nova tentativa (a busca e a importação leem em seguida). */
+const RETRY_GAP_MS = 20 * 60_000;
+
+/** Uma coleta anterior do mesmo número parou no mesmo ponto (a mesma mensagem) nos últimos dias. */
+export async function stoppedBefore(
+  input: Pick<PublicEventInput, 'court' | 'grade'> & { numberDigits: string; message: string },
+): Promise<boolean> {
+  try {
+    const row = await db.publicLookupEvent.findFirst({
+      where: {
+        court: input.court,
+        numberDigits: input.numberDigits,
+        grade: input.grade && input.grade !== 'G1' ? input.grade : null,
+        message: input.message.slice(0, 300),
+        createdAt: { gte: new Date(Date.now() - STATUS_DAYS * 86_400_000), lt: new Date(Date.now() - RETRY_GAP_MS) },
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  } catch (error) {
+    logServerFailure('publicCourts/events:stopped', error);
+    return false;
+  }
+}
+
 /** Resultado do JUS.BR usado depois da falha (ou da falta de resultado) da consulta pública. */
 export async function recordFallback(
   eventId: string | null,
