@@ -1,0 +1,38 @@
+appId: net.orvya.ios
+name: Agenda, a tela inicial
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 03-agenda
+# O menu é do iPhone e sai do próprio botão.
+- tapOn: 'Adicionar'
+- extendedWaitUntil:
+    visible: 'Tarefa'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 04-adicionar
+- tapOn: 'Contato'
+- extendedWaitUntil:
+    visible: 'Adicionar contato'
+    timeout: 60000
+- tapOn: 'Cancelar'
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 60000
+- tapOn: 'Filtrar.*'
+- extendedWaitUntil:
+    visible: 'Tipos de atividade'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 05-agenda-filtros
+- tapOn: 'Aplicar'
+- waitForAnimationToEnd
+- tapOn: 'Semana'
+- waitForAnimationToEnd
+- takeScreenshot: 06-agenda-semana
+- tapOn: 'Mês'
+- waitForAnimationToEnd
+- takeScreenshot: 07-agenda-mes

@@ -41,5 +41,5 @@ name: Entrada
     text: Agora Não|Not Now
     optional: true
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000

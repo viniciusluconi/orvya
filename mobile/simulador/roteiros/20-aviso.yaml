@@ -3,9 +3,13 @@ name: Aviso no iPhone
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000
-- tapOn: 'Notificações, .*'
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- tapOn: 'Notificações.*'
 - extendedWaitUntil:
     visible: 'Ativar notificações'
     timeout: 60000

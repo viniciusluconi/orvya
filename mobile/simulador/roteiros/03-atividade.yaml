@@ -1,0 +1,50 @@
+appId: net.orvya.ios
+name: Atividade
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+# Segurar a linha abre as ações dela.
+- longPressOn: 'Tarefa: Conferir prazo de contestação.*'
+- extendedWaitUntil:
+    visible: 'Alterar responsável'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 08-atividade-segurar
+- tapOn: 'Reagendar'
+- extendedWaitUntil:
+    visible: 'Amanhã'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 09-reagendar
+# Uma folha não tem botão de fechar: sai ao tocar fora dela.
+- tapOn:
+    point: 50%, 8%
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: 'Tarefa: Conferir prazo de contestação.*'
+- extendedWaitUntil:
+    visible: 'Compartilhar lembrete'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 09-atividade
+- tapOn: 'Prioridade: .*'
+- extendedWaitUntil:
+    visible: 'Alta'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 09-atividade-prioridade
+# O primeiro toque fora só fecha o menu.
+- tapOn:
+    point: 50%, 8%
+- waitForAnimationToEnd
+# O gesto de voltar do iPhone, a partir da borda esquerda.
+- swipe:
+    start: 0%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 60000

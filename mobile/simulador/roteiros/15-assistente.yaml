@@ -3,7 +3,7 @@ name: Assistente
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000
 - tapOn: 'Assistente, aba.*'
 - extendedWaitUntil:
@@ -11,6 +11,30 @@ name: Assistente
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 36-assistente
+- tapOn: 'Adicionar à mensagem'
+- extendedWaitUntil:
+    visible: 'Habilidades'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 36-assistente-adicionar
+- tapOn: 'Habilidades'
+- extendedWaitUntil:
+    visible: 'Resumir processo.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 36-assistente-habilidades
+- tapOn:
+    point: 50%, 8%
+- waitForAnimationToEnd
+- tapOn: 'Mensagem para o Assistente.*'
+- inputText: Quais prazos vencem esta semana nos processos do Carlos Pereira?
+- extendedWaitUntil:
+    visible:
+      id: caixa
+      text: 'Quais prazos.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 36-assistente-escrevendo
 - tapOn: 'Conversas'
 - extendedWaitUntil:
     visible: 'Prazos e audiências da semana.*'
@@ -23,3 +47,8 @@ name: Assistente
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 38-assistente-conversa
+# Escolher fotos abre a galeria do sistema por cima, a partir do menu.
+- tapOn: 'Adicionar à mensagem'
+- tapOn: 'Fotos'
+- waitForAnimationToEnd
+- takeScreenshot: 38-assistente-fotos

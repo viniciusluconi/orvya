@@ -3,9 +3,13 @@ name: Notificações
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000
-- tapOn: 'Notificações, .*'
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- tapOn: 'Notificações.*'
 - extendedWaitUntil:
     visible: 'Todas, .*'
     timeout: 60000

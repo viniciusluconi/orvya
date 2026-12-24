@@ -3,7 +3,7 @@ name: Nova tarefa
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000
 - tapOn: 'Adicionar'
 - tapOn: 'Tarefa'

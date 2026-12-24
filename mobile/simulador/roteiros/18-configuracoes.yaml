@@ -3,15 +3,12 @@ name: Configurações
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:
     visible: 'Contatos'
     timeout: 60000
-- scrollUntilVisible:
-    element: Configurações
-    centerElement: true
 - tapOn: 'Configurações'
 - extendedWaitUntil:
     visible: 'Usuários e acessos'

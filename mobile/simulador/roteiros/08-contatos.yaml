@@ -3,7 +3,7 @@ name: Contatos
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000
 # O menu também abre puxando da borda esquerda.
 - swipe:
