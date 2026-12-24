@@ -134,9 +134,28 @@ final class OdsignCatalog
 
     public const FILE_MAX_BYTES = 25 * 1024 * 1024;
 
+    /** O envelope inteiro: o ODSign aceita pedidos de até 30 MB, e 1 MB fica para os campos e os cabeçalhos do multipart. */
+    public const TOTAL_MAX_BYTES = 29 * 1024 * 1024;
+
+    public const TOTAL_MAX_MESSAGE = 'Os documentos somam mais de 29 MB, o limite do ODSign por envelope. Reduza os arquivos ou divida-os em mais de um envelope.';
+
     public const FILES_MAX = 10;
 
     public const RECIPIENTS_MAX = 50;
+
+    /**
+     * Formas de autenticação de um destinatário copiado de outro envelope: só as que o Orvya envia, na ordem das etapas. Com
+     * outra forma do ODSign (a "Assinatura pelo WhatsApp", `whatsapp_sign`) ou nenhuma, vale o padrão, documento pessoal.
+     *
+     * @param  list<string>  $methods
+     * @return list<string>
+     */
+    public static function copiedAuth(array $methods, ?string $single): array
+    {
+        $known = array_values(array_intersect(self::AUTH_ORDER, $methods !== [] ? $methods : [$single]));
+
+        return $known !== [] ? $known : ['document'];
+    }
 
     public static function statusLabel(?string $status, ?string $fallback = null): string
     {

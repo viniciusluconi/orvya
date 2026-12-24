@@ -309,7 +309,7 @@ class Lote04D1EnvelopesTest extends TestCase
                 [$id, $odsignId] = $this->imported($o);
                 $status === 'completed' ? $this->fake->complete($odsignId) : $this->becomes($odsignId, $status);
                 if ($case === 'conta parada') {
-                    $this->fake->accountStopped = 'inactive';
+                    $this->fake->accountStopped = true;
                 } else {
                     OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['status' => 'RECONNECT_REQUIRED']);
                 }
@@ -324,7 +324,7 @@ class Lote04D1EnvelopesTest extends TestCase
                 $this->assertSame($outcome, WebhookEvent::admin()->findOrFail($event)->status);
                 $this->assertSame('sent', self::envelope($id)->status, 'sem a conferência, a situação final ainda não vale');
 
-                $this->fake->accountStopped = null;
+                $this->fake->accountStopped = false;
                 OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['status' => 'ACTIVE']);
                 $this->sync($o);
                 $this->sync($o, true);

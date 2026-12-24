@@ -83,9 +83,6 @@ class OdsignEnvelopesService
         'timestamp' => ['-carimbo-do-tempo.tsr', 'application/timestamp-reply'],
     ];
 
-    /** O Orvya dispensa o e-mail com WhatsApp ou SMS, mas a API v1 do ODSign recusa o envelope sem ele. */
-    public const EMAIL_REQUIRED = 'O ODSign ainda exige o e-mail de todos os destinatários, mesmo com envio por WhatsApp ou SMS.';
-
     public function __construct(
         private OdsignConnectionService $connections,
         private AuditService $audit,
@@ -863,6 +860,11 @@ class OdsignEnvelopesService
             }
         }
 
+        // O limite do ODSign é do envelope inteiro, e vale também para os documentos que já estão no Orvya.
+        if (array_sum(array_column($files, 'size')) > OdsignCatalog::TOTAL_MAX_BYTES) {
+            throw Errors::field('documents', OdsignCatalog::TOTAL_MAX_MESSAGE);
+        }
+
         return array_map(static fn ($f) => ['contents' => $f['contents'], 'filename' => $f['filename'], 'mime' => $f['mime']], $files);
     }
 
@@ -1006,8 +1008,7 @@ class OdsignEnvelopesService
 
     /**
      * Cria o envelope no ODSign e grava o espelho com os vínculos do Orvya. Com envio e pendências, o ODSign responde
-     * `422` e guarda o envelope como rascunho: o Orvya localiza esse rascunho (assunto igual, criado agora), grava os
-     * vínculos e devolve `draftId` junto das pendências, para a pessoa corrigir sem duplicar.
+     * `422` e descarta o que montou: nada fica lá nem aqui, e as pendências voltam por campo para a pessoa corrigir.
      *
      * @param  array<string, mixed>  $input
      * @param  list<UploadFile>  $uploads
@@ -1035,32 +1036,19 @@ class OdsignEnvelopesService
             'autoArchive' => $input['autoArchive'] ?? null,
             'recipientContactIds' => array_map(static fn ($r) => $r['contactId'] ?? null, $input['recipients']),
         ];
-        $startedAt = Carbon::now()->subSeconds(5);
         try {
             $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->createEnvelope(self::multipartFields($input), $files));
         } catch (AppError $error) {
             if ($error->errorCode !== 'ODSIGN_VALIDATION') {
                 throw $error;
             }
-            $message = $error->getMessage();
-            $fieldErrors = [];
-            foreach ((array) ($error->details['fieldErrors'] ?? []) as $f) {
-                $path = self::formPath($f['path']);
-                // O Orvya dispensa o e-mail com WhatsApp ou SMS, mas a API v1 do ODSign ainda o exige de todos: a recusa
-                // (validação de formato, em inglês e sem rascunho) volta explicada no campo E-mail.
-                if (preg_match('/^recipients\.(\d+)\.email$/D', $path, $m) === 1 && ($input['recipients'][(int) $m[1]]['email'] ?? null) === null) {
-                    $f['message'] = 'Informe o e-mail: o ODSign ainda o exige, mesmo com envio por WhatsApp ou SMS.';
-                    $message = self::EMAIL_REQUIRED;
-                }
-                $fieldErrors[] = ['path' => $path, 'message' => $f['message']];
-            }
-            $pending = (bool) array_filter($fieldErrors, static fn ($f) => $f['path'] === 'envelope');
-            $draft = $input['send'] && $pending ? $this->adoptDraft($connection, $input['subject'], $startedAt, $links) : null;
-            // Pendência do envio (limite do mês, forma fora do plano): o plano pode ter mudado desde a última leitura.
-            if ($pending) {
+            $fieldErrors = array_map(static fn ($f) => ['path' => self::formPath($f['path']), 'message' => $f['message']], (array) ($error->details['fieldErrors'] ?? []));
+            // Pendência do envio (limite do mês, envios parados, forma fora do plano): o plano pode ter mudado desde a última leitura.
+            if (in_array('envelope', array_column($fieldErrors, 'path'), true)) {
                 $this->connections->refreshAccount($connection, 0);
             }
-            throw new AppError(422, 'ODSIGN_VALIDATION', $message, ['fieldErrors' => $fieldErrors, 'draftId' => $draft?->id]);
+            // `draftId` segue na resposta, sempre nulo, para os apps já instalados.
+            throw new AppError(422, 'ODSIGN_VALIDATION', $error->getMessage(), ['fieldErrors' => $fieldErrors, 'draftId' => null]);
         }
         $envelope = $this->upsertDetail($detail, $links);
         $this->audit->log(['action' => 'odsign.envelope.create', 'entity' => 'OdsignEnvelope', 'entityId' => $envelope->id, 'after' => [
@@ -1069,25 +1057,6 @@ class OdsignEnvelopesService
         ]]);
 
         return $this->view($envelope);
-    }
-
-    /** Rascunho que o ODSign guardou numa criação com pendências (o `422` não traz o identificador). */
-    private function adoptDraft(OdsignConnection $connection, string $subject, Carbon $since, array $links): ?OdsignEnvelope
-    {
-        try {
-            $page = $this->connections->call($connection, static fn (OdsignClient $c) => $c->listEnvelopes(['status' => 'created', 'per_page' => 20, 'from_date' => $since->copy()->utc()->format('Y-m-d\TH:i:sP')]));
-            foreach ($page['data'] as $item) {
-                if (($item['subject'] ?? null) === $subject && ! OdsignEnvelope::query()->where('odsignId', (string) ($item['id'] ?? ''))->exists()) {
-                    $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope((string) $item['id']));
-
-                    return $this->upsertDetail($detail, $links);
-                }
-            }
-        } catch (Throwable $e) {
-            Log::info('[ODSign] Rascunho com pendências não localizado: '.$e->getMessage());
-        }
-
-        return null;
     }
 
     // ---------- Ações ----------

@@ -39,11 +39,8 @@ final class OdsignFake
     /** Próximas respostas forçadas por "MÉTODO caminho" (ex.: `GET /envelopes/x`). @var array<string, array{status: int, body?: mixed}> */
     public array $failNext = [];
 
-    /** Pendências devolvidas no envio (`422` com `errors.envelope`), como "Escolha a forma de autenticação de...". */
+    /** Pendências devolvidas no envio (`422` com `errors.envelope`), como "Escolha a forma de autenticação de...". Na criação, nada fica guardado. */
     public ?string $pendingOnSend = null;
-
-    /** A API v1 exige `recipients[i][email]` de todos, mesmo com WhatsApp ou SMS; `false` simula a API que aceita só o celular. */
-    public bool $emailRequired = true;
 
     private int $nextRecipient = 2000;
 
@@ -72,8 +69,8 @@ final class OdsignFake
     /** @var array<string, mixed> */
     public array $accountOverrides = [];
 
-    /** Conta parada no ODSign (`inactive` ou `awaiting_plan`): a API responde 403 com o código. */
-    public ?string $accountStopped = null;
+    /** Conta suspensa pela equipe do ODSign: a API responde 403 com o código `inactive`. Sem plano em dia, só o envio para ({@see self::$pendingOnSend}). */
+    public bool $accountStopped = false;
 
     /** O servidor de autorização fora do ar (tempo esgotado). */
     public bool $oauthDown = false;
@@ -343,8 +340,8 @@ final class OdsignFake
 
             return Http::response($f['body'], $f['status'], $f['headers']);
         }
-        if ($this->accountStopped !== null) {
-            $f = self::fixture($this->accountStopped === 'awaiting_plan' ? 'api-403-awaiting-plan' : 'api-403-inactive');
+        if ($this->accountStopped) {
+            $f = self::fixture('api-403-inactive');
 
             return Http::response($f['body'], $f['status'], $f['headers']);
         }
@@ -456,15 +453,18 @@ final class OdsignFake
             return Http::response(['message' => 'The files field is required.', 'errors' => ['files' => ['The files field is required.']]], 422);
         }
         $missing = [];
-        for ($i = 0; $this->emailRequired && isset($f["recipients[$i][name]"]); $i++) {
-            if (($f["recipients[$i][email]"] ?? '') === '') {
-                $missing["recipients.$i.email"] = ["The recipients.$i.email field is required."];
+        // E-mail só para quem recebe por e-mail; pelo WhatsApp ou SMS, basta o celular.
+        for ($i = 0; isset($f["recipients[$i][name]"]); $i++) {
+            $byPhone = in_array($f["recipients[$i][channel]"] ?? 'email', ['whatsapp', 'sms'], true);
+            if (! $byPhone && ($f["recipients[$i][email]"] ?? '') === '') {
+                $missing["recipients.$i.email"] = ['Informe o e-mail do destinatário ou envie pelo WhatsApp ou SMS (channel=whatsapp ou sms, com phone).'];
             }
         }
         if ($missing !== []) {
-            $more = count($missing) - 1;
-
-            return Http::response(['message' => reset($missing)[0].($more > 0 ? " (and $more more ".($more === 1 ? 'error' : 'errors').')' : ''), 'errors' => $missing], 422);
+            return Http::response(['message' => reset($missing)[0], 'errors' => $missing], 422);
+        }
+        if (($f['send'] ?? '0') === '1' && $this->pendingOnSend !== null) {
+            return Http::response(['message' => $this->pendingOnSend, 'errors' => ['envelope' => [$this->pendingOnSend]]], 422);
         }
         $recipients = [];
         for ($i = 0; isset($f["recipients[$i][name]"]); $i++) {
@@ -492,9 +492,6 @@ final class OdsignFake
         ]);
         $this->envelopes[$id]['recipients'] = $recipients;
         if (($f['send'] ?? '0') === '1') {
-            if ($this->pendingOnSend !== null) {
-                return Http::response(['message' => $this->pendingOnSend, 'errors' => ['envelope' => [$this->pendingOnSend]]], 422);
-            }
             $this->markSent($id);
         }
 

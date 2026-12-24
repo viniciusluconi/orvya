@@ -125,7 +125,7 @@ export function useEnvelopeActions({
       const data = await api.post<EnvelopeDetail>(`/odsign/envelopes/${e.id}/resend`);
       toast.success(data.notice ?? 'Envelope reenviado aos destinatários.', {
         id,
-        description: 'Quem está na vez recebe um novo link; o anterior deixa de funcionar.',
+        description: 'Quem está na vez recebe o convite de novo; o link anterior continua valendo.',
       });
       refresh(data);
     } catch (error) {

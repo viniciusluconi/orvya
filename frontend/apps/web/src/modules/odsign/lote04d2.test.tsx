@@ -356,29 +356,18 @@ describe('Configurar envelope › limite de arquivos', () => {
   });
 });
 
-describe('Configurar envelope › rascunho de um envio recusado', () => {
-  const pending = (draftId: string) =>
-    refused([{ path: 'envelope', message: 'Forma fora do plano.' }], { draftId });
-
-  it('o envio seguinte tira do Orvya o rascunho anterior e avisa que ele continua no ODSign', async () => {
-    const del = vi.spyOn(api, 'del').mockResolvedValue({ ok: true } as never);
+describe('Configurar envelope › envio recusado', () => {
+  it('a pendência aparece, o formulário fica e o envio seguinte cria um envelope só', async () => {
+    const del = vi.spyOn(api, 'del');
     const upload = vi
       .spyOn(api, 'upload')
-      .mockRejectedValueOnce(pending('r1'))
-      .mockRejectedValueOnce(pending('r2'))
+      .mockRejectedValueOnce(
+        refused([{ path: 'envelope', message: 'Forma fora do plano.' }], { draftId: null }),
+      )
       .mockResolvedValue({ id: 'novo' } as never);
     const router = await compose();
     send();
-    await screen.findByText('O ODSign salvou o envelope como rascunho, com pendências.');
-    expect(del).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Enviar para assinatura' }).disabled).toBe(
-        false,
-      ),
-    );
-    send();
-    // O segundo rascunho já existe: só ele fica.
-    await waitFor(() => expect(del.mock.calls).toEqual([['/odsign/envelopes/r1']]));
+    expect((await screen.findAllByText('Forma fora do plano.')).length).toBeGreaterThan(0);
     await waitFor(() =>
       expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Enviar para assinatura' }).disabled).toBe(
         false,
@@ -386,41 +375,21 @@ describe('Configurar envelope › rascunho de um envio recusado', () => {
     );
     send();
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/odsign/envelopes/novo'));
-    expect(upload).toHaveBeenCalledTimes(3);
-    expect(del.mock.calls).toEqual([['/odsign/envelopes/r1'], ['/odsign/envelopes/r2']]);
-    expect(
-      await screen.findByText('O rascunho anterior saiu do Orvya, mas continua na conta do ODSign.'),
-    ).toBeTruthy();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(del).not.toHaveBeenCalled();
   });
+});
 
-  it('se o envio seguinte falhar sem criar nada, o rascunho fica; se ele não sair, o envio continua valendo', async () => {
-    const del = vi
-      .spyOn(api, 'del')
-      .mockRejectedValue(new ApiError(409, 'ODSIGN_DELETE_IN_PROGRESS', 'Em curso.'));
-    vi.spyOn(api, 'upload')
-      .mockRejectedValueOnce(pending('r1'))
-      .mockRejectedValueOnce(new ApiError(504, 'ODSIGN_TIMEOUT', 'O ODSign não respondeu a tempo.'))
-      .mockResolvedValue({ id: 'novo' } as never);
-    const router = await compose();
-    const ready = () =>
-      waitFor(() =>
-        expect(
-          screen.getByRole<HTMLButtonElement>('button', { name: 'Enviar para assinatura' }).disabled,
-        ).toBe(false),
-      );
+describe('Configurar envelope › cópia com forma que só existe no ODSign', () => {
+  it('a Assinatura pelo WhatsApp vira Documento pessoal, com aviso', async () => {
+    const upload = uploads();
+    await compose('?copiar=e1', {
+      '/odsign/envelopes/e1': envelope({}, { authMethod: 'whatsapp_sign' as never, authMethods: [] }),
+    });
+    expect(screen.getByText(/A Assinatura pelo WhatsApp só existe no ODSign/)).toBeTruthy();
     send();
-    await screen.findByText('O ODSign salvou o envelope como rascunho, com pendências.');
-    await ready();
-    send();
-    await screen.findByText('O ODSign não respondeu a tempo.');
-    expect(del).not.toHaveBeenCalled();
-    await ready();
-    send();
-    await waitFor(() => expect(router.state.location.pathname).toBe('/app/odsign/envelopes/novo'));
-    expect(await screen.findByText('Envelope enviado para assinatura.')).toBeTruthy();
-    expect(
-      screen.getByText('O rascunho anterior não saiu do Orvya: confira-o na lista de envelopes.'),
-    ).toBeTruthy();
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    expect(payload(upload).recipients[0].authMethods).toEqual(['document']);
   });
 });
 
@@ -520,6 +489,33 @@ describe('Configurar envelope › uso do plano', () => {
     expect((await screen.findAllByText((_, el) => el?.textContent?.trim() === text)).length).toBeGreaterThan(
       0,
     );
+  });
+
+  it('com o excedente sem teto, não avisa limite atingido', async () => {
+    const odsignPlan = plan('Starter', 7, 5);
+    odsignPlan.usage.envelopes!.remaining = null;
+    await compose('', {}, odsignPlan);
+    expect(
+      await screen.findByText(/Depois do limite, o ODSign cobra cada envelope como excedente/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/foi atingido/)).toBeNull();
+  });
+
+  it('com os envios parados, diz o motivo certo e não chama as formas de fora do plano', async () => {
+    const odsignPlan = plan('Starter', 3, 0);
+    odsignPlan.plan.status = 'suspended';
+    odsignPlan.capabilities.channels = [
+      {
+        key: 'whatsapp',
+        label: 'WhatsApp',
+        available: false,
+        reason: 'O envio pelo WhatsApp não está incluído no plano.',
+      },
+    ];
+    await compose('', {}, odsignPlan);
+    expect(await screen.findByText('Os envios da conta do ODSign estão parados')).toBeTruthy();
+    expect(screen.getByText(/Há uma cobrança vencida no ODSign/)).toBeTruthy();
+    expect(screen.queryByText(/foi atingido|não está incluído/)).toBeNull();
   });
 
   it('a forma de envio fora de um plano sem nome não deixa espaço sobrando', async () => {

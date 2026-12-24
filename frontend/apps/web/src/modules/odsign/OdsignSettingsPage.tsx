@@ -23,12 +23,15 @@ import { date, dateTime, relative } from '@/lib/format';
 import {
   CONNECTION_KEY,
   ODSIGN_KEY,
+  sendingPaused,
   useOdsignConnection,
+  type AuthMethod,
   type OdsignConnection,
   type OdsignPlan,
   type PlanUsage,
 } from './api';
 import { OdsignConnectButton, OdsignConnectCta } from './ConnectButton';
+import { authMethod } from './labels';
 import { OdsignSymbol } from './OdsignSymbol';
 import { OdsignAppLink } from './parts';
 import { useOdsignConnect } from './useOdsignConnect';
@@ -54,16 +57,27 @@ export default function OdsignSettingsPage() {
 }
 
 /** Uso do mês com barra: ilimitado, não incluído ou "x de y". */
-function UsageRow({ label, usage }: { label: string; usage: PlanUsage | undefined }) {
+function UsageRow({
+  label,
+  usage,
+  paused,
+}: {
+  label: string;
+  usage: PlanUsage | undefined;
+  paused: boolean;
+}) {
   if (!usage) return null;
   const limited = usage.limit !== null && usage.limit > 0;
   const pct = limited ? Math.min(100, Math.round((usage.used / (usage.limit as number)) * 100)) : 0;
   const text =
-    usage.limit === null
-      ? `${usage.used} no mês · ilimitado`
-      : usage.limit === 0
-        ? 'Não incluído no plano'
-        : `${usage.used} de ${usage.limit} no mês`;
+    // Com os envios parados, o ODSign zera os limites: só o que já saiu no mês interessa.
+    paused
+      ? `${usage.used} no mês`
+      : usage.limit === null
+        ? `${usage.used} no mês · ilimitado`
+        : usage.limit === 0
+          ? 'Não incluído no plano'
+          : `${usage.used} de ${usage.limit} no mês`;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex justify-between gap-3 text-sm">
@@ -85,12 +99,16 @@ function UsageRow({ label, usage }: { label: string; usage: PlanUsage | undefine
 
 /**
  * O que o plano não inclui, numa linha só (as formas incluídas não são listadas). O motivo de cada uma aparece no
- * Configurar envelope, ao lado da opção.
+ * Configurar envelope, ao lado da opção. Só entram as formas que o Orvya oferece e, com os envios parados, nenhuma: o
+ * ODSign as mostra indisponíveis por isso, e não pelo plano.
  */
 function Unavailable({ plan }: { plan: OdsignPlan }) {
+  if (sendingPaused(plan)) return null;
   const off = [
     ...(plan.capabilities.channels ?? []).filter((a) => !a.available).map((a) => `Envio por ${a.label}`),
-    ...(plan.capabilities.auth_methods ?? []).filter((a) => !a.available).map((a) => a.label),
+    ...(plan.capabilities.auth_methods ?? [])
+      .filter((a) => !a.available && authMethod(a.key as AuthMethod))
+      .map((a) => a.label),
   ];
   if (!off.length) return null;
   return <p className="m-0 text-sm text-muted-foreground">Fora do plano: {off.join(' · ')}</p>;
@@ -99,6 +117,7 @@ function Unavailable({ plan }: { plan: OdsignPlan }) {
 /** Plano da conta ODSign conectada: só para mostrar e orientar (quem decide no envio é o ODSign). */
 export function OdsignPlanCard({ plan }: { plan: OdsignPlan }) {
   const p = plan.plan;
+  const paused = sendingPaused(plan);
   const situation = p.until ? `${p.status_label} até ${date(p.until)}` : p.status_label;
   return (
     <Card
@@ -116,9 +135,9 @@ export function OdsignPlanCard({ plan }: { plan: OdsignPlan }) {
           {p.free ? ' (gratuito)' : ''}
         </p>
         <div className="flex flex-col gap-3">
-          <UsageRow label="Envelopes" usage={plan.usage.envelopes} />
-          <UsageRow label="Envios por WhatsApp" usage={plan.usage.whatsapp} />
-          <UsageRow label="Envios por SMS" usage={plan.usage.sms} />
+          <UsageRow label="Envelopes" usage={plan.usage.envelopes} paused={paused} />
+          <UsageRow label="Envios por WhatsApp" usage={plan.usage.whatsapp} paused={paused} />
+          <UsageRow label="Envios por SMS" usage={plan.usage.sms} paused={paused} />
         </div>
         <Unavailable plan={plan} />
         {plan.links.plan && <OdsignAppLink url={plan.links.plan}>Mudar de plano no ODSign</OdsignAppLink>}
