@@ -63,6 +63,8 @@ export interface OdsignPlan {
     file_types?: string[];
     max_files?: number;
     max_file_mb?: number;
+    /** O pedido inteiro, com todos os arquivos do envelope. */
+    max_total_mb?: number;
   };
   features: Partial<
     Record<'signer_attachments' | 'docx_conversion' | 'reminders' | 'templates' | 'access_code', boolean>
@@ -348,12 +350,23 @@ export function useOdsignConnection(enabled = true, refresh = false) {
   });
 }
 
-/** Forma (canal ou autenticação) no plano do ODSign: `undefined` sem a leitura do plano (quem decide é o ODSign). */
+/**
+ * Envios parados no ODSign por falta de plano em dia: a conta segue conectada, e só o envio para. Nessa hora ele zera os
+ * limites da conta, e um limite 0 não quer dizer "fora do plano".
+ */
+export const sendingPaused = (plan: OdsignPlan | null | undefined) =>
+  !!plan && ['suspended', 'awaiting_plan'].includes(plan.plan.status);
+
+/**
+ * Forma (canal ou autenticação) no plano do ODSign: `undefined` sem a leitura do plano ou com os envios parados (quem
+ * decide é o ODSign).
+ */
 export function planAvailability(
   plan: OdsignPlan | null | undefined,
   kind: 'channels' | 'auth_methods',
   key: string,
 ): Availability | undefined {
+  if (sendingPaused(plan)) return undefined;
   return plan?.capabilities?.[kind]?.find((a) => a.key === key);
 }
 

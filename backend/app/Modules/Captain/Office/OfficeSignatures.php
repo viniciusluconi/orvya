@@ -193,7 +193,7 @@ final class OfficeSignatures
                 'copiarDe' => $id, 'substituirRascunho' => ['type' => 'boolean'],
             ])],
             ['name' => 'enviar_envelope', 'description' => 'Envia aos destinatários um envelope em rascunho.'.$confirm, 'schema' => self::obj(['id' => $id], ['id'])],
-            ['name' => 'reenviar_envelope', 'description' => 'Reenvia o convite (lembrete) de um envelope em curso a quem está na vez: ele recebe um novo link e o anterior deixa de funcionar.'.$confirm, 'schema' => self::obj(['id' => $id], ['id'])],
+            ['name' => 'reenviar_envelope', 'description' => 'Reenvia o convite (lembrete) de um envelope em curso a quem está na vez: ele recebe o convite de novo, e o link anterior continua valendo. O ODSign espera 5 minutos entre um aviso e outro à mesma pessoa.'.$confirm, 'schema' => self::obj(['id' => $id], ['id'])],
             ['name' => 'anular_envelope', 'description' => 'Anula (cancela) um envelope em curso ou a corrigir no ODSign: os links de assinatura deixam de funcionar e não tem volta. motivo: aparece para os destinatários (até 200 caracteres).'.$confirm, 'schema' => self::obj(['id' => $id, 'motivo' => self::s()], ['id', 'motivo'])],
             ['name' => 'excluir_envelope', 'description' => 'Tira o envelope do Orvya (vai para a pasta Excluídos, de onde volta com restaurar_envelope; no ODSign ele continua). Rascunho, concluído, recusado, anulado ou expirado saem direto; em curso, ele é anulado antes e precisa do motivo.'.$confirm, 'schema' => self::obj(['id' => $id, 'motivo' => self::s('Obrigatório para envelope em curso')], ['id'])],
             ['name' => 'restaurar_envelope', 'description' => 'Traz de volta para as listas um envelope da pasta Excluídos.'.$confirm, 'schema' => self::obj(['id' => $id], ['id'])],
@@ -435,7 +435,7 @@ final class OfficeSignatures
         // Destinatários: os mandados agora; sem eles, os do envelope copiado.
         $given = is_array($in['destinatarios'] ?? null) ? array_values(array_filter($in['destinatarios'], 'is_array')) : [];
         $recipients = [];
-        $notes = [];
+        $changed = [];
         if ($given !== []) {
             foreach ($given as $i => $r) {
                 $built = $this->recipient($r, $i);
@@ -446,6 +446,7 @@ final class OfficeSignatures
             }
         } elseif ($source !== null) {
             $recipients = array_map(self::copiedRecipient(...), $source['recipients']);
+            $changed = array_column(array_filter($source['recipients'], static fn ($r) => Js::truthy($r['authMethod'] ?? null) && ! in_array($r['authMethod'], OdsignCatalog::AUTH_METHODS, true)), 'name');
         } else {
             return ['erro' => 'Informe os destinatários (contatoId, ou nome com e-mail ou celular).'];
         }
@@ -473,6 +474,7 @@ final class OfficeSignatures
         $documents = [];
         $chatFiles = [];
         $shown = [];
+        $signed = [];
         foreach ($refs as $ref) {
             $doc = $this->documentRef($ref);
             if (isset($doc['erro'])) {
@@ -485,6 +487,9 @@ final class OfficeSignatures
                 $documents[] = $doc['ref'];
             }
             $shown[] = $doc['label'];
+            if ($this->digitallySigned($doc)) {
+                $signed[] = $doc['label'];
+            }
         }
         // Vínculos: os pedidos ("nenhum" desvincula); sem eles, os do envelope copiado e, por fim, o 1º destinatário com contato.
         $contactId = $this->linkArg($in, 'contatoId', $source['contact']['id'] ?? null);
@@ -507,11 +512,6 @@ final class OfficeSignatures
             'recipients' => array_map(static fn ($r) => array_diff_key($r, ['label' => true]), $recipients), 'fields' => [], 'documents' => $documents,
             'contactId' => $contact?->id, 'matterId' => $matter?->id,
         ]);
-        foreach ($payload['recipients'] as $x) {
-            if (($x['email'] ?? null) === null) {
-                return ['erro' => $x['name'].' está sem e-mail. '.OdsignEnvelopesService::EMAIL_REQUIRED];
-            }
-        }
         $kept = array_column(array_filter($payload['recipients'], static fn ($r) => (bool) ($r['saveContact'] ?? false)), 'name');
         $rows = [
             ['Assunto', null, $payload['subject']],
@@ -532,6 +532,8 @@ final class OfficeSignatures
         );
         $warning = array_filter([
             $send ? 'Os destinatários recebem o convite assim que você confirmar, e o envio conta no plano do ODSign.' : null,
+            $changed !== [] ? 'A Assinatura pelo WhatsApp só existe no ODSign: na cópia, '.implode(', ', $changed).(count($changed) === 1 ? ' fica' : ' ficam').' com Documento pessoal.' : null,
+            $signed !== [] ? 'Já '.(count($signed) === 1 ? 'tem' : 'têm').' assinatura digital, que não vale no documento assinado: '.implode('; ', $signed).'.' : null,
             $replace ? 'No ODSign, o rascunho anterior continua como está (a API não exclui).' : null,
         ]);
 
@@ -563,15 +565,7 @@ final class OfficeSignatures
             }
             $uploads[] = new UploadFile($bytes, (string) $f['name'], (string) $f['mime'], strlen($bytes));
         }
-        try {
-            $v = $this->envelopes->create($payload, $uploads);
-        } catch (AppError $e) {
-            $draft = $e->details['draftId'] ?? null;
-            if ($e->errorCode === 'ODSIGN_VALIDATION' && is_string($draft)) {
-                return ['erro' => self::failure($e).' O ODSign guardou o envelope como rascunho: corrija e envie pelo Orvya.', 'rascunhoId' => $draft, 'link' => self::LINK.$draft];
-            }
-            throw $e;
-        }
+        $v = $this->envelopes->create($payload, $uploads);
         $notice = null;
         if (is_string($input['replaceId'] ?? null)) {
             try {
@@ -655,7 +649,7 @@ final class OfficeSignatures
         return [
             'name' => (string) $r['name'], 'email' => $r['email'] ?: null, 'type' => $r['type'], 'routingOrder' => $r['routingOrder'] ?? null,
             'channel' => isset(OdsignCatalog::CHANNEL_LABEL[$r['channel'] ?? '']) ? $r['channel'] : 'email', 'phone' => $r['phone'] ?: null,
-            'authMethods' => $signs ? ($r['authMethods'] !== [] ? $r['authMethods'] : (Js::truthy($r['authMethod'] ?? null) ? [$r['authMethod']] : ['document'])) : [],
+            'authMethods' => $signs ? OdsignCatalog::copiedAuth($r['authMethods'], $r['authMethod'] ?? null) : [],
             'requireTaxId' => $signs && ($r['requireTaxId'] ?? true) !== false, 'saveContact' => false,
             'whatsappAuth' => $signs && (bool) $r['whatsappAuth'], 'smsAuth' => $signs && (bool) $r['smsAuth'],
             'signAs' => $signs ? $r['signAs'] : [], 'signAsLabel' => $r['signAsLabel'] ?? null, 'initials' => $signs && (bool) $r['initials'],
@@ -724,6 +718,25 @@ final class OfficeSignatures
         return ['chat' => ['key' => $match['key'], 'name' => $match['name'], 'mime' => $match['mime']], 'label' => $match['name'].($match['origin'] === 'anexo' ? ' (anexo)' : ' (desta conversa)')];
     }
 
+    /**
+     * O documento de {@see self::documentRef} é um PDF que já tem assinatura digital? O arquivo que não dá para ler fica sem o
+     * aviso: o envio diz o motivo.
+     *
+     * @param  array<string, mixed>  $doc
+     */
+    private function digitallySigned(array $doc): bool
+    {
+        try {
+            if (isset($doc['chat'])) {
+                return Str::endsWith(Str::lower($doc['chat']['name']), '.pdf') && OdsignCatalog::digitallySigned(Crypto::decryptBuffer($this->storage->getBuffer($doc['chat']['key'])));
+            }
+
+            return str_starts_with($doc['ref'], 'document:') && $this->envelopes->documentSignature(substr($doc['ref'], 9))['digitallySigned'];
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     // ---------------------------------------------------------------- ações do envelope
 
     /** Ações e o que cada uma pede, pelas regras da tela ({@see OdsignEnvelopesService} `actions`). */
@@ -762,8 +775,8 @@ final class OfficeSignatures
                 break;
             case 'resend':
                 $current = array_values(array_filter($v['recipients'], static fn ($r) => $r['current']));
-                $rows[] = ['Recebe o novo link', null, $current !== [] ? implode(', ', array_column($current, 'name')) : ($v['waitingFor'] === 'me' ? 'Você' : $v['waitingFor'])];
-                $warning = 'Quem está na vez recebe um novo link; o anterior deixa de funcionar.';
+                $rows[] = ['Recebe o convite', null, $current !== [] ? implode(', ', array_column($current, 'name')) : ($v['waitingFor'] === 'me' ? 'Você' : $v['waitingFor'])];
+                $warning = 'Quem está na vez recebe o convite de novo; o link anterior continua valendo.';
                 break;
             case 'void':
                 if ($reason === '') {

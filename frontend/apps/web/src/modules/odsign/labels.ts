@@ -142,6 +142,18 @@ export const AUTH_ORDER: AuthMethod[] = [
   'link',
 ];
 
+/**
+ * Formas de um destinatário copiado: só as que o Orvya envia. Com outra forma do ODSign (a "Assinatura pelo WhatsApp") ou
+ * nenhuma, vale o padrão, documento pessoal.
+ */
+export function copiedAuth(
+  methods: AuthMethod[] | null | undefined,
+  single: AuthMethod | null,
+): AuthMethod[] {
+  const known = AUTH_ORDER.filter((m) => (methods?.length ? methods.includes(m) : m === single));
+  return known.length ? known : ['document'];
+}
+
 /** Formas com código de 6 dígitos na hora de assinar: só uma por pessoa. */
 export const TOKEN_AUTH: AuthMethod[] = ['email', 'sms', 'whatsapp'];
 

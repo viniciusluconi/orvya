@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -44,11 +44,12 @@ import {
   type OdsignPlan,
   type RecipientDraft,
 } from './api';
-import { FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
+import { authMethod, copiedAuth, FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
 import { attachmentErrors, MOBILE, NumberInput, RecipientCard } from './RecipientCard';
 import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
 import { PlanUsageHint } from './PlanUsageHint';
+import { useSignedDocs } from './useSignedDocs';
 
 /** Tipos aceitos pela API v1 do ODSign; o plano da conta pode restringir (sem a conversão, sem DOC e DOCX). */
 const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'];
@@ -111,6 +112,8 @@ function fileRules(plan: OdsignPlan | null | undefined) {
     maxFiles: caps?.max_files ?? 10,
     maxMb,
     maxBytes: maxMb * 1024 * 1024,
+    // O envelope inteiro, com os documentos do Orvya: 1 MB fica para os campos e os cabeçalhos do envio.
+    maxTotalBytes: Math.min(UPLOAD_MAX_TOTAL_BYTES, ((caps?.max_total_mb ?? 30) - 1) * 1024 * 1024),
     planName: plan?.plan.name ?? null,
   };
 }
@@ -424,6 +427,7 @@ export default function EnvelopeComposePage() {
   const [params] = useSearchParams();
   const connection = useOdsignConnection();
   const [docs, setDocs] = useState<DocItem[]>([]);
+  const signedDocs = useSignedDocs(docs);
   const [pickingDocs, setPickingDocs] = useState(false);
   const [recipients, setRecipients] = useState<RecipientDraft[]>(() => [newRecipient()]);
   const [contactNames, setContactNames] = useState<Record<string, string>>({});
@@ -446,8 +450,6 @@ export default function EnvelopeComposePage() {
     lostFields?: boolean;
   }>({ loading: false });
   const [dirty, setDirty] = useState(false);
-  /** Rascunho que o ODSign guardou na última tentativa recusada desta tela. */
-  const pendingDraft = useRef<string | null>(null);
   const draft = useDraftGuard(dirty, !!submitting);
   const touch = () => setDirty(true);
 
@@ -476,6 +478,10 @@ export default function EnvelopeComposePage() {
           (r) => lostFields && signs(r.type) && !r.authMethods?.length && !r.authMethod,
         );
         const byFieldNames = byField.map((r) => r.name).join(', ');
+        // Forma que só existe no ODSign (a "Assinatura pelo WhatsApp"): o Orvya não a envia, e a cópia troca pelo padrão.
+        const byWhatsapp = e.recipients.filter(
+          (r) => signs(r.type) && !!r.authMethod && !authMethod(r.authMethod),
+        );
         setRecipients(
           e.recipients.map((r) => {
             if (r.contact) names[r.contact.id] = r.contact.name;
@@ -487,13 +493,7 @@ export default function EnvelopeComposePage() {
               routingOrder: e.signingOrder ? r.routingOrder : null,
               channel: r.channel ?? 'email',
               phone,
-              authMethods: signs(r.type)
-                ? r.authMethods?.length
-                  ? r.authMethods
-                  : r.authMethod
-                    ? [r.authMethod]
-                    : ['document']
-                : [],
+              authMethods: signs(r.type) ? copiedAuth(r.authMethods, r.authMethod) : [],
               requireTaxId: r.requireTaxId ?? true,
               whatsappAuth: r.whatsappAuth,
               smsAuth: r.smsAuth,
@@ -530,6 +530,9 @@ export default function EnvelopeComposePage() {
               : '',
             byField.length
               ? `${byFieldNames} ${byField.length === 1 ? 'assinava só pelo campo e ficou' : 'assinavam só pelo campo e ficaram'} com Documento pessoal: confira a forma de autenticação.`
+              : '',
+            byWhatsapp.length
+              ? `A Assinatura pelo WhatsApp só existe no ODSign: ${byWhatsapp.map((r) => r.name).join(', ')} ${byWhatsapp.length === 1 ? 'ficou' : 'ficaram'} com Documento pessoal. Confira a forma de autenticação.`
               : '',
           ].filter(Boolean),
         });
@@ -620,9 +623,14 @@ export default function EnvelopeComposePage() {
   }
 
   const uploads = docs.filter((d): d is Extract<DocItem, { source: 'upload' }> => d.source === 'upload');
-  const uploadBytes = uploads.reduce((sum, d) => sum + d.size, 0);
+  // Sem o tamanho (documento padrão do Orvya, original de outro envelope), quem confere é o servidor.
+  const totalBytes = docs.reduce((sum, d) => sum + (d.size ?? 0), 0);
 
   const rules = fileRules(connection.data.plan);
+  const tooLarge =
+    totalBytes > rules.maxTotalBytes
+      ? `Os documentos somam ${bytes(totalBytes)}; o limite do ODSign é de ${bytes(rules.maxTotalBytes)} por envelope. Reduza os arquivos ou divida-os em mais de um envelope.`
+      : null;
   // O link para o plano no app do ODSign fica só para quem administra a integração: os demais nem sempre entram lá.
   const plan =
     connection.data.plan && !connection.data.canManage
@@ -718,8 +726,7 @@ export default function EnvelopeComposePage() {
   const validate = () => {
     const out: Record<string, string> = {};
     if (!docs.length) out.documents = 'Adicione pelo menos um documento.';
-    if (uploadBytes > UPLOAD_MAX_TOTAL_BYTES)
-      out.documents = `Os arquivos carregados somam ${bytes(uploadBytes)}; o limite por envio é de ${bytes(UPLOAD_MAX_TOTAL_BYTES)}. Para arquivos maiores, guarde-os antes em Documentos e escolha-os nos documentos do Orvya.`;
+    if (tooLarge) out.documents = tooLarge;
     if (!subject.trim()) out.subject = 'Informe o assunto.';
     recipients.forEach((r, i) => {
       const p = `recipients.${i}`;
@@ -758,24 +765,6 @@ export default function EnvelopeComposePage() {
         if ((f[side] ?? FIELD_MIN) < FIELD_MIN) out[`fields.${i}.${side}`] = `Mínimo de ${FIELD_MIN} pontos.`;
     });
     return out;
-  };
-
-  /**
-   * Com o novo envelope já no ODSign, tira do Orvya o rascunho que a tentativa anterior deixou, para não sobrar um por
-   * tentativa. A API do ODSign não exclui: lá ele continua, e a pessoa fica sabendo.
-   */
-  const dropPreviousDraft = async () => {
-    const previous = pendingDraft.current;
-    if (!previous) return undefined;
-    pendingDraft.current = null;
-    try {
-      await api.del(`/odsign/envelopes/${previous}`);
-      return 'O rascunho anterior saiu do Orvya, mas continua na conta do ODSign.';
-    } catch (error) {
-      // Já excluído por outra pessoa: não há o que avisar. Enviado nesse meio-tempo, ele fica, e vale conferir.
-      if (error instanceof ApiError && error.status === 404) return undefined;
-      return 'O rascunho anterior não saiu do Orvya: confira-o na lista de envelopes.';
-    }
   };
 
   const submit = async (send: boolean) => {
@@ -830,32 +819,13 @@ export default function EnvelopeComposePage() {
       const created = await api.upload<EnvelopeDetail>('/odsign/envelopes', form);
       draft.commit();
       setDirty(false);
-      const description = await dropPreviousDraft();
       qc.invalidateQueries({ queryKey: ODSIGN_KEY });
-      toast.success(send ? 'Envelope enviado para assinatura.' : 'Rascunho salvo no ODSign.', {
-        id,
-        description,
-      });
+      toast.success(send ? 'Envelope enviado para assinatura.' : 'Rascunho salvo no ODSign.', { id });
       navigate(envelopePath(created.id));
     } catch (error) {
       const fieldErrors = error instanceof ApiError ? error.fieldErrors : {};
       setErrors(fieldErrors);
-      const draftId = error instanceof ApiError ? (error.details?.draftId as string | undefined) : undefined;
-      if (draftId) {
-        draft.commit();
-        setDirty(false);
-        const dropped = await dropPreviousDraft();
-        pendingDraft.current = draftId;
-        qc.invalidateQueries({ queryKey: ODSIGN_KEY });
-        toast.warning('O ODSign salvou o envelope como rascunho, com pendências.', {
-          id,
-          description: [errorMessage(error), dropped].filter(Boolean).join(' '),
-          label: 'Abrir rascunho',
-          onClick: () => navigate(envelopePath(draftId)),
-        });
-      } else {
-        toast.error(uncertain(error) ? UNCERTAIN_MESSAGE : errorMessage(error), { id });
-      }
+      toast.error(uncertain(error) ? UNCERTAIN_MESSAGE : errorMessage(error), { id });
     } finally {
       setSubmitting(null);
     }
@@ -963,6 +933,12 @@ export default function EnvelopeComposePage() {
                           : 'Documento original do envelope copiado'}
                       {d.size ? ` · ${bytes(d.size)}` : ''}
                     </span>
+                    {signedDocs.has(d.key) && (
+                      <span role="status" className="text-xs text-warning">
+                        Este PDF já tem assinatura digital, que não vale no documento assinado. O arquivo
+                        enviado fica guardado no ODSign como veio.
+                      </span>
+                    )}
                     {errors[`documents.${i}`] && (
                       <span role="alert" className="text-xs text-destructive">
                         {errors[`documents.${i}`]}
@@ -997,11 +973,9 @@ export default function EnvelopeComposePage() {
               ))}
             </ul>
           )}
-          {uploadBytes > UPLOAD_MAX_TOTAL_BYTES && !errors.documents && (
-            <Banner tone="warning" className="mt-3" title="Arquivos carregados acima do limite por envio">
-              Os arquivos carregados somam {bytes(uploadBytes)}; o limite por envio é de{' '}
-              {bytes(UPLOAD_MAX_TOTAL_BYTES)}. Guarde os maiores em Documentos e escolha-os nos documentos do
-              Orvya.
+          {tooLarge && !errors.documents && (
+            <Banner tone="warning" className="mt-3" title="Documentos acima do limite por envelope">
+              {tooLarge}
             </Banner>
           )}
         </FormSection>

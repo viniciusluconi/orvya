@@ -173,6 +173,17 @@ function greeting(hour = new Date().getHours()) {
   return hour >= 5 && hour < 12 ? 'Bom dia' : hour >= 12 && hour < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
+/** "Quarta-feira, 23 de dezembro": o dia de hoje ao lado da saudação. */
+function todayLabel() {
+  const label = new Date(`${todayIso()}T12:00:00Z`).toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /**
  * Bloco dos cards: compromissos, processos e assinaturas; três por linha ou, em lugar estreito, um por linha.
  * `rail`: na lateral, ao lado do conteúdo, o desenho com frases em azul (SummaryRail).
@@ -444,10 +455,13 @@ export function WorkspaceOverview({
         layout={layout}
         heading={
           <div className="flex items-center gap-3">
-            {/* Saudação toda no cinza-escuro do texto, sem o nome em azul (15/12/2026); peso 600, o padrão do título. */}
-            <PageTitle className="min-w-0">
-              {greeting()}, {firstName}
-            </PageTitle>
+            {/* Saudação de 20 px no peso 600, com o dia ao lado, na mesma linha de base (23/12/2026, pedido do dono). */}
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+              <PageTitle className="min-w-0 text-xl leading-7 font-semibold">
+                {greeting()}, {firstName}
+              </PageTitle>
+              <span className="text-sm text-muted-foreground">{todayLabel()}</span>
+            </div>
             {/* Só o ícone, sem fundo em nenhum estado, encostado no fim da página (23/12/2026, pedido do dono). */}
             <IconButton
               label="Personalizar"

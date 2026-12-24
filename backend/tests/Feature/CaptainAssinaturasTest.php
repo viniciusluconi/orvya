@@ -71,11 +71,22 @@ class CaptainAssinaturasTest extends TestCase
         $this->assertSame('Não: está desligado em Assinatura digital › Configurações', $lines['Guardar o assinado']);
     }
 
-    public function test_destinatario_sem_email_e_recusado_antes_do_cartao(): void
+    public function test_destinatario_so_com_celular_recebe_pelo_whatsapp(): void
     {
         $t = $this->signing();
-        $error = $this->refusal($t['client'], 'criar_envelope', ['assunto' => 'Contrato', 'documentos' => ['documento:'.$t['document']], 'destinatarios' => [['nome' => 'João Lima', 'celular' => '11987654321']]]);
-        $this->assertSame('João Lima está sem e-mail. O ODSign ainda exige o e-mail de todos os destinatários, mesmo com envio por WhatsApp ou SMS.', $error);
+        $p = $this->card($t['client'], 'criar_envelope', ['assunto' => 'Contrato', 'documentos' => ['documento:'.$t['document']], 'destinatarios' => [['nome' => 'João Lima', 'celular' => '11987654321']]]);
+        $this->assertStringContainsString('João Lima · Assinatura obrigatória · WhatsApp (', self::lines($p['card'])['Destinatário 1']);
+        $this->assertSame('done', $this->answer($t['client'], $p)[0]['state']);
+        $this->assertSame('sent', OdsignEnvelope::admin()->where('tenantId', $t['tenant']->id)->sole()->status);
+    }
+
+    public function test_cartao_avisa_que_o_pdf_ja_tem_assinatura_digital(): void
+    {
+        $t = $this->signing();
+        $signed = $t['client']->upload('/documents', 'files', "%PDF-1.7\n<< /Type /Sig /ByteRange [0 840 960 240] >>\n%%EOF", 'laudo.pdf', ['description' => 'Laudo assinado'])->assertCreated()->json('0.id');
+        $card = fn (array $documents) => $this->card($t['client'], 'criar_envelope', ['assunto' => 'Contrato', 'documentos' => $documents, 'destinatarios' => [['contatoId' => $t['contact']->id]]])['card'];
+        $this->assertStringContainsString('Já tem assinatura digital, que não vale no documento assinado: Laudo assinado.', $card(['documento:'.$t['document'], "documento:$signed"])['warning']);
+        $this->assertStringNotContainsString('assinatura digital', $card(['documento:'.$t['document']])['warning']);
     }
 
     public function test_acoes_do_envelope_mostram_a_situacao_e_gravam_o_confirmado(): void

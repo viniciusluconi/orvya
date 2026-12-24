@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
+use App\Core\Http\UploadFile;
 use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use App\Core\Support\Crypto;
@@ -19,6 +21,7 @@ use App\Models\OdsignOauthAttempt;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Modules\Odsign\OdsignCatalog;
 use App\Modules\Odsign\OdsignConnectionService;
 use App\Modules\Odsign\OdsignEnvelopesService;
 use App\Modules\Odsign\OdsignPlatform;
@@ -26,6 +29,7 @@ use App\Modules\Odsign\OdsignWebhooksService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use ReflectionMethod;
 use Tests\ApiClient;
 use Tests\TestCase;
 
@@ -298,15 +302,15 @@ class OdsignTest extends TestCase
     {
         $o = $this->connected();
         $id = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
-        $this->fake->accountStopped = 'awaiting_plan';
+        $this->fake->accountStopped = true;
         $res = $o['client']->post("/odsign/envelopes/$id/resend")->assertStatus(403)->assertJsonPath('error.code', 'ODSIGN_ACCOUNT_INACTIVE');
-        $this->assertStringContainsString('aguardando a contratação de um plano', (string) $res->json('error.message'));
+        $this->assertStringContainsString('está suspenso no momento', (string) $res->json('error.message'));
         $row = $this->row($o['tenant']);
         $this->assertSame('ACCOUNT_INACTIVE', $row->status);
         $this->assertNotNull($row->refreshTokenEnc, 'os tokens ficam');
         $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('statusLabel', 'Conta parada no ODSign');
         // A conferência periódica olha também a conta parada, para perceber a volta.
-        $this->fake->accountStopped = null;
+        $this->fake->accountStopped = false;
         app(OdsignEnvelopesService::class)->syncAll();
         $this->assertSame('ACTIVE', $this->row($o['tenant'])->status);
     }
@@ -465,7 +469,7 @@ class OdsignTest extends TestCase
         $this->create($o['client'], $this->envelopePayload(), 'MZ', 'programa.exe')->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
     }
 
-    public function test_whatsapp_e_sms_dispensam_o_email_e_a_recusa_do_odsign_volta_explicada(): void
+    public function test_whatsapp_e_sms_dispensam_o_email(): void
     {
         $o = $this->connected();
         $payload = $this->envelopePayload(['recipients' => [
@@ -473,36 +477,53 @@ class OdsignTest extends TestCase
             ['name' => 'João Lima', 'type' => 'cc', 'channel' => 'sms', 'phone' => '11912345678'],
         ]]);
 
-        // Com a API aceitando só o celular, o e-mail vazio ou ausente não segue para o ODSign.
-        $this->fake->emailRequired = false;
+        // O e-mail vazio ou ausente não segue para o ODSign.
         $this->create($o['client'], $payload)->assertCreated()->assertJsonPath('recipients.0.email', null)->assertJsonPath('recipients.1.email', null);
         $fields = $this->fake->last('POST', '/envelopes')['fields'];
         $this->assertArrayNotHasKey('recipients[0][email]', $fields);
         $this->assertArrayNotHasKey('recipients[1][email]', $fields);
         $this->assertSame(['whatsapp', '11987654321', 'sms', '11912345678'], [$fields['recipients[0][channel]'], $fields['recipients[0][phone]'], $fields['recipients[1][channel]'], $fields['recipients[1][phone]']]);
-
-        // A API v1 de hoje ainda exige o e-mail de todos: a recusa em inglês volta explicada no campo E-mail, sem rascunho.
-        $this->fake->emailRequired = true;
-        $before = OdsignEnvelope::admin()->count();
-        $res = $this->create($o['client'], $payload)->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_VALIDATION')
-            ->assertJsonPath('error.message', 'O ODSign ainda exige o e-mail de todos os destinatários, mesmo com envio por WhatsApp ou SMS.')
-            ->assertJsonPath('error.details.draftId', null);
-        $this->assertSame([
-            ['path' => 'recipients.0.email', 'message' => 'Informe o e-mail: o ODSign ainda o exige, mesmo com envio por WhatsApp ou SMS.'],
-            ['path' => 'recipients.1.email', 'message' => 'Informe o e-mail: o ODSign ainda o exige, mesmo com envio por WhatsApp ou SMS.'],
-        ], $res->json('error.details.fieldErrors'));
-        $this->assertSame($before, OdsignEnvelope::admin()->count());
     }
 
-    public function test_pendencia_no_envio_guarda_o_rascunho_com_os_vinculos(): void
+    public function test_pendencia_no_envio_nao_deixa_rascunho(): void
     {
         $o = $this->connected();
-        $this->fake->pendingOnSend = 'O limite mensal de envelopes do seu plano foi atingido.';
-        $payload = $this->envelopePayload();
-        $res = $this->create($o['client'], $payload)->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_VALIDATION')
-            ->assertJsonPath('error.details.fieldErrors.0.path', 'envelope')->assertJsonPath('error.message', 'O limite mensal de envelopes do seu plano foi atingido.');
-        $draft = OdsignEnvelope::admin()->findOrFail($res->json('error.details.draftId'));
-        $this->assertSame(['created', 'ORVYA', $o['user']->id, $payload['subject']], [$draft->status, $draft->origin, $draft->createdById, $draft->subject]);
+        $before = OdsignEnvelope::admin()->where('tenantId', $o['tenant']->id)->count();
+        // Conta sem plano em dia: só o envio para, e a conexão continua ativa, com a situação relida.
+        $this->fake->pendingOnSend = 'Os envios da conta estão parados porque há uma cobrança vencida.';
+        $this->fake->accountOverrides = ['plan' => ['status' => 'suspended', 'status_label' => 'Envios parados: cobrança vencida']];
+        $this->create($o['client'], $this->envelopePayload())->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_VALIDATION')
+            ->assertJsonPath('error.message', 'Os envios da conta estão parados porque há uma cobrança vencida.')
+            ->assertJsonPath('error.details.fieldErrors.0.path', 'envelope')->assertJsonPath('error.details.draftId', null);
+        $this->assertSame($before, OdsignEnvelope::admin()->where('tenantId', $o['tenant']->id)->count());
+        // Nem procura um rascunho lá: o ODSign o descarta.
+        $this->assertNotSame('created', $this->fake->last('GET', '/envelopes')['query']['status'] ?? null);
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('status', 'ACTIVE')->assertJsonPath('plan.plan.status', 'suspended');
+        // Guardar como rascunho continua valendo.
+        $this->create($o['client'], $this->envelopePayload(['send' => false]))->assertCreated()->assertJsonPath('status', 'created');
+    }
+
+    public function test_limite_do_envelope_inteiro_vale_antes_de_chamar_o_odsign(): void
+    {
+        $part = '%PDF-1.7'.str_repeat('0', 15 * 1024 * 1024);
+        $uploads = [new UploadFile($part, 'a.pdf', 'application/pdf', strlen($part)), new UploadFile($part, 'b.pdf', 'application/pdf', strlen($part))];
+        $collect = new ReflectionMethod(OdsignEnvelopesService::class, 'collectFiles');
+        $service = app(OdsignEnvelopesService::class);
+        $this->assertCount(1, $collect->invoke($service, [], [$uploads[0]]));
+        try {
+            $collect->invoke($service, [], $uploads);
+            $this->fail('Passou do limite do envelope.');
+        } catch (AppError $e) {
+            $this->assertSame([['path' => 'documents', 'message' => OdsignCatalog::TOTAL_MAX_MESSAGE]], $e->details['fieldErrors']);
+        }
+    }
+
+    public function test_formas_copiadas_de_outro_envelope(): void
+    {
+        $this->assertSame(['document'], OdsignCatalog::copiedAuth([], 'whatsapp_sign'));
+        $this->assertSame(['document'], OdsignCatalog::copiedAuth([], null));
+        $this->assertSame(['sms'], OdsignCatalog::copiedAuth([], 'sms'));
+        $this->assertSame(['signature', 'email'], OdsignCatalog::copiedAuth(['email', 'signature'], 'signature'));
     }
 
     public function test_lista_espelhada_com_pastas_busca_periodo_e_contadores(): void
@@ -740,6 +761,21 @@ class OdsignTest extends TestCase
         $intruder = $this->createTenantWithOwner();
         $this->connect($intruder);
         $this->create($intruder['client'], ['documents' => ['document:'.$docId]] + $payload)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
+    }
+
+    public function test_documento_do_orvya_diz_se_ja_tem_assinatura_digital(): void
+    {
+        $o = $this->connected();
+        $document = static fn (string $body, string $name) => $o['client']->upload('/documents', 'files', $body, $name, ['description' => $name])->assertCreated()->json('0.id');
+        $signed = $document("%PDF-1.7\n<< /Type /Sig /ByteRange [0 840 960 240] >>\n%%EOF", 'assinado.pdf');
+        // O campo ainda por assinar não conta.
+        $blank = $document("%PDF-1.7\n<< /FT /Sig /T (Assinatura) >>\n%%EOF", 'em-branco.pdf');
+        $o['client']->get("/odsign/documents/$signed/signature")->assertOk()->assertExactJson(['digitallySigned' => true]);
+        $o['client']->get("/odsign/documents/$blank/signature")->assertOk()->assertExactJson(['digitallySigned' => false]);
+        $this->createTenantWithOwner()['client']->get("/odsign/documents/$signed/signature")->assertStatus(404);
+        // É só um aviso: o envelope segue com o arquivo como veio.
+        $this->create($o['client'], $this->envelopePayload(['documents' => ["document:$signed"]]))->assertCreated();
+        $this->assertSame(['assinado.pdf'], array_column($this->fake->last('POST', '/envelopes')['files'], 'filename'));
     }
 
     public function test_webhook_confere_token_e_assinatura_e_processa_o_evento(): void

@@ -41,7 +41,7 @@ function Where() {
 }
 const where = () => new URLSearchParams(screen.getByTestId('where').textContent ?? '');
 
-function renderTabs(path: string, views: SavedView[]) {
+function renderTabs(path: string, views: SavedView[], title?: string) {
   vi.spyOn(api, 'get').mockResolvedValue(views as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
@@ -51,6 +51,7 @@ function renderTabs(path: string, views: SavedView[]) {
         <MemoryRouter initialEntries={[path]}>
           <SavedViewTabs
             module="CONTACTS"
+            title={title}
             keys={['q', 'isClient', 'tagIds', 'mine']}
             pageKey="contacts.page"
             columns={[{ key: 'phone', label: 'Telefone' }]}
@@ -89,6 +90,14 @@ it('as abas trocam os filtros da lista e preservam o que não é da lista', asyn
   fireEvent.click(within(tabs).getByRole('tab', { name: 'Meus' }));
   await waitFor(() => expect(where().get('view')).toBe('mine'));
   expect([where().get('mine'), where().get('isClient')]).toEqual(['true', null]);
+});
+
+it('com título, ele fica na mesma linha das abas', async () => {
+  renderTabs('/app/contacts', [view({})], 'Atividades de hoje');
+  const heading = await screen.findByRole('heading', { name: 'Atividades de hoje', level: 2 });
+  const row = heading.closest<HTMLElement>('[data-saved-views]')!;
+  expect(within(row).getByRole('tab', { name: 'Todos' })).toBeTruthy();
+  expect(within(row).getByRole('button', { name: 'Nova visão' })).toBeTruthy();
 });
 
 it('visão alterada: a própria salva os filtros atuais e a dos outros vira uma nova', async () => {

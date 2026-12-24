@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [2.17.2] — 23/12/2026
+
+- Início com a data ao lado da saudação e as Atividades de hoje na mesma linha das abas Todas, Minhas e Sem responsável
+- Assistente cria envelope para quem só tem celular, com envio por WhatsApp ou SMS
+- Assinatura digital mostra quando os envios estão parados e quando os próximos envelopes são cobrados à parte
+- Limite de 29 MB por envelope avisado antes do envio
+- Cópia de envelope avisa quando a forma de autenticação muda
+
 ## [2.17.1] — 23/12/2026
 
 - Copiar no Claude Code, no vim e no tmux dentro da CLI agora chega à área de transferência, com aviso na tela
