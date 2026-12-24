@@ -157,8 +157,11 @@ export const iconSize = {
 
 export type IconRole = keyof typeof iconSize;
 
-/** Espessura do traço dos ícones, em pontos: a mesma em todos os botões, qualquer que seja o tamanho do desenho. */
-export const iconStroke: Record<IconRole, number> = { button: 1.75, text: 1.75, small: 1.5 };
+/**
+ * Espessura do traço dos ícones, em pontos, com o peso da seta de voltar do iPhone: a mesma em todos os botões, qualquer que
+ * seja o tamanho do desenho. Só os menores têm um pouco menos, para não fechar os detalhes.
+ */
+export const iconStroke: Record<IconRole, number> = { button: 2.2, text: 2.2, small: 1.9 };
 
 export const hairline = StyleSheet.hairlineWidth;
 
