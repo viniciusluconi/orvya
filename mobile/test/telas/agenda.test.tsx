@@ -5,7 +5,7 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import { storage } from '@/lib/storage';
 import { AgendaScreen } from '@/features/atividades/agenda/AgendaScreen';
 import type { Activity } from '@/features/atividades/types';
-import { activity, event, freezeToday, LOOKUPS, MATTER, page } from '../dados/atividades';
+import { activity, event, freezeToday, LISTS, LOOKUPS, MATTER, page } from '../dados/atividades';
 import { chooseFromMenus, openedMenus } from '../menu';
 import {
   act,
@@ -34,12 +34,13 @@ const ITEMS = [
   }),
 ];
 
-/** Responde como o servidor: só o que está no período pedido. */
+/** Responde como o servidor: só o que está no período pedido ou, nas atrasadas, o que venceu em qualquer data. */
 const inRange =
   (items: Activity[]) =>
   ({ query }: ServerRequest) => {
     const from = query.get('from');
     const to = query.get('to');
+    if (query.get('status') === 'OVERDUE') return page(items.filter((item) => item.overdue));
     return page(items.filter((item) => !from || (item.dueDate! >= from && item.dueDate! <= to!)));
   };
 
@@ -63,11 +64,13 @@ const AgendaTab = () => (
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const tab = (name: string) => screen.findByRole('tab', { name });
 /** Consultas do calendário, sem a que confere se o escritório tem atividades. */
-const queries = () =>
+const calendar = () =>
   server
     .sent('GET /activities')
     .map(({ query }) => Object.fromEntries(query))
     .filter((query) => query.view === 'calendar');
+/** As do período à vista, sem a das atrasadas, que a lista do mês atual traz de qualquer data. */
+const queries = () => calendar().filter(({ status }) => status !== 'OVERDUE');
 const swipe = (gesture: string, translationX: number) =>
   act(async () =>
     fireGestureHandler<ReturnType<typeof Gesture.Pan>>(getByGestureTestId(gesture), [
@@ -154,25 +157,27 @@ test('o que não cabe no dia leva à lista só daquele dia', async () => {
   expect(await button(/^Prazo: Prazo 5/)).toBeTruthy();
 });
 
-test('o app abre na lista, em hoje, com as atrasadas do mês recolhidas e contadas', async () => {
-  await open();
+test('o app abre na lista, em hoje, com todas as atrasadas recolhidas e contadas, também as de outro mês', async () => {
+  const older = activity({ id: 'antigo', title: 'Embargos', dueDate: '2026-11-30', overdue: true });
+  await open({ 'GET /activities': inRange([older, ...ITEMS]) });
   expect(await tab('Lista')).toBeSelected();
-  expect(await screen.findByText('Atrasadas neste mês (1)')).toBeTruthy();
+  expect(await screen.findByText('Atrasadas (2)')).toBeTruthy();
   expect(screen.queryByText('Agravo')).toBeNull();
   expect(screen.getByLabelText('Hoje, 22 Dez 2026, terça-feira')).toBeTruthy();
   expect(screen.getByLabelText('Amanhã, 23 Dez 2026, quarta-feira')).toBeTruthy();
   expect(screen.getByText('Evento · 14:30 – 15:30')).toBeTruthy();
   expect(queries().at(-1)).toMatchObject({ from: '2026-12-01', to: '2026-12-31' });
-  await fireEvent.press(await button('Atrasadas neste mês (1)'));
+  await fireEvent.press(await button('Atrasadas (2)'));
   expect(await screen.findByText('10/12/2026')).toBeTruthy();
+  expect(screen.getByText('30/11/2026')).toBeTruthy();
   expect(server.missing).toEqual([]);
 });
 
 test('sem nada de hoje em diante, os dias anteriores do mês já aparecem abertos', async () => {
   await open({ 'GET /activities': inRange([ITEMS[0]]) }, { url: '/agenda?visao=lista' });
-  expect(await button('Atrasadas neste mês (1)')).toBeExpanded();
+  expect(await button('Atrasadas (1)')).toBeExpanded();
   expect(await button(/^Prazo: Agravo/)).toBeTruthy();
-  await fireEvent.press(await button('Atrasadas neste mês (1)'));
+  await fireEvent.press(await button('Atrasadas (1)'));
   expect(screen.queryByText('Agravo')).toBeNull();
 });
 
@@ -264,8 +269,8 @@ test('filtra por pessoa, atribuição, tipo e situação, só depois de aplicar'
 
 test('o atalho das atrasadas mostra todas, de qualquer data, e sai pelo filtro', async () => {
   await open({}, { url: '/agenda?situacao=atrasadas' });
-  expect(await screen.findByText('Atividades atrasadas (4)')).toBeTruthy();
-  expect(queries()).toEqual([{ view: 'calendar', status: 'OVERDUE' }]);
+  expect(await screen.findByText('Atividades atrasadas (1)')).toBeTruthy();
+  expect(calendar()).toEqual([{ view: 'calendar', status: 'OVERDUE' }]);
   expect(await button('Próximo')).toBeDisabled();
   // O pedido já foi atendido: o endereço fica limpo para o mesmo atalho valer de novo.
   await waitFor(() => expect(screen).toHaveSearchParams({}));
@@ -281,11 +286,11 @@ describe('com filtros guardados, os atalhos mostram tudo o que o número contou'
 
   test('e, ao sair do atalho, os filtros da pessoa voltam', async () => {
     await open({}, { url: '/agenda?situacao=atrasadas' });
-    expect(await screen.findByText('Atividades atrasadas (4)')).toBeTruthy();
-    expect(queries()).toEqual([{ view: 'calendar', status: 'OVERDUE' }]);
+    expect(await screen.findByText('Atividades atrasadas (1)')).toBeTruthy();
+    expect(calendar()).toEqual([{ view: 'calendar', status: 'OVERDUE' }]);
     await act(async () => router.navigate('/agenda?visao=lista&de=2026-12-22&ate=2026-12-22'));
-    await waitFor(() => expect(queries()).toHaveLength(2));
-    expect(queries()[1]).toEqual({
+    await waitFor(() => expect(queries()).toHaveLength(1));
+    expect(queries()[0]).toEqual({
       view: 'calendar',
       from: '2026-12-22',
       to: '2026-12-22',
@@ -314,7 +319,7 @@ describe('com filtros guardados, os atalhos mostram tudo o que o número contou'
       { _layout: AgendaTab, agenda: AgendaScreen },
       { ...LOOKUPS, 'GET /activities': inRange(ITEMS) },
     );
-    expect(await screen.findByText('Atividades atrasadas (4)')).toBeTruthy();
+    expect(await screen.findByText('Atividades atrasadas (1)')).toBeTruthy();
     await fireEvent.press((await screen.findAllByText('Agenda')).at(-1)!);
     expect(await screen.findByText('Dezembro de 2026')).toBeTruthy();
     expect(screen.getByText('Pessoas: minhas atribuições')).toBeTruthy();
@@ -360,11 +365,25 @@ describe('a lista, que é a tela inicial', () => {
     await waitFor(() => expect(screen).toHavePathnameWithParams('/prazos?escopo=atrasados'));
   });
 
-  test('com outro filtro ou período, o play sai: ele percorre as do escritório todo', async () => {
+  test.each([
+    ['a situação', { status: 'ALL' }],
+    ['a pessoa', { people: ['u-carla'] }],
+    ['o tipo', { types: ['DEADLINE'] }],
+  ])('filtrando %s, o play sai: ele percorre as atividades do escritório todo', async (_, filters) => {
+    storage.set(PREFERENCES, { filters });
     await open();
-    await button('Começar as atividades de hoje');
-    await fireEvent.press(await button('Remover Situação: A concluir'));
-    await waitFor(() => expect(screen.queryByLabelText('Começar as atividades de hoje')).toBeNull());
+    expect(await button(/^Prazo: Contestação/)).toBeTruthy();
+    expect(screen.queryByLabelText('Começar as atividades de hoje')).toBeNull();
+    expect(screen.queryByLabelText('Começar as atividades atrasadas')).toBeNull();
+  });
+
+  test('puxar a tela atualiza também os atalhos das filas', async () => {
+    await open();
+    await button('Fila Triagem, 1 sem responsável');
+    server.on({ 'GET /task-lists': LISTS.map((list) => ({ ...list, unassignedCount: 4 })) });
+    const { refreshControl } = screen.getByTestId('agenda-lista').props;
+    await act(async () => refreshControl.props.onRefresh());
+    expect(await button('Fila Triagem, 4 sem responsável')).toBeTruthy();
   });
 });
 

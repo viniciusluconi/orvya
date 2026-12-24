@@ -62,6 +62,10 @@ export const CLEARED: AgendaFilters = {
   status: 'OPEN',
 };
 
+/** Sem filtro além do padrão: o escritório todo, de todos os tipos, a concluir. */
+export const isCleared = ({ people, types, status }: AgendaFilters) =>
+  !people.length && types.length === CLEARED.types.length && status === CLEARED.status;
+
 export interface AgendaState {
   view: AgendaView;
   /** Dia escolhido: a semana e o mês à vista são os dele. */

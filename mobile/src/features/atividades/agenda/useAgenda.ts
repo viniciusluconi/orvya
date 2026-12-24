@@ -28,13 +28,23 @@ interface CalendarPage {
   truncated: boolean;
 }
 
+/** Atividades do que está à vista. */
+export const calendarQuery = (state: AgendaState) => {
+  const filter = queryOf(state);
+  return {
+    queryKey: ['activities', 'calendar', filter],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<CalendarPage>('/activities', filter, { signal }),
+  };
+};
+
 /** A Agenda é a tela inicial do app, e abre sempre em lista. */
 const HOME_VIEW: AgendaView = 'lista';
 
 /**
  * Situação da agenda. Os filtros ficam guardados no aparelho, por pessoa e escritório; a visão escolhida vale até o app
- * fechar, e a data começa sempre em hoje. Os atalhos de outras telas chegam pelo endereço (`/agenda?situacao=atrasadas`) e valem sem os filtros da pessoa,
- * que voltam quando ela sai dele.
+ * fechar, e a data começa sempre em hoje. Os atalhos de outras telas chegam pelo endereço (`/agenda?situacao=atrasadas`) e
+ * valem sem os filtros da pessoa, que voltam quando ela sai dele.
  */
 export function useAgenda() {
   const me = useMe();
@@ -113,11 +123,7 @@ export function useAgenda() {
   });
   useEffect(() => navigation.addListener('tabPress' as never, () => onTabPress()), [navigation]);
 
-  const filter = queryOf(state);
-  const query = useQuery({
-    queryKey: ['activities', 'calendar', filter],
-    queryFn: ({ signal }) => api.get<CalendarPage>('/activities', filter, { signal }),
-  });
+  const query = useQuery(calendarQuery(state));
   // O escritório que nunca teve atividades vê a apresentação da agenda no lugar da grade vazia.
   const any = useQuery({
     queryKey: ['activities', 'any'],

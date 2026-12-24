@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chevron } from '@/components/Chevron';
@@ -7,6 +8,7 @@ import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { weekdayLabel } from '@/lib/calendar';
 import { haptics } from '@/lib/haptics';
+import { useRefetchOnFocus } from '@/lib/lists';
 import { colors, size, space } from '@/theme';
 import { ActivityRow } from '../ActivityRow';
 import { QueueShortcuts } from '../filas/QueueShortcuts';
@@ -14,15 +16,17 @@ import { StartRunButton } from '../percurso/StartRunButton';
 import { useTaskLists } from '../queries';
 import { dayLabel } from '../rules';
 import type { Activity } from '../types';
-import type { Agenda } from './useAgenda';
+import { isCleared } from './rules';
+import { calendarQuery, type Agenda } from './useAgenda';
 
 const PAST = 'past';
 const OVERDUE = 'overdue';
 
 /**
  * Lista do período, dividida por dia. Abre em hoje, no mês atual, ou no dia escolhido, nos outros: os dias anteriores do
- * mês ficam recolhidos no começo, com a quantidade à vista, sem esconder o que atrasou. É a primeira tela do app: traz também
- * os atalhos das filas da equipe e o percurso, uma a uma, das atividades de hoje e das atrasadas.
+ * mês ficam recolhidos no começo, com a quantidade à vista. No mês atual, que é a primeira tela do app, essa parte traz todas
+ * as atrasadas, também as de outros meses; e a lista oferece os atalhos das filas da equipe e o percurso, uma a uma, das
+ * atividades de hoje e das atrasadas.
  */
 export function ListView({
   agenda,
@@ -36,30 +40,34 @@ export function ListView({
 }) {
   const { state, today, range, items, days, query } = agenda;
   const backdrop = useBackdrop();
-  const queues = (useTaskLists().data ?? []).filter(({ isQueue }) => isQueue);
-  // O percurso é o do escritório todo: num período ou com filtros, contaria outra coisa.
-  const guided = !state.range && !state.overdue && state.filters.status === 'OPEN';
+  const lists = useTaskLists();
+  useRefetchOnFocus(lists);
+  const queues = (lists.data ?? []).filter(({ isQueue }) => isQueue);
   /** Se a pessoa abriu ou recolheu os dias anteriores, em qual mês. */
   const [choice, setChoice] = useState<{ month: string; open: boolean } | null>(null);
   const { status } = state.filters;
   const month = range?.from ?? '';
   const current = !!range && range.from <= today && today <= range.to;
+  const home = current && !state.range && status === 'OPEN';
+  const overdue = useQuery({ ...calendarQuery({ ...state, overdue: true }), enabled: home });
+  // O percurso é o do escritório todo: com pessoas ou tipos escolhidos, passaria por outras atividades.
+  const guided = home && isCleared(state.filters);
   let pastOpen = false;
-  const late = current && status === 'OPEN';
   const sections: ListSection<Activity>[] = [];
   if (!range) {
     if (items.length) sections.push({ key: OVERDUE, title: 'Atividades atrasadas', data: items });
   } else {
     const dates = [...days.keys()].sort();
     const past = state.range ? [] : dates.filter((date) => date < (current ? today : state.day));
-    const count = past.reduce((sum, date) => sum + days.get(date)!.length, 0);
+    const earlier = past.flatMap((date) => days.get(date)!);
+    const before = home ? (overdue.data?.items ?? earlier) : earlier;
     // Sem nada depois deles, os dias anteriores já aparecem abertos.
     pastOpen = choice?.month === month ? choice.open : past.length === dates.length;
-    if (count)
+    if (before.length)
       sections.push({
         key: PAST,
-        title: `${late ? 'Atrasadas neste mês' : 'Dias anteriores'} (${count.toLocaleString('pt-BR')})`,
-        data: pastOpen ? past.flatMap((date) => days.get(date)!) : [],
+        title: `${home ? 'Atrasadas' : 'Dias anteriores'} (${before.length.toLocaleString('pt-BR')})`,
+        data: pastOpen ? before : [],
       });
     for (const date of dates.slice(past.length))
       sections.push({ key: date, title: dayLabel(date, today), data: days.get(date)! });
@@ -91,12 +99,12 @@ export function ListView({
               }}
               style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
             >
-              <Text variant="strong" tone={late ? 'danger' : 'default'}>
+              <Text variant="strong" tone={home ? 'danger' : 'default'}>
                 {section.title}
               </Text>
-              <Chevron open={pastOpen} color={late ? colors.danger : colors.action} />
+              <Chevron open={pastOpen} color={home ? colors.danger : colors.action} />
             </Pressable>
-            {late && guided && <StartRunButton scope="overdue" />}
+            {guided && <StartRunButton scope="overdue" />}
           </View>
         ) : (
           <DayHeader
@@ -108,7 +116,7 @@ export function ListView({
       }
       loading={query.isPending}
       error={query.data ? undefined : query.error}
-      onRefresh={() => query.refetch()}
+      onRefresh={() => Promise.all([query.refetch(), lists.refetch(), home && overdue.refetch()])}
       header={
         <>
           {(!!chips || queues.length > 0) && (
