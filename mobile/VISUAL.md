@@ -28,10 +28,13 @@ As regras que mantêm as telas com a mesma cara. Os valores estão em `src/theme
 - Vidro branco com ícone e texto **pretos**. Só a ação principal é azul (`primary`) e só a que destrói é vermelha (`danger`),
   as duas com ícone e texto brancos. `dangerSoft` é o vidro branco com texto vermelho, para excluir e encerrar.
 - `Icon` recebe o papel, e o papel dá o tamanho: `button` (24) no cabeçalho, na barra de abas e nos botões só de ícone;
-  `text` (20, o padrão) ao lado de um texto; `small` (16) num metadado e na seta de lista suspensa. O traço é o mesmo.
+  `text` (20, o padrão) ao lado de um texto; `small` (16) num metadado e na seta de lista suspensa. O traço de todos tem o
+  peso da seta de voltar do iPhone (`iconStroke`). Mudou? Refaça `assets/imagens/voltar.png`, que é a seta da barra.
 - Ícone que não é botão, só informa: `colors.muted`.
 - Botão só de ícone: 40; dentro de um bloco ou de uma linha, `small` (32).
-- Editar é sempre `edit`; excluir, `trash-alt`; mais ações, `ellipsis-h`; anexar, `paperclip`.
+- Editar é sempre `edit`, o quadrado com o lápis; selecionar, `check-square`; excluir, `trash-alt`; mais ações, `ellipsis-h`;
+  anexar, `paperclip`.
+- Na barra do iPhone, os botões ficam em pílulas de vidro: do iOS 26 em diante, quem as desenha é o sistema; antes, o app.
 
 ## Menus
 
