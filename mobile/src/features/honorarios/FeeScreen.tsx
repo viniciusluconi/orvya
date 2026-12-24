@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { DetailsCard } from '@/components/Card';
 import { Badge } from '@/components/Badge';
 import type { Detail } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import type { IconName } from '@/components/Icon';
 import { SkeletonCards } from '@/components/Loading';
 import { MenuGroup, MenuRow } from '@/components/Row';
@@ -114,9 +114,8 @@ function FeeLayout<T extends Fee>({
         options={{
           title,
           headerRight: () =>
-            editable && (
-              <HeaderIcons
-                items={[
+            editable
+              ? headerIcons([
                   {
                     icon: 'edit',
                     label: 'Editar',
@@ -129,9 +128,8 @@ function FeeLayout<T extends Fee>({
                     disabled: removing,
                     onPress: () => void exclude(fee),
                   },
-                ]}
-              />
-            ),
+                ])
+              : null,
         }}
       />
       <QueryView

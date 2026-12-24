@@ -6,7 +6,7 @@ import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card, DetailsCard, Divider } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import type { MenuContent } from '@/components/Menu';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, EmptyState, QueryView } from '@/components/States';
@@ -124,11 +124,9 @@ export function BillScreen() {
         options={{
           title: bill ? `Fatura nº ${bill.number}` : 'Fatura',
           headerRight: () =>
-            bill ? (
-              <HeaderIcons
-                items={[{ icon: 'ellipsis-h', label: 'Mais ações', disabled: busy, menu: moreOf(bill) }]}
-              />
-            ) : null,
+            bill
+              ? headerIcons([{ icon: 'ellipsis-h', label: 'Mais ações', disabled: busy, menu: moreOf(bill) }])
+              : null,
         }}
       />
       <QueryView query={query} loading={<DetailSkeleton />}>

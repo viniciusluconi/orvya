@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { HeaderButton, HeaderIcons } from '@/components/Header';
+import { HeaderButton, headerIcons } from '@/components/Header';
 import { ScrollScreen, TabHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Page } from '@/components/Surface';
@@ -65,7 +65,7 @@ function Inbox() {
           selected ? (
             <HeaderButton title="Cancelar" onPress={() => setSelected(null)} />
           ) : (
-            <HeaderIcons items={[{ icon: 'cog', label: 'Configurar publicações', onPress: openNames }]} />
+            headerIcons([{ icon: 'cog', label: 'Configurar publicações', onPress: openNames }])
           )
         }
       />

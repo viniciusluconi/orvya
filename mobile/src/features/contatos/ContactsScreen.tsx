@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { SelectField } from '@/components/Select';
@@ -50,11 +50,10 @@ export function ContactsScreen() {
       <Stack.Screen
         options={{
           title: 'Contatos',
-          headerRight: () => (
-            <HeaderIcons
-              items={[{ icon: 'plus', label: 'Adicionar contato', hidden: !add.available, ...add.button }]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              { icon: 'plus', label: 'Adicionar contato', hidden: !add.available, ...add.button },
+            ]),
         }}
       />
       <PagedList

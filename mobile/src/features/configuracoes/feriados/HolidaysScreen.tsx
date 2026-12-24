@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { GroupedList, GroupTitle, ListHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Page } from '@/components/Surface';
@@ -56,18 +56,15 @@ function Holidays() {
       <Stack.Screen
         options={{
           title: TITLE,
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Adicionar feriado',
-                  hidden: perms.readOnly,
-                  onPress: () => router.push('/configuracoes/feriados/novo'),
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar feriado',
+                hidden: perms.readOnly,
+                onPress: () => router.push('/configuracoes/feriados/novo'),
+              },
+            ]),
         }}
       />
       <GroupedList

@@ -5,7 +5,7 @@ import { RECURRENCE_LABEL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Skeleton, SkeletonRows } from '@/components/Loading';
 import { RichTextView } from '@/components/RichText';
@@ -146,25 +146,21 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
       {header && (
         <Stack.Screen
           options={{
-            headerRight: () => (
-              <HeaderIcons
-                items={[
-                  {
-                    icon: 'share-alt',
-                    label: 'Compartilhar lembrete',
-                    hidden: record,
-                    onPress: () =>
-                      void Share.share({ message: reminderText(activity) }).catch(() => undefined),
-                  },
-                  {
-                    icon: 'ellipsis-h',
-                    label: 'Mais ações',
-                    hidden: ask.hidden && !can.canEdit && !can.canComplete && !can.canDelete,
-                    menu: more,
-                  },
-                ]}
-              />
-            ),
+            headerRight: () =>
+              headerIcons([
+                {
+                  icon: 'share-alt',
+                  label: 'Compartilhar lembrete',
+                  hidden: record,
+                  onPress: () => void Share.share({ message: reminderText(activity) }).catch(() => undefined),
+                },
+                {
+                  icon: 'ellipsis-h',
+                  label: 'Mais ações',
+                  hidden: ask.hidden && !can.canEdit && !can.canComplete && !can.canDelete,
+                  menu: more,
+                },
+              ]),
           }}
         />
       )}

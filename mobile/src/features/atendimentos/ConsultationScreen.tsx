@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
 import type { MenuAction } from '@/components/Menu';
 import { EmptyState, ErrorState } from '@/components/States';
@@ -142,19 +142,16 @@ function Consultation({
       <Stack.Screen
         options={{
           title: subject,
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Adicionar ao atendimento',
-                  hidden: !add.length,
-                  menu: { actions: add },
-                },
-                { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions: more } },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar ao atendimento',
+                hidden: !add.length,
+                menu: { actions: add },
+              },
+              { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions: more } },
+            ]),
         }}
       />
       <Tabs

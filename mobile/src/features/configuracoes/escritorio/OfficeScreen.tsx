@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { Card, Details } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonCards } from '@/components/Loading';
 import { ScrollScreen } from '@/components/Screen';
 import { QueryView } from '@/components/States';
@@ -25,17 +25,15 @@ function OfficeDetails() {
         options={{
           title: TITLE,
           headerRight: () =>
-            office.data && !perms.readOnly ? (
-              <HeaderIcons
-                items={[
+            office.data && !perms.readOnly
+              ? headerIcons([
                   {
                     icon: 'edit',
                     label: 'Editar',
                     onPress: () => router.push('/configuracoes/escritorio/editar'),
                   },
-                ]}
-              />
-            ) : null,
+                ])
+              : null,
         }}
       />
       <ScrollScreen grouped onRefresh={office.refetch}>

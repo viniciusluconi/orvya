@@ -19,7 +19,7 @@ function Pill({ text, children }: { text?: boolean; children: ReactNode }) {
 
 /** Botão de voltar, antes do iOS 26: o do sistema não teria a pílula. */
 const Back = ({ canGoBack }: { canGoBack?: boolean }) =>
-  canGoBack ? <HeaderIcons items={[{ icon: 'back', label: 'Voltar', onPress: goBack }]} /> : null;
+  canGoBack ? headerIcons([{ icon: 'back', label: 'Voltar', onPress: goBack }]) : null;
 
 /**
  * Barra de navegação das telas em pilha e das folhas: branca, sem linha, com os botões em pílulas de vidro e a seta de voltar
@@ -83,16 +83,19 @@ export function HeaderButton({
   );
 }
 
-/** Ícones de ação à direita da barra. Com `menu`, o toque abre o menu do iPhone, que sai do próprio botão. */
-export function HeaderIcons({ items }: { items: (IconButtonProps & { hidden?: boolean })[] }) {
+/**
+ * Ícones de ação da barra, para `headerRight`. Com `menu`, o toque abre o menu do iPhone, que sai do próprio botão. É uma
+ * função, e não um componente, para devolver nada quando nenhum aparece: um elemento vazio ainda ganharia uma pílula.
+ */
+export function headerIcons(items: (IconButtonProps & { hidden?: boolean })[]) {
+  const visible = items.filter(({ hidden }) => !hidden);
+  if (!visible.length) return null;
   return (
     <Pill>
       <View style={styles.icons}>
-        {items
-          .filter((item) => !item.hidden)
-          .map(({ hidden: _hidden, ...item }) => (
-            <IconButton key={item.label} {...item} />
-          ))}
+        {visible.map(({ hidden: _hidden, ...item }) => (
+          <IconButton key={item.label} {...item} />
+        ))}
       </View>
     </Pill>
   );

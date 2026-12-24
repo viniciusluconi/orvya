@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonCards } from '@/components/Loading';
 import { MenuGroup, MenuRow } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
@@ -93,18 +93,15 @@ function Envelope() {
       <Stack.Screen
         options={{
           title: 'Envelope',
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'ellipsis-h',
-                  label: 'Mais ações',
-                  hidden: !envelope || !actions.hasMenu(envelope),
-                  menu: envelope && actions.menuOf(envelope, { inside: true }),
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'ellipsis-h',
+                label: 'Mais ações',
+                hidden: !envelope || !actions.hasMenu(envelope),
+                menu: envelope && actions.menuOf(envelope, { inside: true }),
+              },
+            ]),
         }}
       />
       {envelope && <Tabs fixed items={TABS} value={section} onChange={setSection} />}

@@ -6,7 +6,7 @@ import { ACCESS_PROFILE_LABEL } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { Checkbox } from '@/components/Field';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import { RowText } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
@@ -54,18 +54,15 @@ function Members() {
       <Stack.Screen
         options={{
           title: TITLE,
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Adicionar usuário',
-                  hidden: perms.readOnly || !seats.data || full,
-                  onPress: () => router.push('/configuracoes/usuarios/novo'),
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar usuário',
+                hidden: perms.readOnly || !seats.data || full,
+                onPress: () => router.push('/configuracoes/usuarios/novo'),
+              },
+            ]),
         }}
       />
       <ScrollScreen

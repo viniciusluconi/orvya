@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ActionRow } from '@/components/ActionRow';
 import { useToday } from '@/components/Calendar';
 import { SearchField } from '@/components/Field';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { SkeletonRows } from '@/components/Loading';
 import type { MenuContent } from '@/components/Menu';
@@ -66,11 +66,10 @@ export function ConversationsScreen() {
       <Stack.Screen
         options={{
           title: 'Conversas',
-          headerRight: () => (
-            <HeaderIcons
-              items={[{ icon: 'comment-plus', label: 'Nova conversa', hidden: readOnly, onPress: startNew }]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              { icon: 'comment-plus', label: 'Nova conversa', hidden: readOnly, onPress: startNew },
+            ]),
         }}
       />
       <GroupedList

@@ -5,7 +5,7 @@ import { ACCESS_PROFILE_LABEL } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { Card } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { SkeletonCards } from '@/components/Loading';
 import { MenuGroup, MenuRow } from '@/components/Row';
@@ -37,17 +37,15 @@ function MemberDetails() {
         options={{
           title: TITLE,
           headerRight: () =>
-            member.data && !perms.readOnly ? (
-              <HeaderIcons
-                items={[
+            member.data && !perms.readOnly
+              ? headerIcons([
                   {
                     icon: 'edit',
                     label: 'Editar',
                     onPress: () => router.push(`/configuracoes/usuarios/${id}/editar`),
                   },
-                ]}
-              />
-            ) : null,
+                ])
+              : null,
         }}
       />
       <ScrollScreen grouped onRefresh={member.refetch}>

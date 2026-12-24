@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useToday } from '@/components/Calendar';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import type { MenuAction, MenuContent } from '@/components/Menu';
 import { EmptyState } from '@/components/States';
 import { Page } from '@/components/Surface';
@@ -91,7 +91,7 @@ export function FinancialScreen() {
       <Stack.Screen
         options={{
           title: 'Financeiro',
-          headerRight: () => (add ? <HeaderIcons items={[{ icon: 'plus', ...add }]} /> : null),
+          headerRight: () => (add ? headerIcons([{ icon: 'plus', ...add }]) : null),
         }}
       />
       {tabs.length > 1 && <Tabs fixed items={tabs} value={tab} onChange={open} />}

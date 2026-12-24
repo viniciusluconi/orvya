@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { StyleSheet } from 'react-native';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import { RowText } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
@@ -30,11 +30,8 @@ function Tags() {
       <Stack.Screen
         options={{
           title: TITLE,
-          headerRight: () => (
-            <HeaderIcons
-              items={[{ icon: 'plus', label: 'Nova etiqueta', hidden: perms.readOnly, onPress: addTag }]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([{ icon: 'plus', label: 'Nova etiqueta', hidden: perms.readOnly, onPress: addTag }]),
         }}
       />
       <ScrollScreen grouped onRefresh={tags.refetch}>

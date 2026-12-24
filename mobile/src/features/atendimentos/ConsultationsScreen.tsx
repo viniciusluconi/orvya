@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { DateRangeField } from '@/components/DateFields';
 import { Field, RadioGroup } from '@/components/Field';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -68,18 +68,15 @@ export function ConsultationsScreen() {
       <Stack.Screen
         options={{
           title: 'Atendimentos',
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Adicionar atendimento',
-                  hidden: !add.available,
-                  ...add.button,
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar atendimento',
+                hidden: !add.available,
+                ...add.button,
+              },
+            ]),
         }}
       />
       <PagedList

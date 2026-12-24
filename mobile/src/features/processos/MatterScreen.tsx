@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Page } from '@/components/Surface';
@@ -105,19 +105,16 @@ function Matter({ data, onRemoved }: { data: MatterOverview; onRemoved: () => vo
       <Stack.Screen
         options={{
           title: matter.title,
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Adicionar ao processo',
-                  hidden: !menus.add.length,
-                  menu: { actions: menus.add },
-                },
-                { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions: menus.more } },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar ao processo',
+                hidden: !menus.add.length,
+                menu: { actions: menus.add },
+              },
+              { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions: menus.more } },
+            ]),
         }}
       />
       <Tabs fixed items={items} value={section} onChange={show} />

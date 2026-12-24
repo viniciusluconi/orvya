@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import { RowMeta, RowText, RowTitle } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
@@ -28,11 +28,10 @@ function Teams() {
       <Stack.Screen
         options={{
           title: TITLE,
-          headerRight: () => (
-            <HeaderIcons
-              items={[{ icon: 'plus', label: 'Adicionar equipe', hidden: perms.readOnly, onPress: addTeam }]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              { icon: 'plus', label: 'Adicionar equipe', hidden: perms.readOnly, onPress: addTeam },
+            ]),
         }}
       />
       <ScrollScreen grouped onRefresh={teams.refetch}>

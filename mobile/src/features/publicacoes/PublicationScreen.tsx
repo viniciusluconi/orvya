@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
 import type { MenuAction } from '@/components/Menu';
 import { EmptyState, ErrorState } from '@/components/States';
@@ -194,25 +194,22 @@ function Detail({
     <>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'angle-up',
-                  label: 'Publicação anterior',
-                  disabled: !previousId,
-                  onPress: () => previousId && go(previousId),
-                },
-                {
-                  icon: 'angle-down',
-                  label: 'Próxima publicação',
-                  disabled: !nextId,
-                  onPress: () => nextId && go(nextId),
-                },
-                { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions } },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'angle-up',
+                label: 'Publicação anterior',
+                disabled: !previousId,
+                onPress: () => previousId && go(previousId),
+              },
+              {
+                icon: 'angle-down',
+                label: 'Próxima publicação',
+                disabled: !nextId,
+                onPress: () => nextId && go(nextId),
+              },
+              { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions } },
+            ]),
         }}
       />
       <FlatList

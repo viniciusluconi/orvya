@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { IconButton } from '@/components/Button';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import type { MenuAction } from '@/components/Menu';
 import { ScrollScreen } from '@/components/Screen';
 import { EmptyState, QueryView } from '@/components/States';
@@ -100,20 +100,17 @@ function ContactDetail({ contact, onRefresh }: { contact: Contact; onRefresh: ()
     <>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                { icon: 'plus', label: 'Adicionar ao contato', hidden: !add.available, ...add.button },
-                { icon: 'edit', label: 'Editar contato', hidden: !edit, onPress: () => edit?.() },
-                {
-                  icon: 'ellipsis-h',
-                  label: 'Mais ações',
-                  hidden: perms.readOnly,
-                  menu: { actions: more },
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              { icon: 'plus', label: 'Adicionar ao contato', hidden: !add.available, ...add.button },
+              { icon: 'edit', label: 'Editar contato', hidden: !edit, onPress: () => edit?.() },
+              {
+                icon: 'ellipsis-h',
+                label: 'Mais ações',
+                hidden: perms.readOnly,
+                menu: { actions: more },
+              },
+            ]),
         }}
       />
       <Tabs

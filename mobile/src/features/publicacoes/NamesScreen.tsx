@@ -4,7 +4,7 @@ import { router, Stack, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import type { MenuAction } from '@/components/Menu';
 import { Row, RowText } from '@/components/Row';
@@ -57,19 +57,16 @@ function Names() {
     <>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Cadastrar nome',
-                  // Sem nomes, o botão fica no meio da tela.
-                  hidden: !canAdd || !data.items.length,
-                  onPress: add,
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Cadastrar nome',
+                // Sem nomes, o botão fica no meio da tela.
+                hidden: !canAdd || !data.items.length,
+                onPress: add,
+              },
+            ]),
         }}
       />
       <ScrollScreen onRefresh={query.refetch}>

@@ -6,7 +6,7 @@ import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, CHARGE_SOURCE_LABEL, CHARGE_SOURCES 
 import { Badge } from '@/components/Badge';
 import { Button, ButtonRow } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { optionsMenu, SelectField } from '@/components/Select';
 import { EmptyState, ErrorState } from '@/components/States';
@@ -50,18 +50,15 @@ export function ChargesScreen() {
         options={{
           title: 'Cobranças',
           headerRight: () =>
-            account && (
-              <HeaderIcons
-                items={[
-                  {
-                    icon: 'plus',
-                    label: 'Adicionar cobrança',
-                    hidden: perms.readOnly,
-                    onPress: () => openForm('/cobrancas/nova', {}, { conta: account.id }),
-                  },
-                ]}
-              />
-            ),
+            account &&
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar cobrança',
+                hidden: perms.readOnly,
+                onPress: () => openForm('/cobrancas/nova', {}, { conta: account.id }),
+              },
+            ]),
         }}
       />
       {!perms.can('financial.access') ? (

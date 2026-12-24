@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { visibleActions, type MenuAction, type MenuContent } from '@/components/Menu';
 import { TabHeader } from '@/components/Screen';
 
@@ -28,17 +28,13 @@ export const ConversationBar = memo(function ConversationBar({
   /** Opções da conversa aberta. */
   menu: MenuContent;
 }) {
-  const actions = (
-    <HeaderIcons
-      items={
-        isNew
-          ? [{ icon: 'history', label: 'Conversas', onPress: onList }]
-          : [
-              { icon: 'comment-plus', label: 'Nova conversa', hidden: readOnly, onPress: onNew },
-              { icon: 'ellipsis-h', label: 'Opções da conversa', menu },
-            ]
-      }
-    />
+  const actions = headerIcons(
+    isNew
+      ? [{ icon: 'history', label: 'Conversas', onPress: onList }]
+      : [
+          { icon: 'comment-plus', label: 'Nova conversa', hidden: readOnly, onPress: onNew },
+          { icon: 'ellipsis-h', label: 'Opções da conversa', menu },
+        ],
   );
   if (tab) return <TabHeader title={title} actions={actions} />;
   return <Stack.Screen options={{ title, headerRight: () => actions }} />;

@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { Stack } from 'expo-router';
 import type { View as RNView } from 'react-native';
 import { fireEvent, openScreen, screen, testRouter } from '../../test/telas';
-import { HeaderButton, HeaderIcons, modalOptions, stackHeaderOptions } from './Header';
+import { HeaderButton, headerIcons, modalOptions, stackHeaderOptions } from './Header';
 import { Text } from './Text';
 
 // Um iPhone de antes do iOS 26: o sistema não põe os botões da barra no vidro.
@@ -20,15 +20,12 @@ const Record = () => (
   <>
     <Stack.Screen
       options={{
-        headerRight: () => (
-          <HeaderIcons
-            items={[
-              { icon: 'plus', label: 'Adicionar', onPress: add },
-              { icon: 'edit', label: 'Editar', onPress: jest.fn() },
-              { icon: 'trash-alt', label: 'Excluir', hidden: true },
-            ]}
-          />
-        ),
+        headerRight: () =>
+          headerIcons([
+            { icon: 'plus', label: 'Adicionar', onPress: add },
+            { icon: 'edit', label: 'Editar', onPress: jest.fn() },
+            { icon: 'trash-alt', label: 'Excluir', hidden: true },
+          ]),
       }}
     />
     <Text>Registro</Text>
@@ -55,6 +52,10 @@ test('o app desenha a pílula dos botões da barra, também no de voltar', async
   expect(add).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByLabelText('Voltar'));
   expect(screen).toHavePathname('/agenda');
+});
+
+test('sem nenhum botão à mostra, a barra não ganha uma pílula vazia', () => {
+  expect(headerIcons([{ icon: 'plus', label: 'Adicionar', hidden: true }])).toBeNull();
 });
 
 test('a folha de um formulário não tem botão na barra', async () => {

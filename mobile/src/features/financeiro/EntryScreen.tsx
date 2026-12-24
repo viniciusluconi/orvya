@@ -5,7 +5,7 @@ import { formatBRL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card, DetailsCard } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import type { MenuContent } from '@/components/Menu';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, QueryView } from '@/components/States';
@@ -75,9 +75,8 @@ export function EntryScreen() {
                 ? 'Entrada'
                 : 'Saída',
           headerRight: () =>
-            entry ? (
-              <HeaderIcons
-                items={[
+            entry
+              ? headerIcons([
                   {
                     icon: 'edit',
                     label: 'Editar',
@@ -91,9 +90,8 @@ export function EntryScreen() {
                     disabled: actions.busy,
                     menu: moreOf(entry),
                   },
-                ]}
-              />
-            ) : null,
+                ])
+              : null,
         }}
       />
       <QueryView query={query} loading={<DetailSkeleton />}>

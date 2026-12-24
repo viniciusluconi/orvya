@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { DOCUMENT_KIND_LABEL, DOCUMENT_KINDS, type DocumentKind } from '@orvya/shared';
 import { Button } from '@/components/Button';
 import { DateRangeField } from '@/components/DateFields';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { optionsMenu, SelectField, type LookupItem } from '@/components/Select';
 import { EmptyState } from '@/components/States';
@@ -134,11 +134,8 @@ export function DocumentsScreen() {
       <Stack.Screen
         options={{
           title: 'Documentos',
-          headerRight: () => (
-            <HeaderIcons
-              items={[{ icon: 'plus', label: 'Novo documento', hidden: perms.readOnly, onPress: add }]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([{ icon: 'plus', label: 'Novo documento', hidden: perms.readOnly, onPress: add }]),
         }}
       />
       <PagedList
