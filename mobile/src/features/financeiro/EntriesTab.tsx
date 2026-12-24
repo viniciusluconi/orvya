@@ -1,40 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { formatBRL } from '@orvya/shared';
 import { useToday } from '@/components/Calendar';
-import { Kpi, KpiGrid } from '@/components/Card';
 import type { MenuContent } from '@/components/Menu';
 import { GroupedList, GroupTitle, ListHeader, type ListSection } from '@/components/Screen';
 import { SelectField } from '@/components/Select';
 import { EmptyState } from '@/components/States';
 import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { api } from '@/lib/api';
-import { date, plural } from '@/lib/format';
-import { useCursorList, useRefetchOnFocus } from '@/lib/lists';
-import {
-  balanceOf,
-  categoryFilterOptions,
-  useAccounts,
-  useCategories,
-  useCostCenters,
-  type Account,
-} from './accounts';
-import { dayOf, monthRange, monthTotals, type EntriesPage, type EntriesTotals, type Entry } from './entries';
+import { date } from '@/lib/format';
+import { useCursorList, useRefetchOnFocus, type CursorPage } from '@/lib/lists';
+import { categoryFilterOptions, useAccounts, useCategories, useCostCenters } from './accounts';
+import { dayOf, monthRange, type Entry } from './entries';
 import { EntryRow } from './EntryRow';
 import { DIRECTION_OPTIONS, NO_FILTERS, STATUS_OPTIONS, type EntryFilters } from './filters';
-import { isNegative } from './money';
 import { MonthNav } from './MonthNav';
 import { useEntryActions } from './useEntryActions';
 
-/** Lançamentos com vencimento no mês: totais, pesquisa, filtros e as linhas por dia. */
+/** Lançamentos com vencimento no mês: pesquisa, filtros e as linhas por dia. */
 export function EntriesTab({
   month,
   onMonth,
   filters,
   onFilters,
   add,
-  onBalance,
 }: {
   month: string;
   onMonth: (month: string) => void;
@@ -42,8 +31,6 @@ export function EntriesTab({
   onFilters: (filters: EntryFilters) => void;
   /** O "Adicionar lançamento"; sem ele, a pessoa só consulta. */
   add?: { label: string; menu: MenuContent };
-  /** Abre as contas. */
-  onBalance?: () => void;
 }) {
   const today = useToday();
   const [filtering, setFiltering] = useState(false);
@@ -52,23 +39,22 @@ export function EntriesTab({
   const categories = useCategories();
   const centers = useCostCenters();
 
-  const list = useCursorList<Entry, EntriesPage>({
+  const list = useCursorList<Entry>({
     queryKey: ['financial', 'entries', month, filters],
     fetchPage: (cursor, signal) =>
-      api.get<EntriesPage>(
+      api.get<CursorPage<Entry>>(
         '/financial/entries',
         { ...monthRange(month), ...filters, limit: 30, cursor },
         { signal },
       ),
-    // Os lançamentos e os totais de outro mês não podem aparecer sob o nome do novo, nem por um instante.
+    // Os lançamentos de outro mês não podem aparecer sob o nome do novo, nem por um instante.
     keepPrevious: false,
   });
   useRefetchOnFocus(list.query);
-  useRefetchOnFocus(accounts);
   // Sem nada no filtro, falta saber se o escritório ainda não começou a usar o financeiro.
   const any = useQuery({
     queryKey: ['financial', 'entries', 'any'],
-    queryFn: ({ signal }) => api.get<EntriesPage>('/financial/entries', { limit: 1 }, { signal }),
+    queryFn: ({ signal }) => api.get<CursorPage<Entry>>('/financial/entries', { limit: 1 }, { signal }),
     enabled: list.total === 0,
   });
 
@@ -114,7 +100,7 @@ export function EntriesTab({
         more={list}
         loading={list.query.isPending || (list.total === 0 && any.isPending)}
         error={list.query.data ? null : list.query.error}
-        onRefresh={() => Promise.all([list.query.refetch(), accounts.refetch()])}
+        onRefresh={() => list.query.refetch()}
         header={
           unused ? undefined : (
             <ListHeader>
@@ -125,13 +111,6 @@ export function EntriesTab({
                 filterCount={applied.length}
                 onFilter={() => setFiltering(true)}
                 applied={applied}
-              />
-              <Totals
-                totals={list.first?.totals}
-                failed={!list.first && list.query.isError}
-                accounts={accounts}
-                accountId={filters.accountId}
-                onBalance={onBalance}
               />
             </ListHeader>
           )
@@ -201,64 +180,6 @@ function byDay(entries: Entry[], today: string): ListSection<Entry>[] {
     else sections.push({ key: day, title: day === today ? `Hoje, ${date(day)}` : date(day), data: [entry] });
   }
   return sections;
-}
-
-/** Saldo de hoje e os totais do que está filtrado, da lista inteira e não só do que já foi carregado. */
-function Totals({
-  totals,
-  failed,
-  accounts,
-  accountId,
-  onBalance,
-}: {
-  totals: EntriesTotals | undefined;
-  failed: boolean;
-  accounts: { data?: Account[]; isError: boolean; refetch: () => unknown };
-  accountId: string | null;
-  onBalance?: () => void;
-}) {
-  // A lista já explica a falha e oferece tentar de novo.
-  if (failed) return null;
-  const { count, balance, forecast } = balanceOf(accounts.data, accountId);
-  const unavailable = accounts.isError && !accounts.data;
-  return (
-    <KpiGrid>
-      {[
-        unavailable ? (
-          <Kpi
-            key="Saldo"
-            label="Saldo"
-            value="—"
-            arrow={false}
-            hint="Não foi possível carregar. Toque para tentar de novo."
-            onPress={() => void accounts.refetch()}
-          />
-        ) : (
-          <Kpi
-            key="Saldo"
-            label="Saldo"
-            value={formatBRL(balance)}
-            hint={accounts.data ? `${formatBRL(forecast)} previsto` : ' '}
-            tone={isNegative(balance) ? 'danger' : 'default'}
-            loading={!accounts.data}
-            accessibilityLabel={`Saldo de ${plural(count, 'conta', 'contas')}: ${formatBRL(balance)}, ${formatBRL(forecast)} previsto`}
-            onPress={onBalance}
-          />
-        ),
-        ...monthTotals(totals).map(({ label, value, hint, share, tone }) => (
-          <Kpi
-            key={label}
-            label={label}
-            value={formatBRL(value)}
-            hint={totals ? hint : ' '}
-            share={share}
-            tone={tone}
-            loading={!totals}
-          />
-        )),
-      ]}
-    </KpiGrid>
-  );
 }
 
 const styles = StyleSheet.create({

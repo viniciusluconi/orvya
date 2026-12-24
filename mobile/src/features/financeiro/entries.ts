@@ -3,10 +3,7 @@ import { ENTRY_IN_KIND_LABEL, ENTRY_OUT_KIND_LABEL } from '@orvya/shared';
 import type { BadgeTone } from '@/components/Badge';
 import { api } from '@/lib/api';
 import { endOfMonth, startOfMonth } from '@/lib/calendar';
-import { plural } from '@/lib/format';
-import type { CursorPage } from '@/lib/lists';
 import { hasActiveCharge, isOpenCharge, isPaidByCharge, type ChargeFields } from './charges';
-import { isNegative } from './money';
 
 export type Direction = 'IN' | 'OUT';
 export type EntryStatus = 'settled' | 'pending' | 'overdue';
@@ -54,21 +51,6 @@ export interface Entry extends ChargeFields {
 /** GET /financial/entries/{id}. */
 export interface EntryDetail extends Entry {
   bill: { id: string; number: number } | null;
-}
-
-export interface EntriesTotals {
-  settledBalance: string;
-  inPending: string;
-  outPending: string;
-  settledCount: number;
-  inPendingCount: number;
-  outPendingCount: number;
-}
-
-/** Os totais são do filtro inteiro, não da página. */
-export interface EntriesPage extends CursorPage<Entry> {
-  total: number;
-  totals: EntriesTotals;
 }
 
 export const entryKey = (id: string) => ['financial', 'entry', id] as const;
@@ -128,34 +110,4 @@ export function entryAbilities(entry: Entry, readOnly: boolean) {
     ),
     cancelCharge: can(isOpenCharge(entry)),
   };
-}
-
-/** Realizado, a receber e a pagar do mês: os indicadores dos Lançamentos. */
-export function monthTotals(totals: EntriesTotals | undefined) {
-  const items = [
-    {
-      label: 'Realizado',
-      value: totals?.settledBalance ?? '0',
-      count: totals?.settledCount ?? 0,
-      tone: isNegative(totals?.settledBalance) ? 'danger' : 'success',
-    },
-    {
-      label: 'A receber',
-      value: totals?.inPending ?? '0',
-      count: totals?.inPendingCount ?? 0,
-      tone: 'warning',
-    },
-    {
-      label: 'A pagar',
-      value: totals?.outPending ?? '0',
-      count: totals?.outPendingCount ?? 0,
-      tone: 'warning',
-    },
-  ] as const;
-  const total = items.reduce((sum, item) => sum + item.count, 0);
-  return items.map((item) => ({
-    ...item,
-    hint: plural(item.count, 'lançamento', 'lançamentos'),
-    share: total ? item.count / total : 0,
-  }));
 }

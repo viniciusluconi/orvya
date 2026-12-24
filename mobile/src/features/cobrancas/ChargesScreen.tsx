@@ -1,12 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, CHARGE_SOURCE_LABEL, CHARGE_SOURCES } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
-import { Button } from '@/components/Button';
+import { Button, ButtonRow } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
-import { Kpi, KpiGrid } from '@/components/Card';
 import { HeaderIcons } from '@/components/Header';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { optionsMenu, SelectField } from '@/components/Select';
@@ -27,7 +26,6 @@ import {
   useChargeAccountInfo,
   useChargeAccounts,
   useCharges,
-  useChargeSummary,
   type ChargeFilters,
 } from './queries';
 import {
@@ -37,17 +35,14 @@ import {
   PERIOD_LABEL,
   PERIOD_OPTIONS,
   periodRange,
-  type ChargePeriod,
 } from './rules';
 import { useChargeActions } from './useChargeActions';
 
-/** `/cobrancas`: situação das cobranças da conta e a listagem delas. */
+/** `/cobrancas`: as cobranças da conta, com pesquisa e filtros. */
 export function ChargesScreen() {
   const perms = usePerms();
   const { query, accounts, main } = useChargeAccounts();
   const [chosen, setChosen] = useState<string | null>(null);
-  /** Continua o mesmo ao trocar de conta, para comparar as duas. */
-  const [period, setPeriod] = useState<ChargePeriod>('this-month');
   const account = accounts.find((item) => item.id === chosen) ?? main;
   return (
     <Page grouped>
@@ -72,14 +67,7 @@ export function ChargesScreen() {
       {!perms.can('financial.access') ? (
         <RestrictedCharges />
       ) : account ? (
-        <AccountCharges
-          key={account.id}
-          account={account}
-          accounts={accounts}
-          period={period}
-          onAccount={setChosen}
-          onPeriod={setPeriod}
-        />
+        <AccountCharges key={account.id} account={account} accounts={accounts} onAccount={setChosen} />
       ) : query.isPending ? (
         <Waiting />
       ) : query.error ? (
@@ -115,15 +103,11 @@ const SOURCE_OPTIONS = CHARGE_SOURCES.map((source) => ({
 function AccountCharges({
   account,
   accounts,
-  period,
   onAccount,
-  onPeriod,
 }: {
   account: Account;
   accounts: Account[];
-  period: ChargePeriod;
   onAccount: (id: string | null) => void;
-  onPeriod: (period: ChargePeriod) => void;
 }) {
   const client = useQueryClient();
   const perms = usePerms();
@@ -171,49 +155,12 @@ function AccountCharges({
       <PagedList
         testID="cobrancas"
         list={list}
-        onRefresh={() =>
-          refreshCharges(client, account.id, [periodRange(period, today), periodRange(filters.period, today)])
-        }
+        onRefresh={() => refreshCharges(client, account.id, periodRange(filters.period, today))}
         header={
           <ListHeader>
-            <View style={styles.controls}>
-              {accounts.length > 1 && (
-                <Button
-                  title={account.name}
-                  accessibilityLabel={`Conta: ${account.name}`}
-                  variant="neutral"
-                  arrow
-                  menu={optionsMenu({
-                    options: accounts.map(({ id, name }) => ({ value: id, label: name })),
-                    value: account.id,
-                    onSelect: onAccount,
-                  })}
-                  style={styles.control}
-                />
-              )}
-              <Button
-                title={PERIOD_LABEL[period]}
-                accessibilityLabel={`Período: ${PERIOD_LABEL[period]}`}
-                icon="calendar"
-                variant="neutral"
-                arrow
-                menu={optionsMenu({
-                  title: 'Período do vencimento',
-                  options: PERIOD_OPTIONS,
-                  value: period,
-                  onSelect: (next) => next && onPeriod(next),
-                })}
-              />
-            </View>
             {!!info?.environment && info.environment !== 'PRODUCTION' && (
               <Badge tone="warning">Conta de teste — cobranças sem valor real</Badge>
             )}
-            <Summary
-              accountId={account.id}
-              period={period}
-              quiet={list.query.isError && !list.first}
-              onOpen={(status) => setFilters({ ...CLEARED, status, period })}
-            />
             <SearchToolbar
               term={filters.q}
               onSearch={(q) => change({ q })}
@@ -222,6 +169,23 @@ function AccountCharges({
               onFilter={() => setFiltering(true)}
               applied={applied}
             />
+            {accounts.length > 1 && (
+              <ButtonRow>
+                <Button
+                  title={account.name}
+                  accessibilityLabel={`Conta: ${account.name}`}
+                  variant="neutral"
+                  size="sm"
+                  arrow
+                  menu={optionsMenu({
+                    options: accounts.map(({ id, name }) => ({ value: id, label: name })),
+                    value: account.id,
+                    onSelect: onAccount,
+                  })}
+                  style={styles.account}
+                />
+              </ButtonRow>
+            )}
             {!!list.total && (
               <Text tone="muted" style={styles.count}>
                 {`${plural(list.total, 'cobrança', 'cobranças')} · ${money(list.first?.totalValue)}`}
@@ -312,51 +276,9 @@ function AccountCharges({
   );
 }
 
-const TONE = { RECEIVED: 'success', CONFIRMED: 'default', PENDING: 'warning', OVERDUE: 'danger' } as const;
-
-/** Situação das cobranças que vencem no período. Tocar numa delas mostra a lista só com aquela situação. */
-function Summary({
-  accountId,
-  period,
-  quiet,
-  onOpen,
-}: {
-  accountId: string;
-  period: ChargePeriod;
-  /** A lista também falhou e já mostra o motivo: um aviso só. */
-  quiet: boolean;
-  onOpen: (group: string) => void;
-}) {
-  const query = useChargeSummary(accountId, period);
-  useRefetchOnFocus(query);
-  const { data, error, refetch } = query;
-  if (!data && error)
-    return quiet ? null : <ErrorState compact error={error} onRetry={() => void refetch()} />;
-  return (
-    <KpiGrid>
-      {CHARGE_GROUPS.map((group) => {
-        const totals = data?.groups[group];
-        return (
-          <Kpi
-            key={group}
-            label={CHARGE_GROUP_LABEL[group]}
-            value={money(totals?.value)}
-            hint={totals ? plural(totals.count, 'cobrança', 'cobranças') : ' '}
-            share={totals?.share ?? 0}
-            tone={TONE[group]}
-            loading={!data}
-            arrow={false}
-            onPress={totals?.count ? () => onOpen(group) : undefined}
-          />
-        );
-      })}
-    </KpiGrid>
-  );
-}
-
 const styles = StyleSheet.create({
-  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  control: { maxWidth: '100%', flexShrink: 1 },
+  // Um nome comprido encurta, em vez de passar da tela.
+  account: { flexShrink: 1 },
   // Alinhado com o texto das linhas do bloco.
   count: { paddingHorizontal: space.lg },
 });

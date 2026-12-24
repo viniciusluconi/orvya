@@ -2,16 +2,9 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError, NetworkError } from '@/lib/errors';
 import { refreshAreas } from '@/lib/refresh';
 import { creationError, neutralError } from './charges';
-import { isNegative, sameMoney, sumMoney } from './money';
+import { isNegative, sameMoney } from './money';
 
 describe('contas com dinheiro', () => {
-  test('soma decimais em texto sem erro de ponto flutuante', () => {
-    expect(sumMoney(['0.1', '0.2'])).toBe('0.30');
-    expect(sumMoney(['999999999999.99', '0.01', null, undefined, ''])).toBe('1000000000000.00');
-    expect(sumMoney(['1500', '-200.10'])).toBe('1299.90');
-    expect(sumMoney([])).toBe('0.00');
-  });
-
   test('compara pelo valor, e não pelo texto', () => {
     expect(sameMoney('1500', '1500.00')).toBe(true);
     expect(sameMoney('12.5', '12.50')).toBe(true);

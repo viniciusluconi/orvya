@@ -2,7 +2,8 @@ import { Alert } from 'react-native';
 import { fireEvent, screen } from '../telas';
 import type { Account, Category, CostCenter } from '@/features/financeiro/accounts';
 import type { BillDetail } from '@/features/financeiro/bills';
-import type { EntriesPage, EntryDetail } from '@/features/financeiro/entries';
+import type { EntryDetail } from '@/features/financeiro/entries';
+import type { CursorPage } from '@/lib/lists';
 
 export { freezeToday } from '../relogio';
 
@@ -179,18 +180,13 @@ export const TRANSFER = entry({
   isTransfer: true,
 });
 
-export const page = (items: EntryDetail[], changes: Partial<EntriesPage> = {}): EntriesPage => ({
+export const page = (
+  items: EntryDetail[],
+  changes: Partial<CursorPage<EntryDetail>> = {},
+): CursorPage<EntryDetail> => ({
   items,
   nextCursor: null,
   total: items.length,
-  totals: {
-    settledBalance: '320.50',
-    inPending: '1500.00',
-    outPending: '2500.00',
-    settledCount: 1,
-    inPendingCount: 1,
-    outPendingCount: 1,
-  },
   ...changes,
 });
 

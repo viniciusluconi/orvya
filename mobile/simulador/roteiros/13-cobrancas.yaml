@@ -11,7 +11,7 @@ name: Cobranças
     timeout: 60000
 - tapOn: 'Cobranças'
 - extendedWaitUntil:
-    visible: 'Recebidas: .*'
+    visible: 'Auto Peças Estrela.*'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 34-cobrancas

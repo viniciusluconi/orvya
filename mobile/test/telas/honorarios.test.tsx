@@ -25,16 +25,13 @@ const READ_ONLY = { me: person({ tenant: { readOnly: true } }) };
 afterEach(() => jest.restoreAllMocks());
 
 describe('honorários', () => {
-  test('mostra os totais e cada honorário com processo, cliente, vencimento, valor e situação', async () => {
+  test('mostra cada honorário com processo, cliente, vencimento, valor e situação', async () => {
     await open('honoraries');
     expect(
       await screen.findByLabelText(
         'Honorários iniciais, R$ 1.500,00, A faturar, Marina Duarte x Banco Lagoa Clara, Marina Duarte, Vencimento 10/01/2027',
       ),
     ).toBeTruthy();
-    expect(screen.getByLabelText('Total lançado (bruto): R$ 9.000,00')).toBeTruthy();
-    expect(screen.getByLabelText('Total faturado / recebido (líquido): R$ 2.815,50')).toBeTruthy();
-    expect(screen.getByLabelText('Total a faturar (líquido): R$ 4.577,25')).toBeTruthy();
     expect(screen.getByText('3 honorários')).toBeTruthy();
     // Antes do êxito não há valor nem vencimento: aparece o percentual.
     expect(
@@ -80,7 +77,7 @@ describe('honorários', () => {
     expect(asked).toEqual(['Deseja excluir este honorário? Honorários iniciais']);
     expect(await screen.findByText('O honorário foi excluído.')).toBeTruthy();
     expect(server.sent('DELETE /honoraries/h-1')).toHaveLength(1);
-    // A lista e os totais buscam de novo.
+    // A lista busca de novo, e também a contagem que decide o convite a começar.
     await waitFor(() => expect(server.sent('GET /honoraries')).toHaveLength(2));
     expect(server.sent('GET /billing/summary')).toHaveLength(2);
   });
@@ -145,11 +142,9 @@ describe('honorários', () => {
 });
 
 describe('despesas', () => {
-  test('separa despesas e adiantamentos, cada um com os próprios totais', async () => {
+  test('separa despesas e adiantamentos', async () => {
     await open('expenses');
     expect(await screen.findByText('20/12/2026 · 1 anexo')).toBeTruthy();
-    expect(screen.getByLabelText('Total reembolsado: R$ 120,00')).toBeTruthy();
-    expect(screen.getByLabelText('Total a reembolsar: R$ 80,50')).toBeTruthy();
     expect(queries('GET /expenses')).toEqual([{ kind: 'CLIENT_EXPENSE', limit: '30' }]);
     server.on({
       'GET /expenses': feePage([
@@ -158,7 +153,6 @@ describe('despesas', () => {
     });
     await fireEvent.press(screen.getByRole('tab', { name: 'Adiantamentos' }));
     expect(await screen.findByText('Adiantamento de custas')).toBeTruthy();
-    expect(screen.getByLabelText('Saldo: -R$ 100,50')).toBeTruthy();
     expect(queries('GET /expenses').at(-1)).toEqual({ kind: 'ADVANCE', limit: '30' });
     // Adiantamento tem uma situação só: não há o que filtrar.
     expect(screen.queryByLabelText('Filtrar')).toBeNull();
@@ -201,6 +195,8 @@ describe('contato', () => {
         'Contestação, R$ 3.000,00, Recebido R$ 2.815,50, Recebido, Marina Duarte x Banco Lagoa Clara, Responsável: Carla Mendes, Vencimento 05/11/2026',
       ),
     ).toBeTruthy();
+    expect(screen.getByLabelText('Total lançado (bruto): R$ 9.000,00')).toBeTruthy();
+    expect(screen.getByLabelText('Total faturado-recebido (líquido): R$ 2.815,50')).toBeTruthy();
     expect(screen.getByLabelText('Total a faturar (líquido): R$ 4.577,25')).toBeTruthy();
     expect(queries('GET /billing/summary')).toEqual([{ clientId: 'p-marina' }]);
     await fireEvent.press(screen.getByText('Adicionar honorário'));
@@ -238,11 +234,14 @@ describe('contato', () => {
     },
   ];
 
-  test('despesas com a fatura e o saldo depois de cada uma', async () => {
+  test('despesas com os totais, a fatura e o saldo depois de cada uma', async () => {
     await openPanel('expenses', { 'GET /contacts/p-marina/related/expenses': fees }, READ_ONLY);
     expect(
       await screen.findByLabelText('Adiantamento, R$ 100,00, Saldo R$ 100,00, Adiantado, 01/12/2026'),
     ).toBeTruthy();
+    expect(screen.getByLabelText('Total adiantado: R$ 100,00')).toBeTruthy();
+    expect(screen.getByLabelText('Total utilizado: R$ 200,50')).toBeTruthy();
+    expect(screen.getByLabelText('Saldo: -R$ 100,50')).toBeTruthy();
     expect(screen.queryByText('Perícia')).toBeNull();
     expect(screen.queryByText('Adicionar despesa')).toBeNull();
     await fireEvent.press(screen.getByRole('tab', { name: 'Despesas' }));

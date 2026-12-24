@@ -13,8 +13,9 @@ As regras que mantêm as telas com a mesma cara. Os valores estão em `src/theme
 
 - A tela em blocos usa `ScrollScreen grouped` ou, com abas e listas dentro, `<Page grouped>` em volta de tudo. As duas também
   pintam a barra do iPhone.
-- Bloco é `Block`, `Card` (com título), `MenuGroup` (linhas) ou `Kpi` (número). Não tem contorno nem sombra: é branco no cinza
-  e cinza no branco, sozinho. Dentro de outro bloco, ele se inverte.
+- Bloco é `Block`, `Card` (com título) ou `MenuGroup` (linhas). Não tem contorno nem sombra: é branco no cinza e cinza no
+  branco, sozinho. Dentro de outro bloco, ele se inverte.
+- Financeiro e Cobranças vão direto à lista, sem cartões de valores no alto.
 - As listas (`PagedList`, `GroupedList`) viram um bloco só dentro de uma tela em blocos. Se cada item já é um bloco, `blocks`.
 - Entre itens, uma linha fina, bem clara e recuada (`colors.border`, e nenhuma outra cor). `Row` e `MenuRow` já têm a delas; em
   outras linhas, `RowLine` ou `Divider`. O último item não tem linha.

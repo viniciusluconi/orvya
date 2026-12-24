@@ -219,23 +219,6 @@ export const chargesPage = (items: Charge[], changes = {}) => ({
   ...changes,
 });
 
-const group = (value: string, count: number, share: number) => ({
-  value,
-  netValue: value,
-  count,
-  customers: count,
-  share,
-});
-export const TOTALS = {
-  environment: 'PRODUCTION',
-  groups: {
-    RECEIVED: group('1250.00', 1, 0.25),
-    CONFIRMED: group('0.00', 0, 0),
-    PENDING: group('2150.00', 3, 0.43),
-    OVERDUE: group('1600.00', 2, 0.32),
-  },
-};
-
 const PAYER = {
   name: 'Marina Duarte',
   document: '39053344705',

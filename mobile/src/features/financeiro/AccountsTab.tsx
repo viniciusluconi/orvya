@@ -1,42 +1,26 @@
 import { StyleSheet, View } from 'react-native';
 import { ACCOUNT_KIND_LABEL, formatBRL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
-import { Kpi, KpiGrid } from '@/components/Card';
 import { Row } from '@/components/Row';
-import { GroupedList, ListHeader } from '@/components/Screen';
+import { GroupedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { space } from '@/theme';
-import { balanceOf, useAccounts, type Account } from './accounts';
+import { useAccounts, type Account } from './accounts';
 import { isNegative } from './money';
 
 /** Contas e saldos, só para consulta: cadastro e configuração ficam no web. */
 export function AccountsTab() {
   const accounts = useAccounts();
   useRefetchOnFocus(accounts);
-  const { count, balance, forecast } = balanceOf(accounts.data);
   return (
     <GroupedList
       sections={accounts.data?.length ? [{ key: 'contas', title: 'Contas', data: accounts.data }] : []}
       loading={accounts.isPending}
       error={accounts.data ? null : accounts.error}
       onRefresh={() => accounts.refetch()}
-      header={
-        count > 1 ? (
-          <ListHeader>
-            <KpiGrid>
-              <Kpi
-                label="Saldo"
-                value={formatBRL(balance)}
-                hint={`${formatBRL(forecast)} previsto`}
-                tone={isNegative(balance) ? 'danger' : 'default'}
-              />
-            </KpiGrid>
-          </ListHeader>
-        ) : undefined
-      }
-      renderHeader={() => <View />}
+      renderHeader={() => <View style={styles.top} />}
       renderItem={(account) => <AccountRow account={account} />}
       empty={<EmptyState illustration="bank" title="Nenhuma conta cadastrada" />}
     />
@@ -97,6 +81,8 @@ function AccountRow({ account }: { account: Account }) {
 }
 
 const styles = StyleSheet.create({
+  // O respiro entre as abas e a primeira conta.
+  top: { height: space.md },
   values: { alignItems: 'flex-end', gap: 2, maxWidth: '46%' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs + 2, paddingTop: space.xs },
 });

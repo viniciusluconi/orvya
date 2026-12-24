@@ -46,7 +46,7 @@ o app web deste repositório.
 | Contatos | Juntar cadastros repetidos, dar acesso ao Portal do Cliente, editar modelos de mensagem |
 | Documentos | Editar o texto dentro do app, cadastrar modelos |
 | Assinatura digital | Montar, copiar e corrigir envelopes; ligar a conta de assinaturas |
-| Financeiro | Gerar fatura com honorários e despesas, fluxo de caixa, cadastro de contas, categorias e centros de custo, nota fiscal, editar uma cobrança além do vencimento |
+| Financeiro | Totais do mês, dos honorários, das despesas e das cobranças, saldo somado das contas, gerar fatura com honorários e despesas, fluxo de caixa, cadastro de contas, categorias e centros de custo, nota fiscal, editar uma cobrança além do vencimento |
 | Configurações | Logotipo, dados para as peças, títulos padrão, modelos de mensagem, integrações, base de conhecimento do Assistente, limpezas da conta |
 | Acesso | Aceitar convite, criar a senha pelo link do e-mail (o app usa o código do mesmo e-mail), conectar o Google |
 | Outros | Cálculos, relatórios para impressão, arrastar atividades na agenda (o app usa Reagendar) |

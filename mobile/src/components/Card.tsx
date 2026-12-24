@@ -1,16 +1,8 @@
-import { Children, cloneElement, Fragment, type ReactElement, type ReactNode } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Fragment, type ReactNode } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, size, space } from '@/theme';
 import { Icon, type IconName } from './Icon';
-import { Skeleton } from './Loading';
-import { Block, blockShape, Divider, useFill } from './Surface';
+import { Block, Divider } from './Surface';
 import { Text } from './Text';
 
 /** Bloco com título: branco sobre o cinza da tela, sem contorno. */
@@ -52,117 +44,6 @@ export function Card({
       )}
       {children !== undefined && <View style={!flush && styles.inset}>{children}</View>}
     </Block>
-  );
-}
-
-/** Número em destaque com rótulo, dica e barra de proporção opcional. */
-export function Kpi({
-  label,
-  value,
-  hint,
-  tone = 'default',
-  share,
-  loading,
-  onPress,
-  arrow = true,
-  accessibilityLabel,
-  style,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: 'default' | 'success' | 'warning' | 'danger';
-  /** Fração de 0 a 1 mostrada na barra. */
-  share?: number;
-  loading?: boolean;
-  onPress?: () => void;
-  /** Seta de que o toque abre algo. */
-  arrow?: boolean;
-  /** Leitura em voz alta, quando o texto da tela não serve (ex.: valor oculto). */
-  accessibilityLabel?: string;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const fill = useFill();
-  const spoken = accessibilityLabel ?? `${label}: ${value}${hint ? `, ${hint}` : ''}`;
-  const bar = {
-    default: colors.primary,
-    success: colors.success,
-    warning: colors.warning,
-    danger: colors.danger,
-  }[tone];
-  const content = (
-    <>
-      <View style={styles.kpiLabel}>
-        <Text tone="muted" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.fill}>
-          {label}
-        </Text>
-        {onPress && arrow && <Icon name="angle-right" size="small" color={colors.subtle} />}
-      </View>
-      {loading ? (
-        <Skeleton width={96} height={28} />
-      ) : (
-        <Text
-          variant="section"
-          tone={tone === 'success' ? 'success' : tone === 'danger' ? 'danger' : 'default'}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-        >
-          {value}
-        </Text>
-      )}
-      {!!hint && (
-        <Text variant="small" tone="muted">
-          {hint}
-        </Text>
-      )}
-      {share !== undefined && <ProgressBar value={share} color={bar} />}
-    </>
-  );
-  if (!onPress)
-    return (
-      <View accessible accessibilityLabel={spoken} style={[styles.kpi, { backgroundColor: fill }, style]}>
-        {content}
-      </View>
-    );
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.kpi,
-        { backgroundColor: pressed ? colors.neutralPressed : fill },
-        style,
-      ]}
-    >
-      {content}
-    </Pressable>
-  );
-}
-
-/**
- * `Kpi` em grade, com a mesma altura em cada linha: dois por linha no iPhone, quatro no iPad e um por linha com a tela
- * estreita ou a letra grande. Os filhos recebem o tamanho por `style`.
- */
-export function KpiGrid({
-  children,
-  style,
-}: {
-  children: ReactElement<{ style?: StyleProp<ViewStyle> }> | ReactElement<{ style?: StyleProp<ViewStyle> }>[];
-  style?: StyleProp<ViewStyle>;
-}) {
-  const { fontScale } = useWindowDimensions();
-  const cell = {
-    flexGrow: 1,
-    flexBasis: KPI_WIDTH * Math.min(1.4, Math.max(1, fontScale)),
-    // Com dois por linha, sobra largura para valores de seis algarismos sem diminuir a letra.
-    paddingHorizontal: space.md,
-  };
-  return (
-    <View style={[styles.grid, style]}>
-      {Children.map(children, (child) => cloneElement(child, { style: [cell, child.props.style] }))}
-    </View>
   );
 }
 
@@ -247,12 +128,8 @@ export function SectionTitle({
   );
 }
 
-/** Menor largura de um indicador na grade, com a letra no tamanho normal. */
-const KPI_WIDTH = 156;
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   card: { paddingVertical: space.lg, gap: space.md },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingHorizontal: space.lg },
   icon: { marginTop: 1 },
@@ -260,8 +137,6 @@ const styles = StyleSheet.create({
   // Mais altos que o título, os botões entram no respiro do bloco, que não muda de altura.
   action: { marginVertical: -5 },
   inset: { paddingHorizontal: space.lg },
-  kpi: { ...blockShape, padding: space.lg, gap: space.xs },
-  kpiLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   track: {
     height: 4,
     marginTop: space.sm,

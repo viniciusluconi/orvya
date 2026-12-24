@@ -48,7 +48,7 @@ describe('abas conforme o acesso', () => {
     expect(server.requests.filter(({ path }) => path.startsWith('/financial'))).toEqual([]);
   });
 
-  test('sem o financeiro completo ficam os lançamentos, e o saldo não leva às contas', async () => {
+  test('sem o financeiro completo ficam só os lançamentos', async () => {
     await open(
       '/financeiro?aba=faturas',
       {},
@@ -56,7 +56,6 @@ describe('abas conforme o acesso', () => {
     );
     expect(await screen.findByText('Honorários de dezembro')).toBeTruthy();
     expect(screen.queryAllByRole('tab')).toEqual([]);
-    expect((await screen.findByLabelText(/^Saldo de 2 contas/)).props.accessibilityRole).toBeUndefined();
   });
 
   test('sem nenhum acesso, explica a quem pedir', async () => {
@@ -93,8 +92,6 @@ describe('contas', () => {
     ).toBeTruthy();
     expect(screen.getByLabelText(/^Caixa do escritório, Ativa, Padrão, Outros/)).toBeTruthy();
     expect(screen.getByLabelText(/^Conta antiga, Inativa/)).toBeTruthy();
-    // A conta inativa não entra no saldo.
-    expect(screen.getByLabelText('Saldo: R$ 1.299,90, R$ 1.800,10 previsto')).toBeTruthy();
     expect(screen.queryByLabelText(/^Adicionar/)).toBeNull();
   });
 

@@ -102,7 +102,6 @@ export function FinancialScreen() {
           filters={entryFilters}
           onFilters={setEntryFilters}
           add={add}
-          onBalance={complete ? () => open('contas') : undefined}
         />
       )}
       {tab === 'faturas' && (

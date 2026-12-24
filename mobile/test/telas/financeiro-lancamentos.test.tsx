@@ -4,7 +4,6 @@ import { Alert } from 'react-native';
 import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor, within } from '../telas';
 import {
-  ACCOUNTS,
   answerAlert,
   CHARGE,
   entry,
@@ -79,27 +78,6 @@ describe('lista do mês', () => {
     expect(server.missing).toEqual([]);
   });
 
-  test('os totais somam as contas ativas e usam os números do servidor', async () => {
-    await open();
-    // 1500.00 + (-200.10) e 1900.10 + (-100).
-    expect(await screen.findByLabelText('Saldo de 2 contas: R$ 1.299,90, R$ 1.800,10 previsto')).toBeTruthy();
-    expect(screen.getByLabelText('Realizado: R$ 320,50, 1 lançamento')).toBeTruthy();
-    expect(screen.getByLabelText('A receber: R$ 1.500,00, 1 lançamento')).toBeTruthy();
-    expect(screen.getByLabelText('A pagar: R$ 2.500,00, 1 lançamento')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(/^Saldo de 2 contas/));
-    expect(await screen.findByText('Banco Exemplo')).toBeTruthy();
-    expect(screen).toHaveSearchParams({ aba: 'contas' });
-  });
-
-  test('sem o saldo, os outros totais continuam e o toque busca de novo', async () => {
-    await open({ 'GET /financial/accounts': new Refusal(403, 'FORBIDDEN', 'Sem permissão.') });
-    const balance = await screen.findByLabelText(/^Saldo: —, Não foi possível carregar/);
-    expect(screen.getByLabelText('Realizado: R$ 320,50, 1 lançamento')).toBeTruthy();
-    server.on({ 'GET /financial/accounts': ACCOUNTS });
-    await fireEvent.press(balance);
-    expect(await screen.findByLabelText(/^Saldo de 2 contas: R\$ 1.299,90/)).toBeTruthy();
-  });
-
   test('a tarifa de cobrança não mostra o nome do serviço nem o número interno', async () => {
     await open({
       'GET /financial/entries': page([
@@ -150,15 +128,16 @@ describe('lista do mês', () => {
     await waitFor(() => expect(lastQuery()).toEqual({ ...DECEMBER, q: 'marina', status: 'overdue' }));
   });
 
-  test('com uma conta no filtro, o saldo é só dela', async () => {
+  test('com uma conta no filtro, as linhas não repetem o nome dela', async () => {
     await open();
     await screen.findByText('Honorários de dezembro');
     await fireEvent.press(screen.getByLabelText('Filtrar'));
     await fireEvent.press(await screen.findByLabelText('Conta'));
     await fireEvent.press(await screen.findByText('Banco Exemplo'));
     await fireEvent.press(screen.getByText('Aplicar'));
-    expect(await screen.findByLabelText('Saldo de 1 conta: -R$ 200,10, -R$ 100,00 previsto')).toBeTruthy();
-    expect(lastQuery()).toEqual({ ...DECEMBER, accountId: 'a-banco' });
+    await waitFor(() => expect(lastQuery()).toEqual({ ...DECEMBER, accountId: 'a-banco' }));
+    expect(await screen.findByText('Honorários de dezembro')).toBeTruthy();
+    expect(screen.queryByText(/Caixa do escritório/)).toBeNull();
   });
 
   test('busca a página seguinte ao chegar no fim', async () => {
@@ -176,16 +155,7 @@ describe('lista do mês', () => {
 });
 
 describe('vazio e falhas', () => {
-  const NONE = page([], {
-    totals: {
-      settledBalance: '0.00',
-      inPending: '0.00',
-      outPending: '0.00',
-      settledCount: 0,
-      inPendingCount: 0,
-      outPendingCount: 0,
-    },
-  });
+  const NONE = page([]);
   /** O escritório tem lançamentos, mas não no mês. */
   const onlyThisMonth = ({ query }: { query: URLSearchParams }) =>
     query.has('from') ? NONE : page([entry()]);
