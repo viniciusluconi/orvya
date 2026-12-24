@@ -15,12 +15,15 @@ import { useKeyboardGap } from './useKeyboardGap';
 export function Start({
   suggestions,
   note,
+  typing,
   onChoose,
   bottom,
 }: {
   suggestions: Suggestion[];
   /** Saldo de créditos. */
   note: string | null;
+  /** Já há texto na caixa: a saudação desce, para o teclado não a empurrar para trás do cabeçalho. */
+  typing?: boolean;
   onChoose: (suggestion: Suggestion) => void;
   /** Altura da caixa de mensagem, que flutua sobre o fim da tela. */
   bottom: number;
@@ -38,7 +41,7 @@ export function Start({
       keyboardDismissMode="interactive"
       contentContainerStyle={[styles.content, { paddingBottom: bottom + space.md }]}
     >
-      <View style={styles.hello}>
+      <View style={[styles.hello, typing && styles.low]}>
         <AssistantSymbol size={44} />
         <Text variant="title" align="center" accessibilityRole="header">
           {`Como posso ajudar${first ? `, ${first}` : ''}?`}
@@ -86,4 +89,5 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingVertical: space.xxl,
   },
+  low: { justifyContent: 'flex-end', paddingBottom: 56 },
 });

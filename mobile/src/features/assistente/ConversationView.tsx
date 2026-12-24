@@ -240,6 +240,7 @@ export function ConversationView({
           <Start
             suggestions={blocked || started || !config.data ? [] : suggestionsFor(subject, skills, perms)}
             note={assistant.credits && !blocked ? creditsLeft(assistant.credits) : null}
+            typing={started}
             onChoose={suggest}
             bottom={dock}
           />
