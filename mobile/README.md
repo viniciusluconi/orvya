@@ -67,6 +67,9 @@ sempre maiores que os últimos do App Store Connect.
 - criar a tag `ios-v<versão>` (ex.: `ios-v2.0.0`) num código que já passou pelo simulador no PR;
 - em **Actions › App móvel › Run workflow**, marcar "Enviar ao TestFlight" (disponível com o arquivo na `main`).
 
+Os Macs com chip Apple às vezes não saem da fila, e o GitHub desiste em 15 minutos. Nesse caso, em **Run workflow**, escolha
+`macos-26-intel` em **Mac**: leva três vezes o tempo, mas começa na hora.
+
 A etiqueta `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar. Segredos, em **Settings › Secrets
 and variables › Actions**:
 
