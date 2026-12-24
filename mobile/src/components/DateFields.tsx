@@ -94,23 +94,15 @@ function ChoiceField({
               {value ?? placeholder ?? ' '}
             </Text>
             {!!value && !!detail && (
-              <Text tone="muted" numberOfLines={1} style={{ lineHeight: typography.input.lineHeight }}>
+              <Text tone="muted" numberOfLines={1} style={styles.detail}>
                 {detail}
               </Text>
             )}
           </View>
-          {!onClear && <Icon name={icon} size={16} color={colors.muted} style={styles.icon} />}
+          {!onClear && <Icon name={icon} style={styles.icon} />}
         </Pressable>
         {onClear && (
-          <IconButton
-            icon="times"
-            variant="plain"
-            label={`Limpar ${accessibilityLabel}`}
-            color={colors.muted}
-            size={36}
-            iconSize={16}
-            onPress={onClear}
-          />
+          <IconButton icon="times" variant="plain" label={`Limpar ${accessibilityLabel}`} onPress={onClear} />
         )}
       </FieldFrame>
     </Field>
@@ -221,7 +213,7 @@ function DueShortcuts({
 }
 
 const ClearButton = ({ onPress }: { onPress: () => void }) => (
-  <Button title="Limpar" variant="link" size="sm" onPress={onPress} />
+  <Button title="Limpar" variant="neutral" size="sm" onPress={onPress} />
 );
 
 // A roda recebe e devolve instantes. Lida e escrita em UTC, a hora é a mesma em qualquer fuso e sem horário de verão.
@@ -353,7 +345,7 @@ export function DateRangeField({
           <Button
             title="Limpar"
             accessibilityLabel={`Limpar ${label}`}
-            variant="link"
+            variant="neutral"
             size="sm"
             // Mais alto que o rótulo, o botão entra no respiro da linha, que não muda de altura.
             style={styles.clear}
@@ -446,16 +438,18 @@ export function MonthField({
 }
 
 const styles = StyleSheet.create({
-  trigger: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: sizes.button - 2 },
+  trigger: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: sizes.touch - 2 },
   value: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     columnGap: space.sm,
-    marginHorizontal: 10,
+    marginHorizontal: space.md,
     overflow: 'hidden',
   },
-  icon: { marginRight: 12 },
+  // Na altura da linha do valor, que é maior.
+  detail: { lineHeight: typography.input.lineHeight },
+  icon: { marginRight: space.md },
   calendar: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: space.lg },
   shortcuts: { paddingTop: space.md },
   wheel: { alignItems: 'center' },

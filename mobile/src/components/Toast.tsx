@@ -22,7 +22,7 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth } from '@/lib/auth';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, space, typography } from '@/theme';
+import { colors, radius, space } from '@/theme';
 import { Button, IconButton } from './Button';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
@@ -184,7 +184,7 @@ function ToastList({
         const action = item.action && (
           <Button
             title={item.action.label}
-            variant="link"
+            variant="neutral"
             size="sm"
             style={[styles.action, long ? styles.below : styles.beside]}
             onPress={() => {
@@ -210,16 +210,14 @@ function ToastList({
           >
             <Glass style={styles.toast}>
               {look ? (
-                <Icon name={look.icon} size={16} color={look.color} style={styles.icon} />
+                <Icon name={look.icon} color={look.color} />
               ) : (
                 <ActivityIndicator size="small" color={colors.muted} />
               )}
               <View style={styles.text}>
-                <Text variant="medium" style={styles.title}>
-                  {item.title}
-                </Text>
+                <Text variant="medium">{item.title}</Text>
                 {!!item.description && (
-                  <Text tone="muted" style={styles.description}>
+                  <Text variant="small" tone="muted">
                     {item.description}
                   </Text>
                 )}
@@ -230,9 +228,7 @@ function ToastList({
                 <IconButton
                   icon="times"
                   label="Fechar aviso"
-                  size={28}
-                  iconSize={14}
-                  color={colors.muted}
+                  small
                   style={styles.close}
                   onPress={() => onDismiss(item.id)}
                 />
@@ -266,16 +262,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: space.sm + 2,
     padding: 14,
-    borderRadius: radius.panel,
+    borderRadius: radius.card,
     borderCurve: 'continuous',
   },
-  icon: { marginTop: 2 },
   text: { flex: 1, gap: 2 },
-  title: { fontSize: 13, lineHeight: 20 },
-  description: { fontSize: 13, lineHeight: typography.body.lineHeight - 1 },
-  action: { backgroundColor: colors.primarySoft },
+  action: { backgroundColor: colors.neutral },
   // Mais altos que a linha do texto, os botões entram no respiro do aviso, que continua com a mesma altura.
   beside: { marginVertical: -6 },
   below: { alignSelf: 'flex-start', marginTop: space.sm },
-  close: { marginVertical: -4, marginRight: -4, backgroundColor: colors.neutral },
+  close: { marginVertical: -6, marginRight: -6 },
 });

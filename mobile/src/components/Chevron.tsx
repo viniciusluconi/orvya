@@ -5,15 +5,7 @@ import { motion } from '@/theme/motion';
 import { Icon } from './Icon';
 
 /** Seta de abrir e recolher uma parte da tela: gira quando ela muda. */
-export function Chevron({
-  open,
-  size = 16,
-  color = colors.muted,
-}: {
-  open: boolean;
-  size?: number;
-  color?: string;
-}) {
+export function Chevron({ open, color = colors.action }: { open: boolean; color?: string }) {
   const turn = useSharedValue(open ? 180 : 0);
   useEffect(() => {
     turn.set(withSpring(open ? 180 : 0, motion.slide));
@@ -21,7 +13,7 @@ export function Chevron({
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
   return (
     <Animated.View style={style}>
-      <Icon name="angle-down" size={size} color={color} />
+      <Icon name="angle-down" size="small" color={color} />
     </Animated.View>
   );
 }

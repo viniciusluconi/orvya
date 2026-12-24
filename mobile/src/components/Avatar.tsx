@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { authenticatedSource } from '@/lib/api';
 import { colors } from '@/theme';
-import { Icon, type IconName } from './Icon';
+import { Glyph, type IconName } from './Icon';
 import { Text } from './Text';
 
 /** Iniciais como no web: a primeira letra do primeiro e do último nome; "EU" para a própria pessoa e "?" sem nome. */
@@ -53,9 +53,10 @@ export function Avatar({ name, me, size = 24, photo, tone = 'gray', icon }: Avat
       style={[styles.box, box, { backgroundColor: soft ? colors.primary100 : colors.avatar }]}
     >
       {icon ? (
-        <Icon
+        <Glyph
           name={icon}
-          size={Math.round(size * 0.58)}
+          size={Math.round(size * 0.62)}
+          stroke={size < 32 ? 1.5 : undefined}
           color={soft ? colors.primaryPressed : colors.avatarText}
         />
       ) : (

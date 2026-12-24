@@ -2,43 +2,24 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError, errorMessage, isOffline } from '@/lib/errors';
-import { alpha, colors, radius, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 import { Button, type ButtonVariant } from './Button';
 import { Icon, type IconName } from './Icon';
 import { Illustration, type IllustrationName } from './Illustration';
+import type { MenuContent } from './Menu';
 import { Text } from './Text';
 
 type BannerTone = 'info' | 'success' | 'warning' | 'danger' | 'gray';
 
-const BANNER: Record<BannerTone, { background: string; border: string; icon: IconName; color: string }> = {
-  info: {
-    background: alpha(colors.primary, 0.09),
-    border: alpha(colors.primary, 0.3),
-    icon: 'info-circle',
-    color: colors.primary,
-  },
-  success: {
-    background: alpha(colors.success, 0.09),
-    border: alpha(colors.success, 0.35),
-    icon: 'check-circle',
-    color: colors.success,
-  },
-  warning: {
-    background: alpha(colors.warningSoft, 0.8),
-    border: alpha(colors.warning, 0.4),
-    icon: 'exclamation-triangle',
-    color: colors.warning,
-  },
-  danger: {
-    background: alpha(colors.danger, 0.08),
-    border: alpha(colors.danger, 0.35),
-    icon: 'exclamation-circle',
-    color: colors.danger,
-  },
-  gray: { background: colors.neutral, border: colors.border, icon: 'info-circle', color: colors.muted },
+const BANNER: Record<BannerTone, { background: string; icon: IconName; color: string }> = {
+  info: { background: colors.primary100, icon: 'info-circle', color: colors.primary },
+  success: { background: colors.successSoft, icon: 'check-circle', color: colors.success },
+  warning: { background: colors.warningSoft, icon: 'exclamation-triangle', color: colors.warning },
+  danger: { background: colors.dangerSoft, icon: 'exclamation-circle', color: colors.danger },
+  gray: { background: colors.neutral, icon: 'info-circle', color: colors.muted },
 };
 
-/** Aviso dentro da tela, com ação opcional. */
+/** Aviso dentro da tela, com ação opcional: um bloco na cor do assunto, sem contorno. */
 export function Banner({
   tone = 'info',
   title,
@@ -54,9 +35,9 @@ export function Banner({
   return (
     <View
       accessibilityRole={tone === 'danger' ? 'alert' : undefined}
-      style={[styles.banner, { backgroundColor: look.background, borderColor: look.border }]}
+      style={[styles.banner, { backgroundColor: look.background }]}
     >
-      <Icon name={look.icon} size={20} color={look.color} />
+      <Icon name={look.icon} color={look.color} />
       <View style={styles.bannerText}>
         {!!title && (
           <Text variant="strong" tone={tone === 'danger' ? 'danger' : 'default'}>
@@ -83,8 +64,9 @@ export interface EmptyStateProps {
   title: string;
   description?: string;
   illustration?: IllustrationName;
-  action?: { label: string; onPress: () => void };
-  /** Dentro de um cartão: desenho e respiros menores. */
+  /** Com `menu`, o botão abre a lista suspensa do iPhone. */
+  action?: { label: string; onPress?: () => void; menu?: MenuContent };
+  /** Dentro de um bloco: desenho e respiros menores. */
   compact?: boolean;
 }
 
@@ -93,16 +75,16 @@ export function EmptyState({ title, description, illustration = 'empty', action,
     <View style={[styles.state, compact && styles.stateCompact]}>
       <Illustration name={illustration} size={compact ? 'compact' : 'full'} />
       <View style={styles.stateText}>
-        <Text variant="headingMedium" align="center" accessibilityRole="header">
+        <Text variant="heading" align="center" accessibilityRole="header">
           {title}
         </Text>
         {!!description && (
-          <Text variant="support" tone="muted" align="center">
+          <Text tone="muted" align="center">
             {description}
           </Text>
         )}
       </View>
-      {action && <Button title={action.label} onPress={action.onPress} />}
+      {action && <Button title={action.label} onPress={action.onPress} menu={action.menu} />}
     </View>
   );
 }
@@ -155,10 +137,10 @@ export function ErrorState({
     <View style={[styles.state, compact && styles.stateCompact]}>
       <Illustration name="error" size={compact ? 'compact' : 'full'} />
       <View style={styles.stateText}>
-        <Text variant="headingMedium" align="center" accessibilityRole="header">
+        <Text variant="heading" align="center" accessibilityRole="header">
           {title}
         </Text>
-        <Text variant="support" tone="muted" align="center">
+        <Text tone="muted" align="center">
           {errorMessage(error)}
         </Text>
         {error instanceof ApiError && !!error.requestId && (
@@ -206,7 +188,6 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    borderWidth: 1,
     borderRadius: radius.card,
     borderCurve: 'continuous',
   },

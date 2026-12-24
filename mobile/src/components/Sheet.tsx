@@ -16,7 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { colors, radius, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
-import { IconButton } from './Button';
+import { GlassBackdrop } from './Glass';
+import { SurfaceOf } from './Surface';
 import { Text } from './Text';
 
 export interface SheetProps {
@@ -32,7 +33,7 @@ export interface SheetProps {
   action?: ReactNode;
   /** Ocupa quase a tela toda, para listas e buscas. Sem isso, a altura acompanha o conteúdo. */
   tall?: boolean;
-  /** Impede fechar pelo gesto, pelo fundo e pelo X (ex.: enquanto salva). */
+  /** Impede fechar pelo gesto e pelo fundo (ex.: enquanto salva). */
   locked?: boolean;
   /** Depois que a folha saiu da tela: o iPhone não abre uma tela em folha enquanto esta ainda está aberta. */
   onClosed?: () => void;
@@ -46,8 +47,9 @@ export const closeSheets = () => openSheets.forEach((close) => close());
 const CLOSE = { duration: 200, easing: Easing.in(Easing.ease), reduceMotion: ReduceMotion.System };
 
 /**
- * Folha que sobe do fim da tela: filtros, escolhas e formulários curtos. Fecha arrastando para baixo, tocando fora ou no
- * X. Fica acima de qualquer tela, inclusive de formulários abertos em folha.
+ * Folha de vidro que sobe do fim da tela, encostada nas laterais e embaixo: filtros, escolhas e formulários curtos. Fecha arrastando para baixo ou tocando fora, sem
+ * botão no cabeçalho; no VoiceOver, pelo puxador ou pelo gesto de voltar. Fica acima de qualquer tela, inclusive de
+ * formulários abertos em folha.
  */
 export function Sheet({
   open,
@@ -135,31 +137,19 @@ export function Sheet({
           </Animated.View>
           <KeyboardAvoidingView
             behavior="padding"
-            style={[styles.host, !tall && styles.inset, { paddingTop: insets.top }]}
+            style={[styles.host, { paddingTop: insets.top }]}
             pointerEvents="box-none"
           >
-            <SheetSurface animated={surface} pan={pan} maxHeight={height * 0.9} tall={tall}>
+            <SheetSurface animated={surface} pan={pan} maxHeight={height * 0.9} tall={tall} onClose={close}>
               {title !== undefined && (
                 <View style={styles.header}>
                   <View style={styles.titles}>
-                    <Text variant="bar" accessibilityRole="header" numberOfLines={2}>
+                    <Text variant="heading" accessibilityRole="header" numberOfLines={2}>
                       {title}
                     </Text>
-                    {!!description && (
-                      <Text variant="support" tone="muted">
-                        {description}
-                      </Text>
-                    )}
+                    {!!description && <Text tone="muted">{description}</Text>}
                   </View>
                   {action}
-                  <IconButton
-                    icon="times"
-                    label="Fechar"
-                    size={32}
-                    iconSize={16}
-                    disabled={locked}
-                    onPress={onClose}
-                  />
                 </View>
               )}
               <View style={[styles.body, tall && styles.fill]}>{children}</View>
@@ -177,33 +167,42 @@ function SheetSurface({
   pan,
   maxHeight,
   tall,
+  onClose,
   children,
 }: {
   animated: ReturnType<typeof useAnimatedStyle>;
   pan: ReturnType<typeof Gesture.Pan>;
   maxHeight: number;
   tall?: boolean;
+  /** Ausente na folha travada. */
+  onClose?: () => void;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <Animated.View
       accessibilityViewIsModal
+      onAccessibilityEscape={onClose}
       style={[
         styles.surface,
-        { maxHeight },
-        tall
-          ? [styles.full, { height: maxHeight, paddingBottom: Math.max(insets.bottom, space.lg) }]
-          : [styles.loose, { marginBottom: Math.max(insets.bottom - space.lg, space.sm) }],
+        { maxHeight, paddingBottom: Math.max(insets.bottom, space.lg) },
+        tall && { height: maxHeight },
         animated,
       ]}
     >
+      <GlassBackdrop style={styles.glass} />
       <GestureDetector gesture={pan}>
-        <View style={styles.grabberArea}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Fechar"
+          disabled={!onClose}
+          onPress={onClose}
+          style={styles.grabberArea}
+        >
           <View style={styles.grabber} />
-        </View>
+        </Pressable>
       </GestureDetector>
-      {children}
+      <SurfaceOf value="glass">{children}</SurfaceOf>
     </Animated.View>
   );
 }
@@ -212,29 +211,25 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   backdrop: { backgroundColor: colors.overlay },
   host: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-  inset: { paddingHorizontal: space.sm },
   surface: {
     // Com o teclado aberto, a folha encolhe: sem isso, o título e a pesquisa sairiam pelo alto da tela.
     flexShrink: 1,
     width: '100%',
     maxWidth: size.content,
-    backgroundColor: colors.background,
-    borderCurve: 'continuous',
   },
-  full: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
-  // Folha curta: solta das bordas, como as do iOS.
-  loose: { overflow: 'hidden', paddingBottom: space.lg, borderRadius: radius.sheet },
+  // Desce além do fim da tela: a mola que sobe a folha e o canto do teclado não deixam uma fresta embaixo dela.
+  glass: { bottom: -radius.sheet * 2, borderRadius: radius.sheet, borderCurve: 'continuous' },
   grabberArea: { alignItems: 'center', paddingTop: space.sm, paddingBottom: space.sm },
-  grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.border },
+  grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.inactive },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.lg,
     paddingTop: space.xs,
     paddingBottom: space.md,
   },
-  titles: { flex: 1, gap: space.xs, paddingTop: 5 },
+  titles: { flex: 1, gap: space.xs },
   body: { flexShrink: 1 },
   footer: {
     flexDirection: 'row',

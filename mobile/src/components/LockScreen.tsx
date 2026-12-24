@@ -81,7 +81,7 @@ function Cover({
             block
             onPress={onUnlock}
           />
-          <Button title="Sair da conta" variant="link" onPress={onLeave} />
+          <Button title="Sair da conta" variant="neutral" hug onPress={onLeave} />
         </View>
       )}
     </View>

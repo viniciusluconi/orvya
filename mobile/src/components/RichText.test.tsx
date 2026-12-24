@@ -12,7 +12,7 @@ afterEach(() => jest.clearAllMocks());
 
 test('desenha parágrafos com 12 entre eles e ignora os vazios', async () => {
   await render(<RichTextView html="<p>a</p><p></p><p>b</p><p><br></p>" />);
-  expect(screen.getByText('a')).toHaveStyle({ fontSize: 15, lineHeight: 23, color: colors.text });
+  expect(screen.getByText('a')).toHaveStyle({ fontSize: 15, lineHeight: 20, color: colors.text });
   const [first, second, blank] = screen.root!.children as (typeof screen.root)[];
   expect(first).not.toHaveStyle({ marginTop: 12 });
   expect(second).toHaveStyle({ marginTop: 12 });
@@ -36,7 +36,7 @@ test('aplica negrito, itálico, sublinhado, riscado, cores, código e marca-text
   expect(screen.getByText('ambos')).toHaveStyle({ ...fonts.semibold, fontStyle: 'italic' });
   expect(screen.getByText('riscado')).toHaveStyle({ textDecorationLine: 'underline line-through' });
   expect(screen.getByText('cor')).toHaveStyle({ color: '#ff0000' });
-  expect(screen.getByText('código')).toHaveStyle({ backgroundColor: colors.neutral, fontSize: 13.5 });
+  expect(screen.getByText('código')).toHaveStyle({ backgroundColor: colors.neutral, fontSize: 13 });
   expect(screen.getByText('marca')).toHaveStyle({ backgroundColor: colors.warningSoft });
   expect(screen.getByText('verde')).toHaveStyle({ backgroundColor: '#00ff00' });
 });
@@ -54,7 +54,7 @@ test('títulos, alinhamento, citação e listas', async () => {
   expect(screen.getByText('Título')).toHaveStyle({
     ...fonts.semibold,
     fontSize: 20,
-    lineHeight: 27.5,
+    lineHeight: 26,
   });
   expect(screen.getByText('citação')).toHaveStyle({ fontStyle: 'italic', color: colors.muted });
   expect(screen.getByText('•')).toBeTruthy();

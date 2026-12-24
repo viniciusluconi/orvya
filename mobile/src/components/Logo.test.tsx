@@ -34,10 +34,8 @@ test('a marca do Google é a do web', () => {
   );
 });
 
-test('o Assistente usa o degradê da marca, ou a cor pedida', async () => {
+test('o símbolo do Assistente tem o degradê da marca e só a cabeça, sem os brilhos', async () => {
   await render(<AssistantSymbol />);
   expect(drawn()).toContain('RNSVGLinearGradient');
-  expect(drawn().match(/"type":"RNSVGPath"/g)).toHaveLength(4);
-  await screen.rerender(<AssistantSymbol color="white" />);
-  expect(drawn()).not.toContain('RNSVGLinearGradient');
+  expect(drawn().match(/"type":"RNSVGPath"/g)).toHaveLength(2);
 });

@@ -7,12 +7,13 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, hairline, radius, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Skeleton } from './Loading';
+import { Block, blockShape, Divider, useFill } from './Surface';
 import { Text } from './Text';
 
-/** Cartão do web: branco, contorno fino, cantos de 12 e respiro de 20. */
+/** Bloco com título: branco sobre o cinza da tela, sem contorno. */
 export function Card({
   title,
   icon,
@@ -20,7 +21,6 @@ export function Card({
   action,
   children,
   flush,
-  compact,
   style,
 }: {
   title?: string;
@@ -32,34 +32,26 @@ export function Card({
   children?: ReactNode;
   /** Conteúdo encostado nas laterais, para linhas que vão de ponta a ponta. */
   flush?: boolean;
-  compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const inset = compact ? space.lg : space.xl;
   return (
-    <View style={[styles.card, { paddingVertical: inset, gap: compact ? space.md : space.lg }, style]}>
+    <Block style={[styles.card, style]}>
       {(title || action) && (
-        <View style={[styles.header, { paddingHorizontal: inset }]}>
-          {icon && <Icon name={icon} size={20} color={colors.muted} />}
+        <View style={styles.header}>
+          {icon && <Icon name={icon} color={colors.muted} style={styles.icon} />}
           <View style={styles.titles}>
             {!!title && (
               <Text variant="heading" accessibilityRole="header">
                 {title}
               </Text>
             )}
-            {!!meta && (
-              <Text variant="support" tone="muted">
-                {meta}
-              </Text>
-            )}
+            {!!meta && <Text tone="muted">{meta}</Text>}
           </View>
           {action && <View style={styles.action}>{action}</View>}
         </View>
       )}
-      {children !== undefined && (
-        <View style={flush ? undefined : { paddingHorizontal: inset }}>{children}</View>
-      )}
-    </View>
+      {children !== undefined && <View style={!flush && styles.inset}>{children}</View>}
+    </Block>
   );
 }
 
@@ -90,6 +82,7 @@ export function Kpi({
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const fill = useFill();
   const spoken = accessibilityLabel ?? `${label}: ${value}${hint ? `, ${hint}` : ''}`;
   const bar = {
     default: colors.primary,
@@ -100,17 +93,10 @@ export function Kpi({
   const content = (
     <>
       <View style={styles.kpiLabel}>
-        <Text
-          variant="support"
-          tone="muted"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          style={styles.fill}
-        >
+        <Text tone="muted" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.fill}>
           {label}
         </Text>
-        {onPress && arrow && <Icon name="angle-right" size={18} color={colors.muted} />}
+        {onPress && arrow && <Icon name="angle-right" size="small" color={colors.subtle} />}
       </View>
       {loading ? (
         <Skeleton width={96} height={28} />
@@ -135,7 +121,7 @@ export function Kpi({
   );
   if (!onPress)
     return (
-      <View accessible accessibilityLabel={spoken} style={[styles.card, styles.kpi, style]}>
+      <View accessible accessibilityLabel={spoken} style={[styles.kpi, { backgroundColor: fill }, style]}>
         {content}
       </View>
     );
@@ -145,9 +131,8 @@ export function Kpi({
       accessibilityLabel={spoken}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.card,
         styles.kpi,
-        pressed && { backgroundColor: colors.pressed },
+        { backgroundColor: pressed ? colors.neutralPressed : fill },
         style,
       ]}
     >
@@ -194,6 +179,8 @@ export function ProgressBar({ value, color = colors.primary }: { value: number; 
   );
 }
 
+export { Divider };
+
 export interface Detail {
   label: string;
   /** Texto ou conteúdo próprio; vazio aparece como "—". */
@@ -231,11 +218,16 @@ export function Details({ items, inline }: { items: Detail[]; inline?: boolean }
   );
 }
 
-export function Divider({ inset = 0 }: { inset?: number }) {
-  return <View style={[styles.divider, { marginLeft: inset }]} />;
+/** Dados de um registro num bloco, um por linha. As linhas já têm o respiro delas: o bloco só completa o do alto e o do fim. */
+export function DetailsCard({ title, items }: { title?: string; items: Detail[] }) {
+  return (
+    <Card title={title} style={title ? styles.titled : styles.rows}>
+      <Details inline items={items} />
+    </Card>
+  );
 }
 
-/** Título de seção entre cartões ou linhas, com ação opcional. */
+/** Título de seção entre blocos ou linhas, com ação opcional. */
 export function SectionTitle({
   title,
   action,
@@ -261,18 +253,14 @@ const KPI_WIDTH = 156;
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    backgroundColor: colors.background,
-    overflow: 'hidden',
-  },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  card: { paddingVertical: space.lg, gap: space.md },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingHorizontal: space.lg },
+  icon: { marginTop: 1 },
   titles: { flex: 1, gap: 2 },
-  action: { marginVertical: -7 },
-  kpi: { padding: space.lg, gap: space.xs },
+  // Mais altos que o título, os botões entram no respiro do bloco, que não muda de altura.
+  action: { marginVertical: -5 },
+  inset: { paddingHorizontal: space.lg },
+  kpi: { ...blockShape, padding: space.lg, gap: space.xs },
   kpiLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   track: {
     height: 4,
@@ -282,10 +270,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   bar: { height: 4, borderRadius: 2 },
+  rows: { paddingVertical: space.xs },
+  titled: { gap: space.xs, paddingBottom: space.xs },
   details: { gap: space.md },
   detail: { gap: space.xs },
-  detailInline: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 10 },
+  detailInline: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 11 },
   detailLabel: { flexShrink: 0, maxWidth: '50%' },
-  divider: { height: hairline, backgroundColor: colors.border },
-  section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 38 },
+  section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.control },
 });

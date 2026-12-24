@@ -20,6 +20,10 @@ module.exports = defineConfig([
           message: 'Use as cores de @/theme (packages/tokens).',
         },
         {
+          selector: 'Property[key.name=/^(?:fontSize|lineHeight|fontWeight)$/] > Literal',
+          message: 'Use um papel de texto de @/theme: `variant` do Text ou `typography`.',
+        },
+        {
           selector:
             'MemberExpression[property.name=/^(?:toReversed|toSorted|toSpliced|ListFormat|RelativeTimeFormat|PluralRules|Segmenter)$/], CallExpression[callee.name="structuredClone"], MemberExpression[object.name=/^(?:Object|Map)$/][property.name="groupBy"]',
           message: 'O motor de JavaScript do iPhone pode não ter este recurso: use o equivalente antigo.',

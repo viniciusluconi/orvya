@@ -1,9 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
-  ActionSheetIOS,
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -25,6 +23,8 @@ import { haptics } from '@/lib/haptics';
 import { colors, radius, size as sizes, space } from '@/theme';
 import { Button, IconButton } from './Button';
 import { Icon, type IconName } from './Icon';
+import type { MenuContent, MenuIcon } from './Menu';
+import { useFill } from './Surface';
 import { Text } from './Text';
 
 const EXTENSION_ICON: Record<string, IconName> = {
@@ -58,7 +58,8 @@ export interface AttachmentRowProps {
   onRemove?: () => void;
   /** Nome da ação de tirar o arquivo, lido pelo VoiceOver; "Excluir {nome}" quando ele sai do servidor. */
   removeLabel?: string;
-  onMenu?: () => void;
+  /** Outras ações do arquivo, no "…". */
+  menu?: MenuContent;
   /** Baixando, enviando ou excluindo: gira no lugar do ícone e trava os toques. */
   loading?: boolean;
   trailing?: ReactNode;
@@ -74,7 +75,7 @@ export function AttachmentRow({
   onPress,
   onRemove,
   removeLabel = `Remover ${name}`,
-  onMenu,
+  menu,
   loading,
   trailing,
   style,
@@ -96,7 +97,7 @@ export function AttachmentRow({
         {loading ? (
           <ActivityIndicator size="small" color={colors.muted} style={styles.spinner} />
         ) : (
-          <Icon name={fileIcon(name, mime)} size={20} color={colors.muted} />
+          <Icon name={fileIcon(name, mime)} color={colors.muted} />
         )}
         <View style={styles.texts}>
           <Text numberOfLines={2}>{name}</Text>
@@ -109,16 +110,10 @@ export function AttachmentRow({
       </Pressable>
       {trailing}
       {onRemove && (
-        <IconButton
-          icon="trash-alt"
-          label={removeLabel}
-          iconSize={18}
-          disabled={loading}
-          onPress={onRemove}
-        />
+        <IconButton icon="trash-alt" label={removeLabel} small disabled={loading} onPress={onRemove} />
       )}
-      {onMenu && (
-        <IconButton icon="ellipsis-h" label={`Mais ações de ${name}`} disabled={loading} onPress={onMenu} />
+      {menu && (
+        <IconButton icon="ellipsis-h" label={`Mais ações de ${name}`} small disabled={loading} menu={menu} />
       )}
     </View>
   );
@@ -137,6 +132,7 @@ export function PickedFiles({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const fill = useFill();
   if (!files.length) return null;
   return (
     <View style={[styles.list, style]}>
@@ -147,18 +143,19 @@ export function PickedFiles({
           size={file.size}
           mime={file.mime}
           onRemove={disabled ? undefined : () => onRemove(file)}
-          style={styles.framed}
+          style={[styles.framed, { backgroundColor: fill }]}
         />
       ))}
     </View>
   );
 }
 
-type Source = 'files' | 'photos' | 'camera';
-const SOURCES: { source: Source; label: string }[] = [
-  { source: 'files', label: 'Arquivos' },
-  { source: 'photos', label: 'Fotos' },
-  { source: 'camera', label: 'Câmera' },
+export type Source = 'camera' | 'photos' | 'files';
+/** De onde vem um arquivo: a mesma lista, na mesma ordem, em todo botão que anexa. */
+export const SOURCES: { source: Source; label: string; icon: MenuIcon }[] = [
+  { source: 'camera', label: 'Câmera', icon: 'camera' },
+  { source: 'photos', label: 'Fotos', icon: 'file-image' },
+  { source: 'files', label: 'Arquivos', icon: 'file-alt' },
 ];
 const FAILURES: Record<Source, string> = {
   files: 'Não foi possível abrir o arquivo escolhido. Tente de novo.',
@@ -188,8 +185,8 @@ export interface AddFileButtonProps extends Omit<FileLimits, 'current'> {
   /** Arquivos já escolhidos nesta tela, para os limites e a repetição. */
   current?: PickedFile[];
   label?: string;
-  /** `box`, a caixa tracejada dos formulários; `link`, o texto azul (ex.: "Adicionar anexo"). */
-  variant?: 'box' | 'link';
+  /** `box`, o botão largo dos formulários; `small`, do tamanho do texto (ex.: "Adicionar anexo"). */
+  variant?: 'box' | 'small';
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -235,39 +232,23 @@ export function AddFileButton({
     if (result.accepted.length) onPick(result.accepted);
   };
 
-  const choose = () => {
-    // Formatos que não incluem imagens e a prévia no navegador vão direto aos arquivos.
-    if (Platform.OS !== 'ios' || !acceptsPhotos(accept)) {
-      void pick('files');
-      return;
-    }
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        options: [...SOURCES.map((item) => item.label), 'Cancelar'],
-        cancelButtonIndex: SOURCES.length,
-        tintColor: colors.primary,
-        userInterfaceStyle: 'light',
-      },
-      (index) => {
-        const option = SOURCES[index];
-        if (!option) return;
-        haptics.selection();
-        void pick(option.source);
-      },
-    );
+  // Formatos que não incluem imagens vão direto aos arquivos.
+  const sources = acceptsPhotos(accept) && {
+    actions: SOURCES.map(({ source, ...option }) => ({ ...option, onPress: () => void pick(source) })),
   };
 
   return (
     <View style={style}>
       <Button
         title={label}
-        variant={variant === 'link' ? 'link' : 'neutral'}
-        size={variant === 'link' ? 'md' : 'lg'}
-        icon={variant === 'link' ? 'paperclip' : 'file-upload'}
+        variant="neutral"
+        size={variant === 'small' ? 'md' : 'lg'}
+        icon="paperclip"
         loading={busy}
         disabled={disabled}
-        onPress={choose}
-        style={variant === 'link' && styles.link}
+        menu={sources || undefined}
+        onPress={() => void pick('files')}
+        style={variant === 'small' && styles.small}
       />
       {messages.length > 0 && (
         <View style={styles.messages}>
@@ -296,27 +277,7 @@ const styles = StyleSheet.create({
   spinner: { width: 20, height: 20 },
   texts: { flex: 1 },
   list: { gap: space.sm },
-  framed: {
-    paddingLeft: space.md,
-    paddingRight: space.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.control,
-  },
-  box: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.md,
-    minHeight: 52,
-    padding: space.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.border,
-    borderRadius: radius.card,
-  },
-  boxLabel: { flex: 1 },
-  link: { alignSelf: 'flex-start' },
-  disabled: { opacity: 0.5 },
+  framed: { paddingLeft: space.md, paddingRight: space.sm, borderRadius: radius.control },
+  small: { alignSelf: 'flex-start' },
   messages: { gap: space.xs, paddingTop: space.sm },
 });

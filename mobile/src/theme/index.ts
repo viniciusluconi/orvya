@@ -3,7 +3,8 @@ import { tokenValues as token } from '@orvya/tokens';
 import type { ActivityType } from '@orvya/shared';
 
 /**
- * Tema do app: cores e medidas de packages/tokens, na largura de um celular, com a fonte e os cantos do iOS. Só o tema claro, como no web.
+ * Tema do app: cores e medidas de packages/tokens, na largura de um celular, com a fonte, os cantos e as superfícies do
+ * iOS. Só o tema claro, como no web. As regras de uso (qual fundo, qual ícone, qual tamanho) estão em VISUAL.md.
  */
 
 /** Cor com transparência, a partir de um token em hexadecimal. */
@@ -14,18 +15,22 @@ export function alpha(hex: string, opacity: number): string {
 
 const ink = token['identity-text'];
 const white = token['identity-primary-foreground'];
+const black = token['identity-overlay'];
 
 /**
- * Papéis de cor. Onde o web em uso difere do arquivo de tokens (raio dos cartões, borda dos campos, azul dos links), vale
- * o que a pessoa vê no web; o teste do tema fixa esses valores.
+ * Papéis de cor. Onde o web em uso difere do arquivo de tokens (azul dos links), vale o que a pessoa vê no web; o teste do
+ * tema fixa esses valores.
  */
 export const colors = {
+  /** Fundo do app: listas, formulários, conversa, barras, folhas e os blocos das telas em blocos. */
   background: white,
+  /** Atrás dos blocos brancos: o cinza dos Ajustes do iPhone (`systemGroupedBackground`), que dispensa o contorno. */
+  grouped: '#F2F2F7',
   text: ink,
-  /** Texto de apoio, rótulos, dicas de campo e ícones em repouso. */
+  /** Texto de apoio, rótulos, dicas de campo e ícones que só informam. */
   muted: token['identity-graphite'],
-  /** Ícones dos botões só de ícone e números dos contadores. */
-  icon: token['identity-neutral-700'],
+  /** Preto dos botões sem cor: o ícone e o texto de todos eles, do cabeçalho à barra de abas. */
+  action: black,
   subtle: token['identity-neutral-500'],
   inverse: white,
   /** Preto da marca: o dia de hoje no calendário e a audiência. */
@@ -33,31 +38,33 @@ export const colors = {
 
   primary: token['identity-primary'],
   primaryPressed: token['identity-primary-700'],
+  /** Texto pequeno sobre o azul claro, com contraste de leitura. */
+  primaryText: token['identity-captain-800'],
   primarySoft: token['identity-primary-50'],
   primary100: token['identity-primary-100'],
   primary200: token['identity-primary-200'],
 
-  /** Botões neutros, abas em pílula, fundos discretos e linha selecionada. */
-  neutral: token['identity-line-subtle'],
+  /** Preenchimento discreto, que serve ao branco e ao cinza: trilhos, controles, linha selecionada. */
+  neutral: alpha(ink, 0.07),
   neutralPressed: alpha(ink, 0.14),
-  /** Linha, item de menu ou cartão pressionado. */
+  /** Linha, item de menu ou bloco pressionado. */
   pressed: alpha(ink, 0.06),
-  border: token['identity-line'],
-  field: alpha(ink, 0.04),
-  /** Fundo do menu lateral. */
-  menu: token['identity-field'],
-  fieldBorder: alpha(ink, 0.09),
-  search: alpha(ink, 0.06),
-  searchBorder: alpha(ink, 0.4),
-  tabCount: alpha(ink, 0.09),
-  tabCountActive: alpha(ink, 0.14),
-  overlay: alpha(token['identity-overlay'], 0.32),
+  /** Linhas finas entre itens, bem claras: separam sem riscar a tela, no branco e no cinza. Blocos não têm contorno. */
+  border: alpha(ink, 0.08),
+  /** Preenchimento do que está desligado ou encerrado e do puxador das folhas. */
+  inactive: token['identity-line'],
+  /** Contorno dos controles de marcar. */
+  control: token['identity-neutral-500'],
+  /** Escurece a tela atrás de uma folha: pouco, para o vidro dela continuar claro. */
+  overlay: alpha(black, 0.2),
   /** Cobre a tela ao lado do menu aberto. */
-  dim: alpha(token['identity-overlay'], 0.14),
-  /** Contorno do vidro onde o sistema não o desenha. */
-  glassEdge: alpha(ink, 0.08),
+  dim: alpha(black, 0.14),
+  /** Tom branco dos vidros: clareia sem tirar a transparência. */
+  glass: alpha(white, 0.6),
+  /** Fio de luz do vidro onde o sistema não o desenha. */
+  glassEdge: alpha(black, 0.06),
   /** Marca da aba atual, dentro da barra de vidro. */
-  glassMark: alpha(ink, 0.08),
+  glassMark: alpha(black, 0.07),
 
   success: token['identity-success'],
   successSoft: token['identity-success-soft'],
@@ -72,7 +79,6 @@ export const colors = {
   avatar: token['identity-neutral-200'],
   avatarText: token['identity-neutral-700'],
   priority: token['identity-priority-gold'],
-  switchOff: token['identity-neutral-500'],
 } as const;
 
 /** Séries dos gráficos, na ordem do web. */
@@ -114,86 +120,101 @@ export const space = {
   xxl: px(token['space-7']), // 24
 } as const;
 
-/**
- * Cantos do app. As etiquetas seguem o web; campos, cartões e folhas são mais redondos do que lá, para conversar com as
- * superfícies de vidro do iOS.
- */
+/** Cantos do app, contínuos como os do iOS. */
 export const radius = {
-  badge: px(token['identity-radius-badge']),
-  /** Etiquetas cinza, azuis e vermelhas e chips. */
-  chip: 6,
+  /** Etiquetas e chips. */
+  badge: 6,
+  /** Campos e o que fica dentro de um bloco. */
   control: 12,
-  card: 16,
-  /** Avisos e a caixa de mensagem do Assistente. */
-  panel: 22,
+  /** Blocos, avisos e a caixa de mensagem. */
+  card: 22,
   sheet: 34,
   pill: 999,
 } as const;
 
 export const size = {
-  /** Altura dos campos e botões, como no web; a área de toque chega a 44 com `hitSlop`. */
-  control: px(token['control-h-md']), // 38
-  button: 44,
+  /** Botões, pesquisa, seletor e botões só de ícone; a área de toque chega a 44 com `hitSlop`. */
+  control: 40,
+  /** Botões e etiquetas dentro de um bloco. */
+  small: 32,
+  /** Campos, linhas, abas e botões do cabeçalho. */
   touch: 44,
+  /** A ação da tela. */
+  large: 50,
   /** Largura máxima do conteúdo no iPad. */
   content: 720,
 } as const;
+
+/** Ícones: um tamanho por papel, no app inteiro. Quem usa escolhe o papel, nunca um número. */
+export const iconSize = {
+  /** Cabeçalho, barra de abas e botões só de ícone. */
+  button: 24,
+  /** Ao lado de um texto: botões, menus, títulos de bloco e avisos. */
+  text: 20,
+  /** Metadado de uma linha e a seta de abrir. */
+  small: 16,
+} as const;
+
+export type IconRole = keyof typeof iconSize;
+
+/** Espessura do traço dos ícones, em pontos: a mesma em todos os botões, qualquer que seja o tamanho do desenho. */
+export const iconStroke: Record<IconRole, number> = { button: 1.75, text: 1.75, small: 1.5 };
 
 export const hairline = StyleSheet.hairlineWidth;
 
 /** Sombra leve das superfícies que flutuam sobre a tela, como a barra de abas: separa sem pesar. */
 export const glassShadow = {
-  boxShadow: `0px 8px 24px ${alpha(token['identity-overlay'], 0.1)}, 0px 1px 3px ${alpha(token['identity-overlay'], 0.06)}`,
+  boxShadow: `0px 8px 24px ${alpha(black, 0.08)}, 0px 1px 3px ${alpha(black, 0.05)}`,
 } as const;
 
 /** Sombra curta dos botões de vidro, que ficam no meio do conteúdo. */
 export const pillShadow = {
-  boxShadow: `0px 3px 10px ${alpha(token['identity-overlay'], 0.07)}, 0px 1px 2px ${alpha(token['identity-overlay'], 0.05)}`,
+  boxShadow: `0px 3px 10px ${alpha(black, 0.07)}, 0px 1px 2px ${alpha(black, 0.05)}`,
 } as const;
 
 /** Única sombra do web, das superfícies que flutuam: folhas, avisos e menus. */
 export const floatingShadow = {
-  boxShadow: `0px 4px 6px -1px ${alpha(token['identity-overlay'], 0.1)}, 0px 2px 4px -2px ${alpha(token['identity-overlay'], 0.1)}`,
+  boxShadow: `0px 4px 6px -1px ${alpha(black, 0.1)}, 0px 2px 4px -2px ${alpha(black, 0.1)}`,
 } as const;
 
 /**
  * SF Pro, a fonte do próprio iPhone, pedida pelo peso: o sistema escolhe o desenho e o espaço entre as letras de cada
- * tamanho. Os pesos são os do web: 300, 400, 500 e 600, nunca 700.
+ * tamanho. Três pesos no app inteiro.
  */
 export const fonts = {
-  light: { fontWeight: '300' },
   regular: { fontWeight: '400' },
   medium: { fontWeight: '500' },
   semibold: { fontWeight: '600' },
 } as const satisfies Record<string, TextStyle>;
 
-/** Os papéis de texto do web nos tamanhos do iOS, que ocupam o mesmo espaço que a Inter ocupa lá. */
+/**
+ * Papéis de texto, nos tamanhos do iOS: 22, 20, 17, 15, 13 e 11, e nenhum outro. O texto escolhe o papel; tamanho solto numa
+ * tela o lint recusa.
+ */
 export const typography = {
-  /** Título de página. */
-  title: { ...fonts.regular, fontSize: 24, lineHeight: 32 },
-  /** Título do resumo de um registro (nome do processo, da pessoa). */
-  record: { ...fonts.medium, fontSize: 22, lineHeight: 30 },
-  /** Título de seção e números de destaque. */
-  section: { ...fonts.semibold, fontSize: 20, lineHeight: 28 },
-  /** Título de folha e de barra de navegação. */
-  bar: { ...fonts.semibold, fontSize: 17, lineHeight: 22 },
-  /** Título de cartão e de grupo de campos. */
-  heading: { ...fonts.semibold, fontSize: 17, lineHeight: 24 },
-  /** Título de estado vazio. */
-  headingMedium: { ...fonts.medium, fontSize: 17, lineHeight: 24 },
-  /** Texto digitado nos campos. */
+  /** Título das telas das abas, da entrada e do registro aberto (nome do processo, da pessoa). */
+  title: { ...fonts.semibold, fontSize: 22, lineHeight: 28 },
+  /** Números de destaque e título de seção. */
+  section: { ...fonts.semibold, fontSize: 20, lineHeight: 26 },
+  /** Título de bloco, de folha, de barra e de estado vazio. */
+  heading: { ...fonts.semibold, fontSize: 17, lineHeight: 22 },
+  /** Texto dos campos, das linhas de menu e dos botões grandes. */
   input: { ...fonts.regular, fontSize: 17, lineHeight: 22 },
-  body: { ...fonts.regular, fontSize: 15, lineHeight: 20 },
-  /** Texto de apoio: dica de campo, descrição de cartão, de diálogo e de estado vazio. */
-  support: { ...fonts.light, fontSize: 15, lineHeight: 20 },
   /** Texto longo para leitura (publicação, resposta do Assistente). */
-  reading: { ...fonts.regular, fontSize: 16, lineHeight: 24 },
+  reading: { ...fonts.regular, fontSize: 17, lineHeight: 25 },
+  body: { ...fonts.regular, fontSize: 15, lineHeight: 20 },
   medium: { ...fonts.medium, fontSize: 15, lineHeight: 20 },
   strong: { ...fonts.semibold, fontSize: 15, lineHeight: 20 },
   small: { ...fonts.regular, fontSize: 13, lineHeight: 18 },
   smallStrong: { ...fonts.semibold, fontSize: 13, lineHeight: 18 },
-  /** Etiquetas e contadores. */
-  tiny: { ...fonts.regular, fontSize: 11, lineHeight: 14 },
+  /** Etiquetas, contadores e nomes das abas de baixo. */
+  tiny: { ...fonts.medium, fontSize: 11, lineHeight: 14 },
 } satisfies Record<string, TextStyle>;
 
 export type TypographyVariant = keyof typeof typography;
+
+/** Só o tamanho de um papel, para o texto formatado, montado trecho a trecho. */
+export const measureOf = ({ fontSize, lineHeight }: { fontSize: number; lineHeight: number }) => ({
+  fontSize,
+  lineHeight,
+});

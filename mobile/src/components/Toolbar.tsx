@@ -24,12 +24,13 @@ export function FilterButton({
       height={size.control}
       accessibilityRole="button"
       accessibilityLabel={count ? `${label} (${count})` : label}
-      hitSlop={3}
       onPress={onPress}
       contentStyle={styles.filter}
     >
-      <Icon name="filter" size={16} />
-      <Text>{label}</Text>
+      <Icon name="filter" />
+      <Text variant="medium" style={styles.label}>
+        {label}
+      </Text>
       {count > 0 && (
         <View style={styles.count}>
           <Text variant="tiny" tone="inverse" maxFontSizeMultiplier={1}>
@@ -51,7 +52,7 @@ export interface AppliedFilter {
 export function SearchToolbar({
   term,
   onSearch,
-  placeholder,
+  searchLabel,
   filterCount,
   onFilter,
   applied = [],
@@ -59,7 +60,8 @@ export function SearchToolbar({
 }: {
   term?: string;
   onSearch?: (term: string) => void;
-  placeholder?: string;
+  /** O que se pesquisa, para o VoiceOver (ex.: "Pesquisar contatos"). */
+  searchLabel?: string;
   filterCount?: number;
   onFilter?: () => void;
   applied?: AppliedFilter[];
@@ -70,7 +72,7 @@ export function SearchToolbar({
     <View style={styles.toolbar}>
       <View style={styles.row}>
         {onSearch && (
-          <SearchField value={term ?? ''} onSearch={onSearch} placeholder={placeholder} style={styles.fill} />
+          <SearchField value={term ?? ''} onSearch={onSearch} label={searchLabel} style={styles.fill} />
         )}
         {onFilter && <FilterButton count={filterCount} onPress={onFilter} />}
         {children}
@@ -126,7 +128,9 @@ export function FilterSheet<F extends object>({
       open={open}
       onClose={onClose}
       title={title}
-      action={dirty && <Button title="Limpar" variant="link" size="sm" onPress={() => setDraft(cleared)} />}
+      action={
+        dirty && <Button title="Limpar" variant="neutral" size="sm" onPress={() => setDraft(cleared)} />
+      }
       footer={
         <>
           <Button title="Cancelar" variant="neutral" size="lg" style={styles.fill} onPress={onClose} />
@@ -153,14 +157,15 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   toolbar: { gap: space.sm + 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  filter: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.md + 2 },
+  filter: { flexDirection: 'row', gap: space.sm - 2, paddingHorizontal: space.md + 2 },
+  label: { color: colors.action },
   count: {
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: colors.primary,
   },
   // Sem cortar o que passa da faixa, a sombra do vidro aparece inteira.

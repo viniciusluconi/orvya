@@ -59,7 +59,7 @@ function Direct() {
 const save = () => fireEvent.press(screen.getByLabelText('Salvar'));
 
 test('sobe até o aviso a cada envio recusado, e não quando um dos campos é corrigido', async () => {
-  await openScreen('/cadastro', { cadastro: Form }, {}, { others: ['inicio'] });
+  await openScreen('/cadastro', { cadastro: Form }, {}, { others: ['agenda'] });
   await screen.findByLabelText('Nome');
   await save();
   expect(await screen.findByText('Informe o nome')).toBeTruthy();
@@ -81,7 +81,7 @@ test('sobe até o aviso a cada envio recusado, e não quando um dos campos é co
 test('a nova tentativa tira da tela o aviso da falha anterior', async () => {
   const failure = 'O tribunal não respondeu agora.';
   send.mockRejectedValueOnce(new ApiError(502, 'UPSTREAM_ERROR', failure)).mockResolvedValueOnce(false);
-  await openScreen('/cadastro', { cadastro: Direct }, {}, { others: ['inicio'] });
+  await openScreen('/cadastro', { cadastro: Direct }, {}, { others: ['agenda'] });
   await screen.findByText('Pronto para salvar');
   await save();
   expect(await screen.findByText(failure)).toBeTruthy();

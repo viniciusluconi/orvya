@@ -11,19 +11,17 @@ import {
 import { openBrowserAsync } from 'expo-web-browser';
 import { htmlToBlocks, type HtmlBlock, type TableCell, type TextBlock, type TextRun } from '@/lib/html';
 import { openAppLink } from '@/lib/links';
-import { colors, fonts, hairline, radius, space } from '@/theme';
+import { colors, fonts, hairline, measureOf, radius, space, typography } from '@/theme';
 import { Text } from './Text';
 
-/** Medidas do texto formatado no web (packages/ui/src/components/RichText.tsx). */
-const BODY = { fontSize: 15, lineHeight: 23 };
+const BODY = measureOf(typography.body);
 const HEADINGS = {
-  h1: { fontSize: 24, lineHeight: 30 },
-  h2: { fontSize: 20, lineHeight: 27.5 },
-  h3: { fontSize: 18, lineHeight: 28 },
+  h1: measureOf(typography.title),
+  h2: measureOf(typography.section),
+  h3: measureOf(typography.heading),
   h4: BODY,
-} as const;
+};
 const INDENT = space.xxl;
-const CODE_SCALE = 0.9;
 /** Até três colunas cabem na largura do celular; acima disso, a tabela rola para o lado. */
 const FITTING_COLUMNS = 3;
 const COLUMN_WIDTH = 140;
@@ -69,7 +67,7 @@ function runStyle(run: TextRun, base: Base): TextStyle {
   return {
     ...(bold ? fonts.semibold : fonts.regular),
     fontStyle: italic ? 'italic' : 'normal',
-    fontSize: run.code ? base.fontSize * CODE_SCALE : base.fontSize,
+    fontSize: run.code ? typography.small.fontSize : base.fontSize,
     lineHeight: base.lineHeight,
     color: run.color ?? (run.href ? colors.primary : base.color),
     ...(background && { backgroundColor: background }),
@@ -159,7 +157,7 @@ function Block({ block, base, top, ...shared }: Shared & { block: HtmlBlock; bas
           selectable={shared.selectable}
           accessibilityRole={heading && 'header'}
           style={[
-            { fontSize: own.fontSize, lineHeight: own.lineHeight },
+            measureOf(own),
             block.align && { textAlign: block.align },
             block.background && { backgroundColor: block.background },
             block.tag !== 'pre' && spacing,

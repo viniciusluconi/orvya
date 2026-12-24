@@ -104,7 +104,7 @@ function Panel({
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >
           <View style={[styles.pill, gloss(color)]}>
-            <Icon name={icon} size={18} color={colors.inverse} />
+            <Icon name={icon} color={colors.inverse} />
           </View>
           <Text variant="tiny" align="center" numberOfLines={2} maxFontSizeMultiplier={1.1}>
             {label}

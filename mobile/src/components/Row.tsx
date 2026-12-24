@@ -1,13 +1,19 @@
-import type { ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { haptics } from '@/lib/haptics';
-import { colors, hairline, size, space } from '@/theme';
+import { colors, hairline, iconSize, size, space } from '@/theme';
 import { Icon, type IconName } from './Icon';
+import { Menu, spokenActions, visibleActions, type MenuContent } from './Menu';
+import { Block, RowLine, useBackdrop, useInBlock } from './Surface';
 import { Text } from './Text';
+
+/** Diz às linhas que uma delas é a última do bloco, para ela não riscar a borda de baixo. */
+export const LastRow = createContext(false);
 
 export interface RowProps {
   onPress?: () => void;
-  onLongPress?: () => void;
+  /** Ações da linha: segurar o dedo abre o menu do iPhone, com a linha em destaque. */
+  menu?: MenuContent;
   /** Antes do texto: avatar, ícone ou caixa de marcar. */
   leading?: ReactNode;
   children: ReactNode;
@@ -27,54 +33,75 @@ export interface RowProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Linha de lista de ponta a ponta, com divisória fina, no lugar das tabelas do web. */
+/** Linha de lista de ponta a ponta, com a divisória fina e recuada do iPhone, no lugar das tabelas do web. */
 export function Row({
   onPress,
-  onLongPress,
+  menu,
   leading,
   children,
   trailing,
   selected,
   highlighted,
   last,
+  accessibilityActions = [],
   onAccessibilityAction,
   style,
   ...props
 }: RowProps) {
+  const closing = use(LastRow);
+  const inBlock = useInBlock();
   const look = [
     styles.row,
-    !last && styles.divided,
+    { backgroundColor: useBackdrop() },
     highlighted && { backgroundColor: colors.primarySoft },
     selected && { backgroundColor: colors.neutral },
   ];
   const content = (
     <>
       {leading}
-      <View style={styles.content}>{children}</View>
-      {trailing}
+      <View style={styles.body}>
+        <View style={styles.content}>{children}</View>
+        {trailing}
+        {!(last ?? closing) && (
+          <View pointerEvents="none" style={[styles.line, !inBlock && styles.lineToEdge]} />
+        )}
+      </View>
     </>
   );
+  const spoken = [...accessibilityActions, ...spokenActions(menu)];
   // Linha que só informa: como botão desligado, o VoiceOver a leria "indisponível" e não alcançaria os botões de dentro.
-  if (!onPress && !onLongPress && !onAccessibilityAction)
+  if (!onPress && !spoken.length)
     return (
       <View {...props} accessible={!!props.accessibilityLabel} style={[look, style]}>
         {content}
       </View>
     );
-  return (
+  const row = (
     <Pressable
       {...props}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ selected }}
+      accessibilityActions={spoken.length ? spoken : undefined}
       onAccessibilityAction={
-        onAccessibilityAction && ((event) => onAccessibilityAction(event.nativeEvent.actionName))
+        spoken.length
+          ? ({ nativeEvent: { actionName } }) => {
+              const action = menu && visibleActions(menu).find(({ label }) => label === actionName);
+              if (action) action.onPress();
+              else onAccessibilityAction?.(actionName);
+            }
+          : undefined
       }
       onPress={onPress}
-      onLongPress={onLongPress}
       style={({ pressed }) => [look, pressed && { backgroundColor: colors.pressed }, style]}
     >
       {content}
     </Pressable>
+  );
+  if (!menu) return row;
+  return (
+    <Menu menu={menu} trigger="hold">
+      {row}
+    </Menu>
   );
 }
 
@@ -130,7 +157,7 @@ export function RowMeta({
   const color = { muted: colors.muted, danger: colors.danger, default: colors.text }[tone];
   return (
     <View style={styles.meta}>
-      {icon && <Icon name={icon} size={12} color={color} />}
+      {icon && <Icon name={icon} size="small" color={color} />}
       <Text variant="small" style={{ color }} numberOfLines={1}>
         {children}
       </Text>
@@ -138,21 +165,35 @@ export function RowMeta({
   );
 }
 
-/** Grupo de linhas de menu ou de ajustes, num cartão só. */
-export function MenuGroup({ title, children }: { title?: string; children: ReactNode }) {
+/** Grupo de linhas de menu ou de ajustes, num bloco só, como nos Ajustes do iPhone. */
+export function MenuGroup({
+  title,
+  footer,
+  children,
+}: {
+  title?: string;
+  /** Explicação embaixo do bloco. */
+  footer?: string;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.group}>
       {!!title && (
-        <Text variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.groupTitle}>
+        <Text variant="strong" tone="muted" accessibilityRole="header" style={styles.aside}>
           {title}
         </Text>
       )}
-      <View style={styles.groupCard}>{children}</View>
+      <Block>{children}</Block>
+      {!!footer && (
+        <Text variant="small" tone="muted" style={styles.aside}>
+          {footer}
+        </Text>
+      )}
     </View>
   );
 }
 
-/** Linha de menu: ícone, texto, valor atual e a seta. */
+/** Linha de menu: ícone, texto, valor atual e a seta. Com `menu`, o toque abre a lista suspensa do iPhone. */
 export function MenuRow({
   icon,
   label,
@@ -165,6 +206,7 @@ export function MenuRow({
   last,
   hideArrow,
   onPress,
+  menu,
   testID,
 }: {
   icon?: IconName;
@@ -179,28 +221,20 @@ export function MenuRow({
   disabled?: boolean;
   last?: boolean;
   hideArrow?: boolean;
-  onPress: () => void;
+  onPress?: () => void;
+  menu?: MenuContent;
   testID?: string;
 }) {
   // Com rótulo próprio, o VoiceOver não lê os textos de dentro da linha: a descrição e o selo vão como valor dela.
   const details = [description, badgeLabel].filter(Boolean).join(', ');
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={value ? `${label}, ${value}` : label}
-      accessibilityValue={details ? { text: details } : undefined}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.menu,
-        !last && styles.divided,
-        pressed && { backgroundColor: colors.pressed },
-        disabled && styles.disabled,
-      ]}
-    >
-      {icon && <Icon name={icon} size={20} color={danger ? colors.danger : colors.muted} />}
+  const spoken = {
+    testID,
+    accessibilityLabel: value ? `${label}, ${value}` : label,
+    accessibilityValue: details ? { text: details } : undefined,
+  };
+  const content = (
+    <>
+      {icon && <Icon name={icon} color={danger ? colors.danger : colors.action} />}
       <View style={styles.menuText}>
         <Text variant="input" tone={danger ? 'danger' : 'default'} numberOfLines={2}>
           {label}
@@ -217,13 +251,43 @@ export function MenuRow({
         </Text>
       )}
       {badge}
-      {!hideArrow && !danger && <Icon name="angle-right" size={16} color={colors.subtle} />}
+      {!hideArrow && !danger && (
+        <Icon
+          name={menu ? 'angle-down' : 'angle-right'}
+          size="small"
+          color={menu ? colors.action : colors.subtle}
+        />
+      )}
+      {!last && <RowLine inset={icon ? space.lg + ICON_SPACE : space.lg} end={space.lg} />}
+    </>
+  );
+  if (menu)
+    return (
+      <Menu {...spoken} menu={menu} disabled={disabled} style={[styles.menu, disabled && styles.disabled]}>
+        {content}
+      </Menu>
+    );
+  return (
+    <Pressable
+      {...spoken}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.menu,
+        pressed && { backgroundColor: colors.pressed },
+        disabled && styles.disabled,
+      ]}
+    >
+      {content}
     </Pressable>
   );
 }
 
 /** Ajuste liga e desliga, com o texto à esquerda, como nos Ajustes do iPhone. */
 export function SwitchRow({
+  icon,
   label,
   description,
   value,
@@ -231,6 +295,7 @@ export function SwitchRow({
   disabled,
   last,
 }: {
+  icon?: IconName;
   label: string;
   description?: string;
   value: boolean;
@@ -239,7 +304,8 @@ export function SwitchRow({
   last?: boolean;
 }) {
   return (
-    <View style={[styles.menu, !last && styles.divided, disabled && styles.disabled]}>
+    <View style={[styles.menu, disabled && styles.disabled]}>
+      {icon && <Icon name={icon} />}
       <View style={styles.menuText}>
         <Text variant="input">{label}</Text>
         {!!description && (
@@ -256,12 +322,16 @@ export function SwitchRow({
           haptics.selection();
           onChange(next);
         }}
-        trackColor={{ true: colors.primary, false: colors.border }}
-        ios_backgroundColor={colors.border}
+        trackColor={{ true: colors.primary, false: colors.neutralPressed }}
+        ios_backgroundColor={colors.neutralPressed}
       />
+      {!last && <RowLine inset={icon ? space.lg + ICON_SPACE : space.lg} end={space.lg} />}
     </View>
   );
 }
+
+/** Largura do ícone de uma linha com o respiro dele: a divisória começa no texto. */
+const ICON_SPACE = iconSize.text + space.md;
 
 const styles = StyleSheet.create({
   row: {
@@ -270,27 +340,28 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    backgroundColor: colors.background,
   },
-  divided: { borderBottomWidth: hairline, borderBottomColor: colors.border },
+  body: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.md, minWidth: 0 },
   content: { flex: 1, gap: 3, minWidth: 0 },
+  // A divisória começa no texto, e não no ícone, como nas listas do iPhone.
+  line: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -space.md,
+    height: hairline,
+    backgroundColor: colors.border,
+  },
+  lineToEdge: { right: -space.lg },
   done: { textDecorationLine: 'line-through' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
   group: { gap: space.sm },
-  groupTitle: { paddingHorizontal: space.xs },
-  groupCard: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    backgroundColor: colors.background,
-  },
+  aside: { paddingHorizontal: space.lg },
   menu: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    minHeight: size.touch + 6,
+    minHeight: size.touch + 8,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm + 2,
   },

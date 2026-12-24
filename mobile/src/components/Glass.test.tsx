@@ -26,8 +26,8 @@ test('cada botão tem o próprio vidro, na cor do papel dele, e responde ao toqu
   );
   expect(screen.getAllByTestId('vidro').map(({ props }) => props.tintColor)).toEqual([
     colors.primary,
-    undefined,
-    undefined,
+    colors.glass,
+    colors.glass,
   ]);
   for (const name of ['Concluir', 'Dispensar', 'Adicionar'])
     await fireEvent.press(screen.getByRole('button', { name }));
@@ -35,12 +35,12 @@ test('cada botão tem o próprio vidro, na cor do papel dele, e responde ao toqu
 });
 
 test('o vidro tem a altura do botão e não cresce além dela', async () => {
-  await render(<Button title="Esqueceu a senha?" variant="link" onPress={jest.fn()} />);
+  await render(<Button title="Esqueceu a senha?" variant="neutral" onPress={jest.fn()} />);
   const glass = screen.getByTestId('vidro');
   const styles = [glass, ...glass.children.filter((child) => typeof child !== 'string')].map(({ props }) =>
     StyleSheet.flatten(props.style),
   );
-  expect(styles[0]).toMatchObject({ minHeight: 38, borderRadius: 19 });
+  expect(styles[0]).toMatchObject({ minHeight: 40, borderRadius: 20 });
   // Num botão de altura livre, o iPhone estica até o fim da tela o que tem permissão para crescer.
   for (const style of styles) {
     expect(style).not.toHaveProperty('flex');
@@ -70,6 +70,17 @@ test('dentro de um grupo de vidro ou de um campo, o botão não desenha outro', 
     </>,
   );
   expect(screen.getAllByTestId('vidro')).toHaveLength(1);
+});
+
+test('com um menu, o toque é do menu do iPhone, que sai do próprio botão', async () => {
+  const task = jest.fn();
+  await render(
+    <IconButton icon="plus" label="Adicionar" menu={{ actions: [{ label: 'Tarefa', onPress: task }] }} />,
+  );
+  expect(screen.getAllByTestId('vidro')).toHaveLength(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Adicionar' }));
+  await fireEvent.press(screen.getByRole('menuitem', { name: 'Tarefa' }));
+  expect(task).toHaveBeenCalledTimes(1);
 });
 
 test('nas linhas de uma lista longa, a pílula é só desenhada', async () => {

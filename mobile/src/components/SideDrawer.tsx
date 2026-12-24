@@ -130,7 +130,7 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   // O fundo do menu aparece também nos cantos da tela empurrada.
-  host: { flex: 1, overflow: 'hidden', backgroundColor: colors.menu },
+  host: { flex: 1, overflow: 'hidden', backgroundColor: colors.background },
   menu: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   screen: {
     flex: 1,

@@ -5,12 +5,14 @@ import { ApiError, errorMessage } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { normalizeText } from '@/lib/text';
 import { useDebounced } from '@/lib/useDebounced';
-import { colors, hairline, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { Chip } from './Badge';
 import { Button } from './Button';
 import { PickerField, SearchField, type FieldProps, type Option } from './Field';
 import { Icon } from './Icon';
+import type { MenuContent } from './Menu';
 import { Sheet } from './Sheet';
+import { RowLine } from './Surface';
 import { Text } from './Text';
 
 export type { Option };
@@ -22,8 +24,36 @@ type Base = Omit<FieldProps, 'children'> & {
   sheetTitle?: string;
 };
 
-/** A partir de quantas opções a folha ganha a pesquisa. */
-const SEARCH_FROM = 9;
+/** Até quantas opções a escolha abre como lista suspensa do iPhone. Acima disso, vira uma folha, com pesquisa. */
+const MENU_UP_TO = 12;
+
+/** Opções conhecidas como lista suspensa do iPhone, com a marca na que está em vigor. */
+export const optionsMenu = <T extends string>({
+  options,
+  value,
+  onSelect,
+  clearLabel,
+  title,
+}: {
+  options: Option<T>[];
+  value: T | null;
+  onSelect: (value: T | null) => void;
+  /** Primeira linha, que limpa a escolha (ex.: "Todos"). */
+  clearLabel?: string;
+  title?: string;
+}): MenuContent => ({
+  title,
+  actions: [
+    ...(clearLabel ? [{ label: clearLabel, selected: value === null, onPress: () => onSelect(null) }] : []),
+    ...options.map((option) => ({
+      label: option.label,
+      description: option.description,
+      disabled: option.disabled,
+      selected: option.value === value,
+      onPress: () => onSelect(option.value),
+    })),
+  ],
+});
 
 /** Linha de opção das folhas de escolha, com a marca na atual. */
 export function OptionRow({
@@ -32,6 +62,7 @@ export function OptionRow({
   selected,
   disabled,
   leading,
+  last,
   onPress,
 }: {
   label: string;
@@ -39,6 +70,8 @@ export function OptionRow({
   selected?: boolean;
   disabled?: boolean;
   leading?: ReactNode;
+  /** Sem a linha divisória. */
+  last?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -62,7 +95,8 @@ export function OptionRow({
           </Text>
         )}
       </View>
-      {selected && <Icon name="check" size={20} color={colors.primary} strokeWidth={2} />}
+      {selected && <Icon name="check" color={colors.primary} />}
+      {!last && <RowLine />}
     </Pressable>
   );
 }
@@ -84,7 +118,7 @@ export function OptionSheet<T extends string>({
   value,
   onSelect,
   clearLabel,
-  searchable = options.length >= SEARCH_FROM,
+  searchable = options.length > MENU_UP_TO,
 }: {
   open: boolean;
   onClose: () => void;
@@ -110,9 +144,7 @@ export function OptionSheet<T extends string>({
   };
   return (
     <Sheet open={open} onClose={onClose} title={title} tall={searchable}>
-      {searchable && (
-        <SearchField value={term} onSearch={setTerm} placeholder="Pesquisar" style={styles.search} />
-      )}
+      {searchable && <SearchField value={term} onSearch={setTerm} style={styles.search} />}
       <FlatList
         data={visible}
         keyExtractor={(option) => option.value}
@@ -124,8 +156,9 @@ export function OptionSheet<T extends string>({
           ) : undefined
         }
         ListEmptyComponent={<Message>Nenhum resultado encontrado</Message>}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <OptionRow
+            last={index === visible.length - 1}
             label={item.label}
             description={item.description}
             leading={item.leading}
@@ -139,7 +172,7 @@ export function OptionSheet<T extends string>({
   );
 }
 
-/** Escolha única entre opções conhecidas. */
+/** Escolha única entre opções conhecidas: lista suspensa do iPhone ou, quando são muitas, folha com pesquisa. */
 export function SelectField<T extends string>({
   value,
   onChange,
@@ -161,14 +194,19 @@ export function SelectField<T extends string>({
 }) {
   const [open, setOpen] = useState(false);
   const selected = options.find((option) => option.value === value);
+  const clear = clearLabel ?? (clearable ? 'Nenhum' : undefined);
+  const picker = { ...field, value: selected?.label, placeholder: clearLabel ?? placeholder };
+  // O menu do iPhone só mostra texto: opção com desenho próprio (a cor da etiqueta) fica na folha.
+  if (!searchable && options.length <= MENU_UP_TO && !options.some((option) => option.leading))
+    return (
+      <PickerField
+        {...picker}
+        menu={optionsMenu({ options, value, onSelect: onChange, clearLabel: clear })}
+      />
+    );
   return (
     <>
-      <PickerField
-        {...field}
-        value={selected?.label}
-        placeholder={clearLabel ?? placeholder}
-        onPress={() => setOpen(true)}
-      />
+      <PickerField {...picker} onPress={() => setOpen(true)} />
       <OptionSheet
         open={open}
         onClose={() => setOpen(false)}
@@ -176,7 +214,7 @@ export function SelectField<T extends string>({
         options={options}
         value={value}
         onSelect={onChange}
-        clearLabel={clearLabel ?? (clearable ? 'Nenhum' : undefined)}
+        clearLabel={clear}
         searchable={searchable}
       />
     </>
@@ -240,7 +278,7 @@ export function MultiOptionSheet<T extends string>({
       setTerm('');
     }
   }
-  const searchable = options.length >= SEARCH_FROM;
+  const searchable = options.length > MENU_UP_TO;
   const wanted = normalizeText(term);
   const visible = wanted ? options.filter((option) => normalizeText(option.label).includes(wanted)) : options;
   return (
@@ -250,7 +288,7 @@ export function MultiOptionSheet<T extends string>({
       title={title}
       tall={searchable}
       action={
-        draft.length > 0 && <Button title="Limpar" variant="link" size="sm" onPress={() => setDraft([])} />
+        draft.length > 0 && <Button title="Limpar" variant="neutral" size="sm" onPress={() => setDraft([])} />
       }
       footer={
         <Button
@@ -264,17 +302,16 @@ export function MultiOptionSheet<T extends string>({
         />
       }
     >
-      {searchable && (
-        <SearchField value={term} onSearch={setTerm} placeholder="Pesquisar" style={styles.search} />
-      )}
+      {searchable && <SearchField value={term} onSearch={setTerm} style={styles.search} />}
       <FlatList
         data={visible}
         keyExtractor={(option) => option.value}
         keyboardShouldPersistTaps="handled"
         bounces={searchable}
         ListEmptyComponent={<Message>Nenhum resultado encontrado</Message>}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <OptionRow
+            last={index === visible.length - 1}
             label={item.label}
             description={item.description}
             leading={item.leading}
@@ -374,21 +411,16 @@ export function LookupSheet({
       tall
       footer={keepOpen && <Button title="Concluir" size="lg" style={styles.fill} onPress={onClose} />}
     >
-      <SearchField
-        value={term}
-        onSearch={setTerm}
-        placeholder="Digite para pesquisar"
-        autoFocus
-        style={styles.search}
-      />
+      <SearchField value={term} onSearch={setTerm} autoFocus style={styles.search} />
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         style={query.isPlaceholderData && styles.stale}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <OptionRow
+            last={index === items.length - 1}
             label={item.label}
             description={item.sublabel ?? undefined}
             leading={leading?.(item)}
@@ -416,7 +448,7 @@ export function LookupSheet({
               <Button
                 title={createLabel(applied)}
                 icon="plus"
-                variant="link"
+                variant="neutral"
                 loading={creating}
                 onPress={() => void create()}
               />
@@ -550,8 +582,6 @@ const styles = StyleSheet.create({
     minHeight: size.touch + 4,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm + 2,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
   optionText: { flex: 1, gap: 2 },
   pressed: { backgroundColor: colors.pressed },
