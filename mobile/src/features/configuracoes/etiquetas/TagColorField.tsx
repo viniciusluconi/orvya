@@ -4,7 +4,7 @@ import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { tagLook } from '@/features/etiquetas/TagDot';
 import { haptics } from '@/lib/haptics';
-import { colors, size, space } from '@/theme';
+import { size, space } from '@/theme';
 import { TAG_COLORS } from './tags';
 
 /** Cores em círculos, com o nome embaixo: a cor sozinha não basta para quem não a distingue. */
@@ -40,7 +40,7 @@ export function TagColorField({
             >
               <View style={[styles.ring, selected && { borderColor: look.background }]}>
                 <View style={[styles.circle, { backgroundColor: look.background }]}>
-                  {selected && <Icon name="check" size={18} color={look.text} strokeWidth={2.4} />}
+                  {selected && <Icon name="check" color={look.text} />}
                 </View>
               </View>
               <Text variant="small" tone={selected ? 'default' : 'muted'} align="center">
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: colors.background,
+    borderColor: 'transparent',
     borderRadius: RING / 2,
   },
   circle: {

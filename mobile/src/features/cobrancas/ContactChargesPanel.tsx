@@ -1,12 +1,10 @@
 import { router } from 'expo-router';
-import { FlatList, RefreshControl } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Loading } from '@/components/Loading';
-import { ListHeader } from '@/components/Screen';
+import { GroupedList, ListHeader } from '@/components/Screen';
 import { Banner, EmptyState, QueryView } from '@/components/States';
-import { useRefetchOnFocus, useRefresh } from '@/lib/lists';
-import { colors, size, space } from '@/theme';
+import { useRefetchOnFocus } from '@/lib/lists';
 import { ContactChargeRow } from './ChargeRow';
 import { NoChargeAccount } from './ChargeStates';
 import { useContactCharges } from './queries';
@@ -31,25 +29,21 @@ function ContactChargesList({
   data: ContactCharges;
   onRefresh: () => Promise<unknown>;
 }) {
-  const insets = useSafeAreaInsets();
-  const refresh = useRefresh(onRefresh);
   const failed = accounts.filter((account) => account.error);
+  // O número de uma cobrança só não se repete dentro da mesma conta.
+  const rows = items.map((charge) => ({ id: `${charge.accountId}:${charge.id}`, charge }));
   return (
-    <FlatList
-      data={items}
-      keyExtractor={(charge) => `${charge.accountId}:${charge.id}`}
-      renderItem={({ item }) => (
-        <ContactChargeRow charge={item} accountName={accounts.length > 1 ? item.accountName : undefined} />
+    <GroupedList
+      sections={rows.length ? [{ key: 'cobrancas', title: 'Cobranças', data: rows }] : []}
+      onRefresh={onRefresh}
+      renderHeader={() => <View />}
+      renderItem={({ charge }) => (
+        <ContactChargeRow
+          charge={charge}
+          accountName={accounts.length > 1 ? charge.accountName : undefined}
+        />
       )}
-      refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
-      contentContainerStyle={{
-        flexGrow: 1,
-        width: '100%',
-        maxWidth: size.content,
-        alignSelf: 'center',
-        paddingBottom: insets.bottom + space.xxl,
-      }}
-      ListHeaderComponent={
+      header={
         accounts.length ? (
           <ListHeader>
             {failed.length > 0 && (
@@ -75,7 +69,7 @@ function ContactChargesList({
           </ListHeader>
         ) : undefined
       }
-      ListEmptyComponent={
+      empty={
         accounts.length ? (
           <EmptyState compact illustration="charges" title="Nenhuma cobrança vinculada" />
         ) : (

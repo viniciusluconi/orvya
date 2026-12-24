@@ -66,7 +66,13 @@ export function CalendarSheet({ open, onClose }: { open: boolean; onClose: () =>
                   haptic
                   onPress={() => void add(webcalUrl)}
                 />
-                <Button title="Copiar link" variant="link" icon="copy" onPress={() => void copy(url)} />
+                <Button
+                  title="Copiar link"
+                  variant="neutral"
+                  icon="copy"
+                  hug
+                  onPress={() => void copy(url)}
+                />
               </View>
               <Banner tone="gray">Não compartilhe este link: quem o tiver vê seus compromissos.</Banner>
             </>

@@ -5,8 +5,9 @@ import { Card } from '@/components/Card';
 import { Skeleton } from '@/components/Loading';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState } from '@/components/States';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, hairline, size, space } from '@/theme';
+import { size, space } from '@/theme';
 import { number, TYPES } from './rules';
 import type { TypeTotals } from './types';
 
@@ -50,21 +51,11 @@ export function ChartCard({
   return (
     <>
       <Card
-        compact
         title={title}
         meta={description}
         action={
           ready &&
-          !!data?.length && (
-            <IconButton
-              icon="table"
-              label={`Ver dados: ${title}`}
-              size={36}
-              iconSize={18}
-              style={styles.dataButton}
-              onPress={showData}
-            />
-          )
+          !!data?.length && <IconButton icon="table" label={`Ver dados: ${title}`} small onPress={showData} />
         }
       >
         <View style={styles.content}>
@@ -91,7 +82,7 @@ export function ChartCard({
           <FlatList
             data={data}
             keyExtractor={(row) => row.key}
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
               <View
                 accessible
                 accessibilityLabel={[`${item.label}: ${item.value}`, item.detail].filter(Boolean).join(', ')}
@@ -106,6 +97,7 @@ export function ChartCard({
                   )}
                 </View>
                 <Text variant="strong">{item.value}</Text>
+                {index < data.length - 1 && <RowLine />}
               </View>
             )}
           />
@@ -157,7 +149,6 @@ export function Figure({
       <Text
         variant={main ? 'section' : value ? 'heading' : 'input'}
         tone={value || main ? 'default' : 'muted'}
-        style={main && styles.main}
       >
         {number(value)}
       </Text>
@@ -183,15 +174,12 @@ export function TypeFigures({ totals }: { totals: TypeTotals }) {
 }
 
 const styles = StyleSheet.create({
-  // O cartão recua os botões sem fundo; este tem fundo e termina onde o conteúdo termina.
-  dataButton: { marginRight: space.sm },
   content: { gap: space.lg },
   skeleton: { gap: space.lg },
   skeletonBar: { gap: space.sm },
   figures: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.xs },
   figure: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2, minHeight: 28 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  main: { fontSize: 18 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -199,8 +187,6 @@ const styles = StyleSheet.create({
     minHeight: size.touch,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
   rowText: { flex: 1, gap: 2 },
 });

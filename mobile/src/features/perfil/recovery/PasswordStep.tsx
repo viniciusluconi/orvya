@@ -121,7 +121,13 @@ function NewPassword({ request }: { request: ResetRequest }) {
             onPress={() => void submit()}
           />
         </MainAction>
-        <Button title="Voltar ao código" variant="link" disabled={busy} onPress={() => router.back()} />
+        <Button
+          title="Voltar ao código"
+          variant="neutral"
+          hug
+          disabled={busy}
+          onPress={() => router.back()}
+        />
       </View>
     </RecoveryStep>
   );
@@ -144,7 +150,7 @@ function PasswordTips({ value }: { value: string }) {
               accessibilityLabel={`${label} (${done ? 'atendido' : 'pendente'})`}
               style={[styles.tip, done && styles.tipDone]}
             >
-              <Icon name="check" size={12} color={done ? colors.success : colors.subtle} strokeWidth={2.2} />
+              <Icon name="check" size="small" color={done ? colors.success : colors.subtle} />
               <Text variant="small" tone={done ? 'success' : 'default'}>
                 {label}
               </Text>

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { MonthPicker, PeriodNav, useToday } from '@/components/Calendar';
+import { Fade } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { addMonths, monthLabel, monthOf } from '@/lib/calendar';
-import { colors, hairline, space } from '@/theme';
+import { space } from '@/theme';
 
 /** Mês da lista, fixo acima dela: setas para o anterior e o próximo e, no nome do mês, a escolha de qualquer outro. */
 export function MonthNav({ month, onChange }: { month: string; onChange: (month: string) => void }) {
@@ -16,6 +17,7 @@ export function MonthNav({ month, onChange }: { month: string; onChange: (month:
   };
   return (
     <View style={styles.bar}>
+      <Fade edge="bottom" height={space.md} />
       <PeriodNav
         label={monthLabel(month)}
         previousLabel="Mês anterior"
@@ -30,7 +32,7 @@ export function MonthNav({ month, onChange }: { month: string; onChange: (month:
         title="Escolher mês"
         action={
           month !== current && (
-            <Button title="Mês atual" variant="link" size="sm" onPress={() => choose(current)} />
+            <Button title="Mês atual" variant="neutral" size="sm" onPress={() => choose(current)} />
           )
         }
       >
@@ -41,12 +43,6 @@ export function MonthNav({ month, onChange }: { month: string; onChange: (month:
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    alignItems: 'center',
-    paddingVertical: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
-  },
+  bar: { zIndex: 1, alignItems: 'center', paddingTop: space.xs, paddingBottom: space.sm },
   picker: { paddingHorizontal: space.lg },
 });

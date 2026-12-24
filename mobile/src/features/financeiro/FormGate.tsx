@@ -5,10 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { HeaderButton } from '@/components/Header';
 import { SkeletonCards } from '@/components/Loading';
 import { EmptyState, ErrorState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { READ_ONLY } from '@/features/comum/readOnly';
 import { usePerms } from '@/lib/auth';
 import { goBack } from '@/lib/navigation';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 
 interface Denial {
   title: string;
@@ -42,7 +43,7 @@ export function FormGate({
   if (!denial && !missing.length) return children();
   const failed = missing.find((query) => query.isError);
   return (
-    <View style={styles.screen}>
+    <Page>
       <Stack.Screen
         options={{ title, headerLeft: () => <HeaderButton title="Cancelar" onPress={goBack} /> }}
       />
@@ -55,11 +56,10 @@ export function FormGate({
           <SkeletonCards cards={3} />
         </View>
       )}
-    </View>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   loading: { padding: space.lg },
 });

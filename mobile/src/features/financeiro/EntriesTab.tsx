@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { formatBRL } from '@orvya/shared';
 import { useToday } from '@/components/Calendar';
 import { Kpi, KpiGrid } from '@/components/Card';
+import type { MenuContent } from '@/components/Menu';
 import { GroupedList, GroupTitle, ListHeader, type ListSection } from '@/components/Screen';
 import { SelectField } from '@/components/Select';
 import { EmptyState } from '@/components/States';
@@ -32,15 +33,15 @@ export function EntriesTab({
   onMonth,
   filters,
   onFilters,
-  onAdd,
+  add,
   onBalance,
 }: {
   month: string;
   onMonth: (month: string) => void;
   filters: EntryFilters;
   onFilters: (filters: EntryFilters) => void;
-  /** Menu "Adicionar lançamento"; sem ele, a pessoa só consulta. */
-  onAdd?: () => void;
+  /** O "Adicionar lançamento"; sem ele, a pessoa só consulta. */
+  add?: { label: string; menu: MenuContent };
   /** Abre as contas. */
   onBalance?: () => void;
 }) {
@@ -120,7 +121,7 @@ export function EntriesTab({
               <SearchToolbar
                 term={filters.q}
                 onSearch={(q) => onFilters({ ...filters, q })}
-                placeholder="Buscar lançamentos"
+                searchLabel="Pesquisar lançamentos"
                 filterCount={applied.length}
                 onFilter={() => setFiltering(true)}
                 applied={applied}
@@ -149,7 +150,7 @@ export function EntriesTab({
               illustration="finance"
               title="Organize o financeiro do escritório"
               description="Registre entradas, saídas e transferências e acompanhe o que foi recebido e pago."
-              action={onAdd && { label: 'Adicionar lançamento', onPress: onAdd }}
+              action={add}
             />
           ) : (
             <EmptyState
@@ -261,5 +262,6 @@ function Totals({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
+  // À frente das abas: a sombra e o esmaecido delas cairiam sobre os botões do mês.
+  screen: { flex: 1, zIndex: 2 },
 });

@@ -12,7 +12,3 @@ export const sumMoney = (values: Money[]): string =>
 export const sameMoney = (a: Money, b: Money) => new Decimal(a || 0).equals(b || 0);
 
 export const isNegative = (value: Money) => new Decimal(value || 0).lt(0);
-
-/** Parte de um total, de 0 a 1. */
-export const shareOf = (value: Money, total: Money) =>
-  sameMoney(total, null) ? 0 : new Decimal(value || 0).div(total || 1).toNumber();

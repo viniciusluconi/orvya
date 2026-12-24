@@ -108,7 +108,7 @@ export async function openScreen(
   server.on({
     'GET /auth/me': me,
     'GET /alerts/counts': { unread: 0 },
-    // Peças comuns de Notificações que o Início e o processo mostram: aviso da plataforma e sugestões de audiência.
+    // Peças comuns de Notificações que a Agenda e o processo mostram: aviso da plataforma e sugestões de audiência.
     'GET /notices': [],
     'GET /matters/:id/hearing-suggestions': { items: [] },
     // Os menus "…" dos registros perguntam se o escritório tem o Assistente.

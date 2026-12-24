@@ -6,7 +6,7 @@ import { Card, Divider } from '@/components/Card';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
-import { confirm, showMenu } from '@/lib/dialogs';
+import { confirm } from '@/lib/dialogs';
 import { appendFile, openFile, shareFile, totalBytes, type PickedFile } from '@/lib/files';
 import { useRefreshAreas } from '@/lib/refresh';
 import { space } from '@/theme';
@@ -74,7 +74,7 @@ export function FeeAttachments({ expense, canChange }: { expense: Expense; canCh
 
   const files = expense.attachments;
   return (
-    <Card title="Anexos" compact>
+    <Card title="Anexos">
       <View style={{ gap: space.md }}>
         {files.length > 0 && (
           <View>
@@ -85,21 +85,23 @@ export function FeeAttachments({ expense, canChange }: { expense: Expense; canCh
                   name={file.name}
                   loading={working === file.id}
                   onPress={() => void show(file, openFile)}
-                  onMenu={() =>
-                    showMenu(
-                      [
-                        { label: 'Abrir', onPress: () => void show(file, openFile) },
-                        { label: 'Compartilhar', onPress: () => void show(file, shareFile) },
-                        {
-                          label: 'Remover',
-                          destructive: true,
-                          hidden: !canChange,
-                          onPress: () => void remove(file),
-                        },
-                      ],
-                      { title: file.name },
-                    )
-                  }
+                  menu={{
+                    actions: [
+                      { label: 'Abrir', icon: 'eye', onPress: () => void show(file, openFile) },
+                      {
+                        label: 'Compartilhar',
+                        icon: 'share-alt',
+                        onPress: () => void show(file, shareFile),
+                      },
+                      {
+                        label: 'Remover',
+                        icon: 'trash-alt',
+                        destructive: true,
+                        hidden: !canChange,
+                        onPress: () => void remove(file),
+                      },
+                    ],
+                  }}
                 />
               </View>
             ))}
@@ -109,6 +111,7 @@ export function FeeAttachments({ expense, canChange }: { expense: Expense; canCh
         {canChange && (
           <AddFileButton
             label="Carregar documento (comprovante)"
+            variant="small"
             loading={working === 'new'}
             disabled={!!working}
             onPick={(picked) => void add(picked)}

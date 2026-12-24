@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { HeaderButton } from '@/components/Header';
 import { EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { READ_ONLY } from '@/features/comum/readOnly';
 import { usePerms } from '@/lib/auth';
 import { goBack } from '@/lib/navigation';
@@ -17,10 +18,10 @@ export function adminOnly(title: string, Screen: ComponentType) {
     const perms = usePerms();
     if (perms.can('admin.access')) return <Screen />;
     return (
-      <>
+      <Page grouped>
         <Stack.Screen options={{ title }} />
         <EmptyState illustration="lock" {...NOT_ADMIN} />
-      </>
+      </Page>
     );
   };
 }

@@ -1,13 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 import { Badge, type BadgeTone } from '@/components/Badge';
+import type { MenuIcon } from '@/components/Menu';
 import { Row, RowText } from '@/components/Row';
 import { Text, type TextTone } from '@/components/Text';
 import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
-import { showMenu } from '@/lib/dialogs';
 import { space } from '@/theme';
 
-/** Ação de uma linha: por gesto, pelo toque longo e pelo VoiceOver. */
+/** Ação de uma linha: ao arrastar e no menu que abre ao segurar. */
 export interface RowAction extends SwipeAction {
+  icon: MenuIcon;
   destructive?: boolean;
 }
 
@@ -47,10 +48,8 @@ export function MoneyRow({
       <Row
         last={last}
         onPress={onPress}
-        onLongPress={actions.length ? () => showMenu(actions, { title }) : undefined}
+        menu={{ actions }}
         accessibilityLabel={[title, value, note, badge?.label, ...texts, meta].filter(Boolean).join(', ')}
-        accessibilityActions={actions.map(({ label }) => ({ name: label, label }))}
-        onAccessibilityAction={(name) => actions.find(({ label }) => label === name)?.onPress()}
         trailing={
           <View style={styles.trailing}>
             <Text variant="medium" align="right">
@@ -69,7 +68,7 @@ export function MoneyRow({
           </View>
         }
       >
-        <Text variant="medium" numberOfLines={2}>
+        <Text variant="strong" numberOfLines={2}>
           {title}
         </Text>
         {texts.map((line, index) => (

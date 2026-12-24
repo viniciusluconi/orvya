@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError, NetworkError } from '@/lib/errors';
 import { refreshAreas } from '@/lib/refresh';
 import { creationError, neutralError } from './charges';
-import { isNegative, sameMoney, shareOf, sumMoney } from './money';
+import { isNegative, sameMoney, sumMoney } from './money';
 
 describe('contas com dinheiro', () => {
   test('soma decimais em texto sem erro de ponto flutuante', () => {
@@ -19,12 +19,10 @@ describe('contas com dinheiro', () => {
     expect(sameMoney(null, '0.00')).toBe(true);
   });
 
-  test('negativo e participação', () => {
+  test('negativo', () => {
     expect(isNegative('-0.01')).toBe(true);
     expect(isNegative('-0.00')).toBe(false);
     expect(isNegative(null)).toBe(false);
-    expect(shareOf('25.00', '100')).toBe(0.25);
-    expect(shareOf('25.00', '0.00')).toBe(0);
   });
 });
 
@@ -74,7 +72,7 @@ describe('textos das recusas', () => {
   });
 });
 
-test('gravar um lançamento renova também o histórico dele e o Início', async () => {
+test('gravar um lançamento renova também o histórico dele', async () => {
   const client = new QueryClient();
   const shown = [
     ['history', 'ENTRY', 'l-1'],

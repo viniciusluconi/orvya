@@ -96,7 +96,8 @@ export function EmailStep() {
         {!account && (
           <Button
             title="Voltar ao login"
-            variant="link"
+            variant="neutral"
+            hug
             disabled={busy}
             onPress={() => router.dismissTo('/entrar')}
           />

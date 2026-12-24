@@ -1,17 +1,18 @@
 import { StyleSheet, View } from 'react-native';
 import { ACCESS_PROFILE_LABEL, type AccessProfile } from '@orvya/shared';
 import { Icon } from '@/components/Icon';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 import { PROFILE_INFO } from './profiles';
 
-/** Quadro cinza que explica um perfil de acesso, igual ao do web ao lado da escolha. */
+/** Bloco que explica um perfil de acesso, como o quadro do web ao lado da escolha. */
 export function ProfilePanel({ profile }: { profile: AccessProfile }) {
   const info = PROFILE_INFO[profile];
   return (
-    <View style={styles.panel}>
+    <Block padded style={styles.panel}>
       <Text>
-        <Text style={styles.name}>{ACCESS_PROFILE_LABEL[profile]}</Text>
+        <Text variant="strong">{ACCESS_PROFILE_LABEL[profile]}</Text>
         {` — ${info.usage}`}
       </Text>
       <View>
@@ -20,7 +21,7 @@ export function ProfilePanel({ profile }: { profile: AccessProfile }) {
       </View>
       <Rules title="Este perfil pode" items={info.can} allowed />
       <Rules title="Este perfil não pode" items={info.cannot} />
-    </View>
+    </Block>
   );
 }
 
@@ -33,7 +34,7 @@ function Rules({ title, items, allowed }: { title: string; items: string[]; allo
         <View key={item} style={styles.rule}>
           <Icon
             name={allowed ? 'check' : 'times'}
-            size={14}
+            size="small"
             color={allowed ? colors.primary : colors.danger}
             style={styles.mark}
           />
@@ -45,13 +46,7 @@ function Rules({ title, items, allowed }: { title: string; items: string[]; allo
 }
 
 const styles = StyleSheet.create({
-  panel: {
-    gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.control,
-    backgroundColor: colors.neutral,
-  },
-  name: fonts.semibold,
+  panel: { gap: space.md },
   rules: { gap: space.xs },
   rule: { flexDirection: 'row', gap: space.sm },
   mark: { marginTop: 3 },

@@ -1,7 +1,7 @@
 import { useState, type Ref } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 import { Field, FieldFrame, type TextInputRef } from '@/components/Field';
-import { colors, fonts, space } from '@/theme';
+import { colors, space, typography } from '@/theme';
 
 export const CODE_LENGTH = 6;
 
@@ -54,8 +54,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingVertical: space.md,
     textAlign: 'center',
-    ...fonts.medium,
-    fontSize: 24,
+    fontWeight: typography.title.fontWeight,
+    fontSize: typography.title.fontSize,
     letterSpacing: 8,
     color: colors.text,
   },

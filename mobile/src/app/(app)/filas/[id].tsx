@@ -1,1 +1,1 @@
-export { QueueScreen as default } from '@/features/inicio/QueueScreen';
+export { QueueScreen as default } from '@/features/atividades/filas/QueueScreen';

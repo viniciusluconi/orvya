@@ -41,8 +41,8 @@ function AddFee({ kind, contact }: { kind: FeeKind; contact: RecordRef }) {
       title={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'}
       icon="plus"
       variant="neutral"
-      onPress={add.open}
       style={styles.add}
+      {...add.button}
     />
   );
 }
@@ -157,7 +157,6 @@ export function MatterFeesSection({
   return (
     <Card
       flush
-      compact
       title="Lançamentos do escritório"
       style={styles.section}
       action={
@@ -165,7 +164,8 @@ export function MatterFeesSection({
           <IconButton
             icon="plus"
             label={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'}
-            onPress={add.open}
+            small
+            {...add.button}
           />
         ) : undefined
       }
@@ -208,7 +208,7 @@ function MatterFees({ matterId, kind }: { matterId: string; kind: FeeKind }) {
       {query.hasNextPage && (
         <Button
           title={query.isFetchNextPageError ? 'Tentar novamente' : 'Carregar mais'}
-          variant="link"
+          variant="neutral"
           loading={query.isFetchingNextPage}
           onPress={query.isFetchNextPageError ? () => void query.fetchNextPage() : loadMore}
           style={styles.more}

@@ -92,7 +92,7 @@ export function BarList({
       {visible.length < bars.length && (
         <Button
           title={`Ver todos (${bars.length})`}
-          variant="link"
+          variant="neutral"
           size="sm"
           style={styles.all}
           onPress={onShowAll}

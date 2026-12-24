@@ -1,9 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
 import { Footer } from '@/components/Screen';
-import { showMenu } from '@/lib/dialogs';
 import type { AlertRow } from './types';
-import { ACTION_LABELS, applies, type AlertAction } from './useAlertMarks';
+import { ACTION_ICONS, ACTION_LABELS, applies, type AlertAction } from './useAlertMarks';
 
 const ACTIONS: AlertAction[] = ['read', 'unread', 'important', 'ordinary'];
 
@@ -32,15 +31,15 @@ export function SelectionBar({
       <IconButton
         icon="ellipsis-h"
         label="Mais ações"
-        size={48}
         disabled={busy || possible.length < 2}
-        onPress={() =>
-          showMenu(
-            possible
-              .slice(1)
-              .map((action) => ({ label: ACTION_LABELS[action].many, onPress: () => onAction(action) })),
-          )
-        }
+        menu={{
+          actions: possible.slice(1).map((action) => ({
+            label: ACTION_LABELS[action].many,
+            icon: ACTION_ICONS[action],
+            onPress: () => onAction(action),
+          })),
+        }}
+        style={styles.more}
       />
     </Footer>
   );
@@ -48,4 +47,5 @@ export function SelectionBar({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  more: { alignSelf: 'center' },
 });

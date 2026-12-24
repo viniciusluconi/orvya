@@ -62,7 +62,7 @@ function UnsavedForm() {
 const Blank = () => <View />;
 
 function open(
-  url = '/inicio',
+  url = '/agenda',
   { me = ME, answers = {} }: { me?: Me; answers?: Parameters<typeof openScreen>[2] } = {},
 ) {
   return openScreen(
@@ -70,7 +70,7 @@ function open(
     {
       '(app)/_layout': { default: Layout, unstable_settings } as never,
       '(app)/(abas)/_layout': Stack as never,
-      '(app)/(abas)/inicio': Blank,
+      '(app)/(abas)/agenda': Blank,
       '(app)/notificacoes': NotificationsScreen,
       '(app)/atividades/[id]': Blank,
       '(app)/processos/[id]': Blank,
@@ -180,7 +180,7 @@ describe('registro do aparelho', () => {
   });
 
   scenario('sem conseguir registrar, tenta de novo quando o app volta à frente', async () => {
-    await open('/inicio', { answers: { 'POST /me/devices': new Refusal(503, 'ERRO', 'Em manutenção.') } });
+    await open('/agenda', { answers: { 'POST /me/devices': new Refusal(503, 'ERRO', 'Em manutenção.') } });
     await waitFor(() => expect(devices()).toHaveLength(1));
     // É conveniência: a pessoa não vê erro.
     expect(screen.queryByText('Em manutenção.')).toBeNull();
@@ -202,7 +202,7 @@ describe('registro do aparelho', () => {
   });
 
   scenario('quem acessa a conta pelo suporte não recebe os avisos dela', async () => {
-    await open('/inicio', { me: { ...ME, impersonation: { mode: 'READ_ONLY' } as Me['impersonation'] } });
+    await open('/agenda', { me: { ...ME, impersonation: { mode: 'READ_ONLY' } as Me['impersonation'] } });
     await settle(1_000);
     expect(devices()).toEqual([]);
   });
@@ -221,7 +221,7 @@ describe('saída', () => {
   });
 
   scenario('uma falha ao tirar o aparelho não impede a saída, e ele deixa de receber avisos', async () => {
-    await open('/inicio', { answers: { 'DELETE /me/devices/:token': new Refusal(500) } });
+    await open('/agenda', { answers: { 'DELETE /me/devices/:token': new Refusal(500) } });
     await waitFor(() => expect(devices()).toHaveLength(1));
     await leave();
     expect(calls().at(-1)).toBe('POST /auth/logout');
@@ -229,7 +229,7 @@ describe('saída', () => {
   });
 
   scenario('sem resposta, a saída espera no máximo 3 segundos', async () => {
-    await open('/inicio', {
+    await open('/agenda', {
       answers: { 'DELETE /me/devices/:token': () => new Promise(() => undefined) },
     });
     await waitFor(() => expect(devices()).toHaveLength(1));
@@ -242,7 +242,7 @@ describe('saída', () => {
   });
 
   scenario('se a saída falhar, o aparelho volta a ser registrado', async () => {
-    await open('/inicio', { answers: { 'POST /auth/logout': new Refusal(503) } });
+    await open('/agenda', { answers: { 'POST /auth/logout': new Refusal(503) } });
     await waitFor(() => expect(devices()).toHaveLength(1));
     await fireEvent.press(screen.getByText('Sair'));
     await waitFor(() => expect(server.sent('POST /auth/logout')).toHaveLength(1));
@@ -263,7 +263,7 @@ describe('saída', () => {
 
     // Se quem entrar depois for outra pessoa, o que chegou nesse meio-tempo sai do iPhone.
     Object.assign(phone, { badge: 9, delivered: ['a-prazo'] });
-    await open('/inicio', { me: { ...TWO_OFFICES, user: { ...ME.user, id: 'u-paulo' } } });
+    await open('/agenda', { me: { ...TWO_OFFICES, user: { ...ME.user, id: 'u-paulo' } } });
     await waitFor(() => expect(storage.get('avisos-de')).toBe('u-paulo'));
     await settle(100);
     expect(phone).toMatchObject({ badge: 2, delivered: [] });
@@ -287,7 +287,7 @@ describe('aviso tocado', () => {
     await leave();
     await open();
     await settle(1_000);
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
   });
 
   scenario('sem tela no app, abre as Notificações com o texto', async () => {
@@ -323,7 +323,7 @@ describe('aviso tocado', () => {
     );
     // As telas do escritório anterior não ficam por baixo.
     await act(async () => router.back());
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
   });
 
   scenario('com o app bloqueado, espera o desbloqueio; uma folha não aparece por cima dele', async () => {
@@ -331,7 +331,7 @@ describe('aviso tocado', () => {
     phone.tap(pushPayload());
     await open();
     await settle(1_000);
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
     await fireEvent.press(screen.getByText('Desbloquear'));
     await waitFor(() => expect(screen).toHavePathname('/atividades/t-contestacao'));
 
@@ -342,19 +342,19 @@ describe('aviso tocado', () => {
     await act(async () => phone.tap(pushPayload({ link: '/app/matters/p-souza' })));
     await act(async () => app('active'));
     await settle(1_000);
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
     await fireEvent.press(screen.getByText('Desbloquear'));
     await waitFor(() => expect(screen).toHavePathname('/processos/p-souza'));
   });
 
   scenario('se a troca falhar, fica onde estava e diz o motivo', async () => {
-    await open('/inicio', {
+    await open('/agenda', {
       me: TWO_OFFICES,
       answers: { 'POST /auth/switch-tenant': new Refusal(403, 'FORBIDDEN', 'Você não participa mais.') },
     });
     await act(async () => phone.tap(pushPayload({ tenantId: 't-lima' })));
     expect(await screen.findByText('Você não participa mais.')).toBeTruthy();
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
     expect(server.sent('POST /alerts/a-prazo/read')).toHaveLength(0);
   });
 
@@ -371,7 +371,7 @@ describe('aviso tocado', () => {
     phone.tap(pushPayload());
     await open();
     await settle(1_000);
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
     expect(server.sent('POST /alerts/a-prazo/read')).toHaveLength(0);
   });
 
@@ -391,7 +391,7 @@ describe('aviso tocado', () => {
     await waitFor(() => expect(screen).toHavePathname('/atividades/t-contestacao'));
     // O formulário descartado não fica por baixo.
     await act(async () => router.back());
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
   });
 });
 

@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
+import { DetailsCard } from '@/components/Card';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
-import { Card, Details } from '@/components/Card';
 import { MenuGroup, Row } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
 import { QueryView } from '@/components/States';
@@ -141,16 +141,14 @@ function CarnetContent({
           ]}
         />
         {customer && <PayerCard payer={customer} contactId={null} />}
-        <Card title="Dados do carnê" compact>
-          <Details
-            inline
-            items={[
-              { label: 'Parcelas', value: String(carnet.parcelsCount) },
-              { label: 'Emissão', value: eventTime(carnet.createdAt) },
-              { label: 'Número', value: carnet.id, hidden: !/^\d+$/.test(carnet.id) },
-            ]}
-          />
-        </Card>
+        <DetailsCard
+          title="Dados do carnê"
+          items={[
+            { label: 'Parcelas', value: String(carnet.parcelsCount) },
+            { label: 'Emissão', value: eventTime(carnet.createdAt) },
+            { label: 'Número', value: carnet.id, hidden: !/^\d+$/.test(carnet.id) },
+          ]}
+        />
         <HistoryCard history={carnet.history} />
       </ScrollScreen>
       {actions.sheet}
@@ -183,7 +181,7 @@ function Parcels({ accountId, parcels }: { accountId: string; parcels: Parcel[] 
               </View>
             }
           >
-            <Text variant="medium">{title}</Text>
+            <Text variant="strong">{title}</Text>
             <Text variant="small" tone="muted">
               {due}
             </Text>

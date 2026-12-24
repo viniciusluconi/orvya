@@ -32,7 +32,7 @@ const openDeletion = (preview: object, answers = {}, me = ME) =>
     '/perfil/excluir-conta',
     { 'perfil/excluir-conta': DeleteAccountScreen },
     { 'GET /me/account-deletion': preview, ...answers },
-    { me, others: ['perfil', 'configuracoes/usuarios', 'suporte', 'recuperar-senha', 'inicio'] },
+    { me, others: ['perfil', 'configuracoes/usuarios', 'suporte', 'recuperar-senha', 'agenda'] },
   );
 
 const confirm = async (value: string, field = 'senha-atual') => {
@@ -56,7 +56,7 @@ test('exclusão imediata: explica, pede a senha, mostra a recusa e volta à entr
     },
     { signedIn: true },
   );
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
   await testRouter.push('/perfil');
   await fireEvent.press(await screen.findByText('Excluir minha conta'));
   expect(await screen.findByText(/excluída agora e você sairá de todos os aparelhos/)).toBeTruthy();

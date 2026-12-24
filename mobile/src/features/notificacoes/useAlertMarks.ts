@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import type { MenuIcon } from '@/components/Menu';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -43,6 +44,14 @@ export const ACTION_LABELS: Record<AlertAction, { one: string; many: string }> =
   unread: { one: 'Marcar como não lida', many: 'Marcar como não lidas' },
   important: { one: 'Marcar como importante', many: 'Marcar como importantes' },
   ordinary: { one: 'Remover dos importantes', many: 'Remover dos importantes' },
+};
+
+/** Desenho de cada ação nos menus. */
+export const ACTION_ICONS: Record<AlertAction, MenuIcon> = {
+  read: 'envelope-open',
+  unread: 'envelope',
+  important: 'star',
+  ordinary: 'times-circle',
 };
 
 /** A ação muda alguma coisa nesta notificação. */

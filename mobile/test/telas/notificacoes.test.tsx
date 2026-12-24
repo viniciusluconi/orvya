@@ -1,8 +1,8 @@
 import { router, Stack, type Href } from 'expo-router';
-import { ActionSheetIOS } from 'react-native';
 import { NotificationsScreen } from '@/features/notificacoes/NotificationsScreen';
 import type { AlertRow } from '@/features/notificacoes/types';
 import { alert, certificate, deadline, discontinued, inbox, movement } from '../dados/notificacoes';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { freezeToday } from '../relogio';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
@@ -68,16 +68,6 @@ const pull = () =>
     screen.getByTestId('notificacoes').props.refreshControl.props.onRefresh();
     await jest.advanceTimersByTimeAsync(10_000);
   });
-/** Escolhe no menu nativo e devolve o que ele mostrou. */
-function choose(label: string) {
-  const shown: { options: string[]; disabled: string[] }[] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((sheet, callback) => {
-    const disabled = (sheet.disabledButtonIndices ?? []).map((index) => sheet.options[index]);
-    shown.push({ options: sheet.options, disabled });
-    callback(sheet.options.indexOf(label));
-  });
-  return shown;
-}
 beforeEach(() => void freezeToday());
 afterEach(() => jest.restoreAllMocks());
 
@@ -301,17 +291,14 @@ describe('uma notificação', () => {
     );
   });
 
-  test('o toque longo e o VoiceOver oferecem as mesmas ações', async () => {
-    const shown = choose('Marcar como não lida');
+  test('segurar e o VoiceOver oferecem as mesmas ações', async () => {
+    chooseFromMenus('Marcar como não lida');
     await open();
     const line = await row(/Novo andamento recebido/);
+    const actions = ['Marcar como não lida', 'Marcar como importante', 'Selecionar'];
+    expect(line.props.accessibilityActions.map(({ name }: { name: string }) => name)).toEqual(actions);
     await fireEvent(line, 'longPress');
-    expect(shown[0].options).toEqual([
-      'Marcar como não lida',
-      'Marcar como importante',
-      'Selecionar',
-      'Cancelar',
-    ]);
+    expect(openedMenus.map(({ options }) => options)).toEqual([actions]);
     await waitFor(() => expect(server.sent('POST /alerts/a-andamento/unread')).toHaveLength(1));
     await fireEvent(line, 'accessibilityAction', {
       nativeEvent: { actionName: 'Marcar como importante' },
@@ -351,7 +338,7 @@ describe('todas de uma vez', () => {
   });
 
   test('marca como não lidas pelo menu, e a recusa aparece', async () => {
-    const shown = choose('Marcar todas como não lidas');
+    chooseFromMenus('Marcar todas como não lidas', 'Marcar todas como não lidas');
     await open(ROWS, { 'POST /alerts/unread-all': new Refusal(503, 'ERRO', 'Sistema em manutenção.') });
     await row(/Prazo se aproximando/);
     await fireEvent.press(await header('Mais opções'));
@@ -360,25 +347,25 @@ describe('todas de uma vez', () => {
     await fireEvent.press(await header('Mais opções'));
     expect(await screen.findByText('Notificações marcadas como não lidas.')).toBeTruthy();
     expect(server.sent('POST /alerts/unread-all').at(-1)?.body).toEqual({});
-    expect(shown[0]).toEqual({
-      options: ['Marcar todas como não lidas', 'Selecionar', 'Preferências de notificação', 'Cancelar'],
+    expect(openedMenus[0]).toMatchObject({
+      options: ['Marcar todas como não lidas', 'Selecionar', 'Preferências de notificação'],
       disabled: [],
     });
   });
 
   test('sem lidas na aba, não há o que desfazer; o menu leva às preferências', async () => {
-    const shown = choose('Preferências de notificação');
+    chooseFromMenus('Preferências de notificação');
     await open([deadline]);
     await row(/Prazo se aproximando/);
     await fireEvent.press(await header('Mais opções'));
-    expect(shown[0].disabled).toEqual(['Marcar todas como não lidas']);
+    expect(openedMenus[0].disabled).toEqual(['Marcar todas como não lidas']);
     await waitFor(() => expect(screen).toHavePathname('/perfil/notificacoes'));
   });
 });
 
 describe('seleção', () => {
   const select = async (...names: RegExp[]) => {
-    choose('Selecionar');
+    chooseFromMenus('Selecionar');
     await row(/Prazo se aproximando/);
     await fireEvent.press(await header('Mais opções'));
     for (const name of names) await fireEvent.press(await row(name));
@@ -410,9 +397,9 @@ describe('seleção', () => {
   test('as outras ações ficam no menu, e só as que fazem sentido', async () => {
     await open();
     await select(/Prazo se aproximando/);
-    const shown = choose('Remover dos importantes');
+    chooseFromMenus('Remover dos importantes');
     await fireEvent.press(await header('Mais ações'));
-    expect(shown[0].options).toEqual(['Remover dos importantes', 'Cancelar']);
+    expect(openedMenus.at(-1)?.options).toEqual(['Remover dos importantes']);
     await waitFor(() =>
       expect(server.sent('PATCH /alerts/a-prazo/important')[0]?.body).toEqual({ important: false }),
     );

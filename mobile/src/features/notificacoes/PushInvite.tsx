@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, ButtonRow } from '@/components/Button';
 import { Icon } from '@/components/Icon';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { THIS_DEVICE } from '@/features/perfil/device';
 import { storage } from '@/lib/storage';
-import { colors, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 import { usePushPermission } from './push';
 import { useMinute } from './useMinute';
 
@@ -42,8 +43,8 @@ export function PushInvite() {
     await request().finally(() => setAsking(false));
   };
   return (
-    <View style={styles.card}>
-      <Icon name={status === 'denied' ? 'bell-slash' : 'bell'} size={20} color={colors.primary} />
+    <Block padded style={styles.block}>
+      <Icon name={status === 'denied' ? 'bell-slash' : 'bell'} color={colors.muted} />
       <View style={styles.content}>
         <Text variant="strong">{title}</Text>
         <Text>{text}</Text>
@@ -52,7 +53,7 @@ export function PushInvite() {
           <Button
             title="Agora não"
             size="sm"
-            variant="link"
+            variant="neutral"
             onPress={() => {
               const today = Date.now();
               storage.set(KEY, today);
@@ -61,23 +62,12 @@ export function PushInvite() {
           />
         </ButtonRow>
       </View>
-    </View>
+    </Block>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    gap: space.md,
-    marginHorizontal: space.lg,
-    marginTop: space.md,
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    backgroundColor: colors.background,
-  },
+  block: { flexDirection: 'row', gap: space.md, marginHorizontal: space.lg, marginTop: space.md },
   content: { flex: 1, gap: space.xs },
   buttons: { alignItems: 'center', marginTop: space.sm },
 });

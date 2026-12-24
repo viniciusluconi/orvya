@@ -16,7 +16,7 @@ import { RecordField } from '@/features/comum/fields';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, hairline, size, space } from '@/theme';
+import { size, space } from '@/theme';
 import { accountOptions, categoryOptions, costCenterOptions, type FormLists } from './accounts';
 import { issueCharge } from './ChargeSection';
 import { creationError, hasActiveCharge, isPaidByCharge, neutralError } from './charges';
@@ -339,7 +339,7 @@ function MoreDetails({
         style={({ pressed }) => [styles.moreTitle, pressed && styles.pressed]}
       >
         <Text variant="heading">Mais detalhes</Text>
-        <Chevron open={open} size={18} />
+        <Chevron open={open} />
       </Pressable>
       {open && children}
     </View>
@@ -354,8 +354,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: size.touch,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
   pressed: { opacity: 0.6 },
 });

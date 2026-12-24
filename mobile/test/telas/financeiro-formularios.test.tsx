@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import {
   BANK,
+  CATEGORIES,
   CHARGE,
   choose,
   entry,
@@ -26,7 +28,7 @@ jest.mock('@/lib/files', () => ({
 }));
 
 const OTHERS = {
-  others: ['inicio', 'financeiro/lancamentos/[id]', 'contatos/[id]/editar'],
+  others: ['agenda', 'financeiro/lancamentos/[id]', 'contatos/[id]/editar'],
 };
 const layout = Stack as ComponentType;
 
@@ -206,13 +208,33 @@ describe('nova entrada', () => {
     expect(created()).toMatchObject({ direction: 'OUT', recurringMonthly: true, categoryId: 'k-irrf' });
   });
 
-  test('categorias: só as que recebem lançamentos, com a de cima como apoio', async () => {
+  test('categorias: só as que recebem lançamentos', async () => {
+    chooseFromMenus('IRRF');
     await openNew('tipo=saida');
+    await screen.findByLabelText('Valor');
+    await fireEvent.press(screen.getByLabelText('Categoria, obrigatório'));
+    expect(openedMenus.map(({ options }) => options)).toEqual([
+      ['Aluguel', 'Despesa do cliente', 'Honorários', 'IRRF'],
+    ]);
+    expect(await screen.findByText('IRRF')).toBeTruthy();
+  });
+
+  test('com muitas categorias, a escolha é numa folha, com a de cima como apoio', async () => {
+    const [rent] = CATEGORIES.items;
+    const more = Array.from({ length: 10 }, (_, index) => ({
+      ...rent,
+      id: `k-${index}`,
+      name: `Categoria ${index}`,
+    }));
+    await openNew('tipo=saida', {
+      'GET /financial/categories': { count: 16, items: [...CATEGORIES.items, ...more] },
+    });
     await screen.findByLabelText('Valor');
     await fireEvent.press(screen.getByLabelText('Categoria, obrigatório'));
     expect(await screen.findByLabelText('IRRF, Impostos')).toBeTruthy();
     expect(screen.queryByLabelText('Impostos')).toBeNull();
     expect(screen.queryByText('Imposto antigo')).toBeNull();
+    expect(openedMenus).toEqual([]);
   });
 });
 
@@ -220,13 +242,9 @@ describe('comprovante do lançamento novo', () => {
   const FILE = { uri: 'file:///recibo.pdf', name: 'recibo.pdf', mime: 'application/pdf', size: 1200 };
   const attach = async () => {
     (pickDocuments as jest.Mock).mockResolvedValueOnce([FILE]);
-    const { ActionSheetIOS } = jest.requireActual<typeof import('react-native')>('react-native');
-    const sheet = jest
-      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-      .mockImplementation((options, callback) => callback(options.options.indexOf('Arquivos')));
+    chooseFromMenus('Arquivos');
     await fireEvent.press(screen.getByLabelText('Adicionar comprovante'));
     expect(await screen.findByText('recibo.pdf')).toBeTruthy();
-    sheet.mockRestore();
   };
 
   test('é enviado depois de o lançamento existir', async () => {

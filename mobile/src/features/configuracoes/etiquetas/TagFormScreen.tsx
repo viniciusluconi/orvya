@@ -81,7 +81,7 @@ function TagForm({ tag }: { tag?: Tag }) {
           title="Excluir etiqueta"
           icon="trash-alt"
           variant="dangerSoft"
-          block
+          size="lg"
           loading={busy}
           disabled={form.submitting || removal.removed}
           onPress={removal.start}

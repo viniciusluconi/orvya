@@ -3,8 +3,9 @@ import { router, Stack } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { TextArea } from '@/components/Field';
-import { Icon, type IconName } from '@/components/Icon';
+import type { IconName } from '@/components/Icon';
 import { MainAction } from '@/components/KeyboardScroll';
 import { SkeletonCards } from '@/components/Loading';
 import { ScrollScreen } from '@/components/Screen';
@@ -58,7 +59,7 @@ export function DeleteAccountScreen() {
       {requested ? (
         <Received />
       ) : (
-        <ScrollScreen onRefresh={() => query.refetch()} gap={space.xl}>
+        <ScrollScreen grouped onRefresh={() => query.refetch()}>
           <QueryView query={query} loading={<SkeletonCards cards={2} />}>
             {(preview) =>
               preview.mode === 'BLOCKED' ? (
@@ -240,7 +241,7 @@ function Confirmation({
 function Received() {
   const me = useMe();
   return (
-    <ScrollScreen>
+    <ScrollScreen grouped>
       <EmptyState
         illustration="inbox"
         title="Pedido recebido"
@@ -253,15 +254,9 @@ function Received() {
 
 function Topic({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
   return (
-    <View style={styles.topic}>
-      <View style={styles.topicTitle}>
-        <Icon name={icon} size={20} color={colors.muted} />
-        <Text variant="heading" accessibilityRole="header">
-          {title}
-        </Text>
-      </View>
-      {children}
-    </View>
+    <Card title={title} icon={icon}>
+      <View style={styles.items}>{children}</View>
+    </Card>
   );
 }
 
@@ -275,8 +270,7 @@ function Item({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  topic: { gap: space.sm },
-  topicTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  items: { gap: space.sm },
   item: { flexDirection: 'row', gap: space.md, paddingLeft: space.sm },
   bullet: { width: 4, height: 4, marginTop: 8, borderRadius: 2, backgroundColor: colors.muted },
   itemText: { flex: 1 },

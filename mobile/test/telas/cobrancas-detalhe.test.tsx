@@ -27,7 +27,7 @@ const open = (path: string, answers: Record<string, unknown> = {}, options = {})
     { _layout: Stack, 'cobrancas/[id]': ChargeScreen },
     { ...CHARGE_ACCOUNTS, 'GET /financial/entries': page([]), ...answers },
     {
-      others: ['inicio', 'contatos/[id]', 'financeiro/lancamentos/[id]', 'financeiro/faturas/[id]'],
+      others: ['agenda', 'contatos/[id]', 'financeiro/lancamentos/[id]', 'financeiro/faturas/[id]'],
       ...options,
     },
   );
@@ -272,7 +272,7 @@ describe('conta com consulta por cobrança', () => {
     expect(screen).toHavePathname('/cobrancas/501');
     server.on({ 'DELETE /financial/charges/501': undefined });
     await press('Cancelar cobrança');
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test('só para consulta: a segunda via continua, sem nada que altere', async () => {

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
-import { colors, floatingShadow, hairline, radius, space } from '@/theme';
+import { colors, floatingShadow, radius, space } from '@/theme';
 import { axisTicks, labelStep, number, stackStarts } from './rules';
 
 export interface Series {
@@ -291,9 +291,8 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
-    borderWidth: hairline,
-    borderColor: colors.border,
     borderRadius: radius.control,
+    borderCurve: 'continuous',
     backgroundColor: colors.background,
     ...floatingShadow,
   },

@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { expense, honorary, MEMBERS, RECEIVED, SUCCESS } from '../dados/cobrancas';
-import { answerAlert, answerMenu } from '../dados/financeiro';
+import { answerAlert } from '../dados/financeiro';
+import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { FeeScreen } from '@/features/honorarios/FeeScreen';
 import * as files from '@/lib/files';
@@ -17,7 +18,7 @@ const open = (
     { 'GET /lookups/members': MEMBERS, ...answers },
     {
       others: [
-        'inicio',
+        'agenda',
         'honorarios/[id]/editar',
         'processos/[id]',
         'contatos/[id]',
@@ -83,7 +84,7 @@ test('excluir pergunta, exclui e sai da tela', async () => {
   });
   const asked = answerAlert('Excluir');
   await fireEvent.press(await screen.findByLabelText('Excluir'));
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
   expect(asked).toEqual(['Deseja excluir este honorário? Honorários iniciais']);
   expect(server.sent('DELETE /honoraries/h-1')).toHaveLength(1);
 });
@@ -124,10 +125,9 @@ describe('anexos da despesa', () => {
     const shareFile = jest.spyOn(files, 'shareFile').mockResolvedValue();
     await fireEvent.press(await screen.findByLabelText('guia.pdf'));
     expect(openFile).toHaveBeenCalledWith({ path: '/expenses/d-1/attachments/0', name: 'guia.pdf' });
-    answerMenu('Compartilhar');
+    chooseFromMenus('Compartilhar', 'Remover');
     await fireEvent.press(await screen.findByLabelText('Mais ações de recibo.jpg'));
     expect(shareFile).toHaveBeenCalledWith({ path: '/expenses/d-1/attachments/1', name: 'recibo.jpg' });
-    answerMenu('Remover');
     const asked = answerAlert('Remover');
     await fireEvent.press(await screen.findByLabelText('Mais ações de recibo.jpg'));
     expect(await screen.findByText('Anexo removido.')).toBeTruthy();
@@ -150,7 +150,7 @@ describe('anexos da despesa', () => {
         );
       },
     });
-    answerMenu('Remover');
+    chooseFromMenus('Remover');
     answerAlert('Remover');
     await fireEvent.press(await screen.findByLabelText('Mais ações de guia.pdf'));
     expect(
@@ -167,7 +167,7 @@ describe('anexos da despesa', () => {
         (current = expense({ attachments: [{ id: 'nova', index: 0, name: 'nota.pdf' }] })),
     });
     jest.spyOn(files, 'pickDocuments').mockResolvedValue([picked]);
-    answerMenu('Arquivos');
+    chooseFromMenus('Arquivos');
     await fireEvent.press(await screen.findByLabelText('Carregar documento (comprovante)'));
     expect(await screen.findByText('Anexo salvo.')).toBeTruthy();
     expect(await screen.findByLabelText('nota.pdf')).toBeTruthy();

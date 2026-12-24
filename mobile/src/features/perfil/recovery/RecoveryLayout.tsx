@@ -44,7 +44,7 @@ export function RecoveryLayout() {
     confirmation: '',
   });
   const set: Recovery['set'] = (patch) => setState((current) => ({ ...current, ...patch }));
-  const leave = () => (router.canGoBack() ? router.back() : router.replace(account ? '/inicio' : '/entrar'));
+  const leave = () => (router.canGoBack() ? router.back() : router.replace(account ? '/agenda' : '/entrar'));
   return (
     <RecoveryContext value={{ ...state, account, set }}>
       <Stack screenOptions={{ ...stackHeaderOptions, title: 'Recuperar senha' }}>
@@ -52,9 +52,7 @@ export function RecoveryLayout() {
           name="index"
           options={{
             // Primeira tela de uma pilha dentro de outra: o iPhone não desenha o botão de voltar sozinho.
-            headerLeft: () => (
-              <HeaderIcons items={[{ icon: 'angle-left', label: 'Voltar', iconSize: 26, onPress: leave }]} />
-            ),
+            headerLeft: () => <HeaderIcons items={[{ icon: 'back', label: 'Voltar', onPress: leave }]} />,
           }}
         />
       </Stack>

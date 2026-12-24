@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
-import { ActionSheetIOS } from 'react-native';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { answerAlert, CARLA, HELENA, MEMBERS, member, PAULO, RAFAEL, usage } from '../dados/configuracoes';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { InviteScreen, MemberFormScreen } from '@/features/configuracoes/usuarios/MemberFormScreen';
@@ -73,10 +73,10 @@ describe('lista', () => {
     await screen.findByText('Rafael Prado');
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Apenas ativos' }));
     expect(names()).toEqual(['Carla Mendes', 'Rafael Prado']);
-    await fireEvent.changeText(screen.getByLabelText('Buscar usuário'), 'ines');
+    await fireEvent.changeText(screen.getByLabelText('Pesquisar usuários'), 'ines');
     expect(await screen.findByText('Inês Abreu')).toBeTruthy();
     await waitFor(() => expect(names()).toEqual([]));
-    await fireEvent.changeText(screen.getByLabelText('Buscar usuário'), 'helena@');
+    await fireEvent.changeText(screen.getByLabelText('Pesquisar usuários'), 'helena@');
     expect(await screen.findByText('Nenhum usuário encontrado')).toBeTruthy();
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Apenas ativos' }));
     expect(names()).toEqual(['Helena Duarte']);
@@ -93,17 +93,14 @@ describe('lista', () => {
     expect(actionsOf('Lia')).toEqual(['Reenviar convite', 'Excluir usuário']);
   });
 
-  test('o toque longo abre as mesmas ações', async () => {
-    const menu = jest
-      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-      .mockImplementation((options, choose) => choose(options.options.indexOf('Reativar')));
+  test('segurar a linha abre as mesmas ações', async () => {
+    chooseFromMenus('Reativar');
     await open(LIST, { 'PATCH /office/members/m-paulo': { ...PAULO, status: 'ACTIVE' } });
     await screen.findByText('Paulo Reis');
     await fireEvent(row('Paulo'), 'longPress');
-    expect(menu.mock.calls[0][0]).toMatchObject({
-      title: 'Paulo Reis',
-      options: ['Reativar', 'Excluir usuário', 'Cancelar'],
-    });
+    expect(openedMenus).toMatchObject([
+      { options: ['Reativar', 'Excluir usuário'], destructive: ['Excluir usuário'] },
+    ]);
     expect(await screen.findByText('Acesso reativado.')).toBeTruthy();
     expect(server.sent('PATCH /office/members/m-paulo')[0].body).toEqual({ status: 'ACTIVE' });
   });
@@ -153,7 +150,7 @@ describe('lista', () => {
     await fireEvent.press(row('Rafael'));
     expect(await screen.findByText('Perfil de acesso')).toBeTruthy();
     for (const absent of ['Editar', 'Desativar', 'Excluir usuário'])
-      expect(screen.queryByText(absent)).toBeNull();
+      expect(screen.queryByRole('button', { name: absent })).toBeNull();
   });
 });
 
@@ -290,7 +287,7 @@ describe('usuário', () => {
   test('quem já saiu da lista', async () => {
     await open('/configuracoes/usuarios/m-ninguem');
     expect(await screen.findByText('Registro não encontrado')).toBeTruthy();
-    expect(screen.queryByText('Editar')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
   });
 });
 

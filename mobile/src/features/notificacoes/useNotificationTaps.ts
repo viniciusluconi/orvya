@@ -74,7 +74,7 @@ export function useNotificationTaps() {
       }
       return;
     }
-    // Depois da troca de escritório, a pilha já recomeçou no Início.
+    // Depois da troca de escritório, a pilha já recomeçou na Agenda.
     const over = switched ? 0 : screensOverSheets(navigation);
     if (over) router.dismiss(over);
     if (plan === 'list') {

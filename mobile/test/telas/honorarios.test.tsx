@@ -1,5 +1,6 @@
 import { expense, feePage, honorary, NO_FEES, RECEIVED, SUCCESS, SUMMARY } from '../dados/cobrancas';
-import { answerAlert, answerMenu, day } from '../dados/financeiro';
+import { answerAlert, day, pick } from '../dados/financeiro';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor, within } from '../telas';
 import { ContactFeesPanel, MatterFeesSection } from '@/features/honorarios/FeesPanel';
 import { FeesTab } from '@/features/honorarios/FeesTab';
@@ -48,11 +49,11 @@ describe('honorários', () => {
 
   test('pesquisa e filtra pela situação, e o filtro aplicado sai pelo X', async () => {
     await open('honoraries');
-    await fireEvent.changeText(await screen.findByPlaceholderText('Buscar honorários'), 'inicial');
+    await fireEvent.changeText(await screen.findByLabelText('Pesquisar honorários'), 'inicial');
     await waitFor(() => expect(queries('GET /honoraries').at(-1)).toEqual({ q: 'inicial', limit: '30' }));
     await fireEvent.press(screen.getByLabelText('Filtrar'));
     await fireEvent.press(await screen.findByLabelText('Status'));
-    await fireEvent.press(await screen.findByLabelText('Aguardando êxito'));
+    await pick('Aguardando êxito');
     await fireEvent.press(screen.getByText('Aplicar'));
     await waitFor(() =>
       expect(queries('GET /honoraries').at(-1)).toEqual({
@@ -66,14 +67,16 @@ describe('honorários', () => {
     expect(screen.getByText('3 honorários')).toBeTruthy();
   });
 
-  test('o toque longo edita e exclui só o que não foi faturado', async () => {
+  test('segurar edita e exclui só o que não foi faturado', async () => {
     await open('honoraries', { 'DELETE /honoraries/h-1': undefined });
     const asked = answerAlert('Excluir');
-    const shown = answerMenu('Excluir');
+    chooseFromMenus('Excluir');
     const billed = await screen.findByLabelText(/^Contestação/);
-    expect(billed.props.accessibilityActions).toEqual([]);
+    expect(billed.props.accessibilityActions).toBeUndefined();
+    await fireEvent(billed, 'longPress');
+    expect(openedMenus).toEqual([]);
     await fireEvent(screen.getByLabelText(/^Honorários iniciais/), 'longPress');
-    expect(shown).toEqual([['Editar', 'Excluir', 'Cancelar']]);
+    expect(openedMenus.map(({ options }) => options)).toEqual([['Editar', 'Excluir']]);
     expect(asked).toEqual(['Deseja excluir este honorário? Honorários iniciais']);
     expect(await screen.findByText('O honorário foi excluído.')).toBeTruthy();
     expect(server.sent('DELETE /honoraries/h-1')).toHaveLength(1);
@@ -102,7 +105,7 @@ describe('honorários', () => {
   test('em escritório só para consulta, nada pode ser alterado', async () => {
     await open('honoraries', {}, READ_ONLY);
     const row = await screen.findByLabelText(/^Honorários iniciais/);
-    expect(row.props.accessibilityActions).toEqual([]);
+    expect(row.props.accessibilityActions).toBeUndefined();
     await fireEvent.press(row);
     expect(screen).toHavePathname('/honorarios/h-1');
     expect(screen).toHaveSearchParams({ id: 'h-1', tipo: 'honorario' });
@@ -112,7 +115,7 @@ describe('honorários', () => {
     const empty = { 'GET /billing/summary': NO_FEES, 'GET /honoraries': feePage([]) };
     await open('honoraries', empty);
     expect(await screen.findByText('Aprimore sua gestão de honorários')).toBeTruthy();
-    expect(screen.queryByPlaceholderText('Buscar honorários')).toBeNull();
+    expect(screen.queryByLabelText('Pesquisar honorários')).toBeNull();
     await fireEvent.press(screen.getByText('Adicionar honorário'));
     expect(screen).toHavePathname('/honorarios/novo');
     expect(screen).toHaveSearchParams({ tipo: 'honorario' });
@@ -122,7 +125,7 @@ describe('honorários', () => {
     await open('honoraries', { 'GET /honoraries': feePage([]) });
     expect(await screen.findByText('Nenhum honorário encontrado')).toBeTruthy();
     expect(screen.queryByText('Verifique os filtros selecionados.')).toBeNull();
-    await fireEvent.changeText(screen.getByPlaceholderText('Buscar honorários'), 'nada');
+    await fireEvent.changeText(screen.getByLabelText('Pesquisar honorários'), 'nada');
     expect(await screen.findByText('Verifique os filtros selecionados.')).toBeTruthy();
   });
 
@@ -160,7 +163,7 @@ describe('despesas', () => {
     // Adiantamento tem uma situação só: não há o que filtrar.
     expect(screen.queryByLabelText('Filtrar')).toBeNull();
     answerAlert('Excluir');
-    answerMenu('Excluir');
+    chooseFromMenus('Excluir');
     server.on({ 'DELETE /expenses/d-2': undefined });
     await fireEvent(screen.getByLabelText(/^Adiantamento de custas/), 'longPress');
     expect(await screen.findByText('O adiantamento foi excluído.')).toBeTruthy();

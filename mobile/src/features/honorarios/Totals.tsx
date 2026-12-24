@@ -1,8 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { Skeleton } from '@/components/Loading';
+import { Block, RowLine } from '@/components/Surface';
 import { Text, type TextTone } from '@/components/Text';
 import { money } from '@/lib/format';
-import { colors, hairline, radius, space } from '@/theme';
+import { space } from '@/theme';
 
 export interface Total {
   label: string;
@@ -11,10 +12,10 @@ export interface Total {
   tone?: TextTone;
 }
 
-/** Totais num cartão só, um por linha: os rótulos do web são longos e não caberiam lado a lado no celular. */
+/** Totais num bloco só, um por linha: os rótulos do web são longos e não caberiam lado a lado no celular. */
 export function Totals({ items, loading }: { items: Total[]; loading?: boolean }) {
   return (
-    <View style={styles.card}>
+    <Block>
       {items.map(({ label, value, tone }, index) => {
         const text = value === null || value === undefined ? '—' : money(value);
         return (
@@ -22,9 +23,9 @@ export function Totals({ items, loading }: { items: Total[]; loading?: boolean }
             key={label}
             accessible
             accessibilityLabel={loading ? `${label}: carregando` : `${label}: ${text}`}
-            style={[styles.row, index > 0 && styles.divided]}
+            style={styles.row}
           >
-            <Text variant="support" tone="muted" style={styles.label}>
+            <Text tone="muted" style={styles.label}>
               {label}
             </Text>
             {loading ? (
@@ -34,22 +35,21 @@ export function Totals({ items, loading }: { items: Total[]; loading?: boolean }
                 {text}
               </Text>
             )}
+            {index < items.length - 1 && <RowLine end={space.lg} />}
           </View>
         );
       })}
-    </View>
+    </Block>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
     paddingHorizontal: space.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
+    paddingVertical: space.md,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm + 2 },
-  divided: { borderTopWidth: hairline, borderTopColor: colors.border },
   label: { flex: 1 },
 });

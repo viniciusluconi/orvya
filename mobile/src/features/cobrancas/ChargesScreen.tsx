@@ -9,8 +9,9 @@ import { useToday } from '@/components/Calendar';
 import { Kpi, KpiGrid } from '@/components/Card';
 import { HeaderIcons } from '@/components/Header';
 import { ListHeader, PagedList } from '@/components/Screen';
-import { OptionSheet, SelectField } from '@/components/Select';
+import { optionsMenu, SelectField } from '@/components/Select';
 import { EmptyState, ErrorState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { openForm } from '@/features/comum/context';
@@ -49,7 +50,7 @@ export function ChargesScreen() {
   const [period, setPeriod] = useState<ChargePeriod>('this-month');
   const account = accounts.find((item) => item.id === chosen) ?? main;
   return (
-    <>
+    <Page grouped>
       <Stack.Screen
         options={{
           title: 'Cobranças',
@@ -90,7 +91,7 @@ export function ChargesScreen() {
       ) : (
         <NoChargeAccount />
       )}
-    </>
+    </Page>
   );
 }
 
@@ -128,7 +129,7 @@ function AccountCharges({
   const perms = usePerms();
   const today = useToday();
   const [filters, setFilters] = useState(CLEARED);
-  const [sheet, setSheet] = useState<'account' | 'period' | 'filters' | null>(null);
+  const [filtering, setFiltering] = useState(false);
   const info = useChargeAccountInfo(account.id).data;
   const panel = !!info && hasPanel(info);
   const actions = useChargeActions(account.id, panel);
@@ -181,9 +182,13 @@ function AccountCharges({
                   title={account.name}
                   accessibilityLabel={`Conta: ${account.name}`}
                   variant="neutral"
-                  menu
+                  arrow
+                  menu={optionsMenu({
+                    options: accounts.map(({ id, name }) => ({ value: id, label: name })),
+                    value: account.id,
+                    onSelect: onAccount,
+                  })}
                   style={styles.control}
-                  onPress={() => setSheet('account')}
                 />
               )}
               <Button
@@ -191,8 +196,13 @@ function AccountCharges({
                 accessibilityLabel={`Período: ${PERIOD_LABEL[period]}`}
                 icon="calendar"
                 variant="neutral"
-                menu
-                onPress={() => setSheet('period')}
+                arrow
+                menu={optionsMenu({
+                  title: 'Período do vencimento',
+                  options: PERIOD_OPTIONS,
+                  value: period,
+                  onSelect: (next) => next && onPeriod(next),
+                })}
               />
             </View>
             {!!info?.environment && info.environment !== 'PRODUCTION' && (
@@ -207,13 +217,13 @@ function AccountCharges({
             <SearchToolbar
               term={filters.q}
               onSearch={(q) => change({ q })}
-              placeholder="Buscar cobranças"
+              searchLabel="Pesquisar cobranças"
               filterCount={applied.length}
-              onFilter={() => setSheet('filters')}
+              onFilter={() => setFiltering(true)}
               applied={applied}
             />
             {!!list.total && (
-              <Text tone="muted">
+              <Text tone="muted" style={styles.count}>
                 {`${plural(list.total, 'cobrança', 'cobranças')} · ${money(list.first?.totalValue)}`}
               </Text>
             )}
@@ -246,25 +256,9 @@ function AccountCharges({
           )
         }
       />
-      <OptionSheet
-        open={sheet === 'account'}
-        onClose={() => setSheet(null)}
-        title="Conta de cobrança"
-        value={account.id}
-        options={accounts.map(({ id, name }) => ({ value: id, label: name }))}
-        onSelect={onAccount}
-      />
-      <OptionSheet
-        open={sheet === 'period'}
-        onClose={() => setSheet(null)}
-        title="Período do vencimento"
-        value={period}
-        options={PERIOD_OPTIONS}
-        onSelect={(next) => next && onPeriod(next)}
-      />
       <FilterSheet
-        open={sheet === 'filters'}
-        onClose={() => setSheet(null)}
+        open={filtering}
+        onClose={() => setFiltering(false)}
         title="Filtros das cobranças"
         initial={filters}
         cleared={{ ...CLEARED, q: filters.q }}
@@ -363,4 +357,6 @@ function Summary({
 const styles = StyleSheet.create({
   controls: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   control: { maxWidth: '100%', flexShrink: 1 },
+  // Alinhado com o texto das linhas do bloco.
+  count: { paddingHorizontal: space.lg },
 });

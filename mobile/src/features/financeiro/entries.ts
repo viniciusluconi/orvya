@@ -130,7 +130,7 @@ export function entryAbilities(entry: Entry, readOnly: boolean) {
   };
 }
 
-/** Realizado, a receber e a pagar do mês: os indicadores dos Lançamentos e do Início. */
+/** Realizado, a receber e a pagar do mês: os indicadores dos Lançamentos. */
 export function monthTotals(totals: EntriesTotals | undefined) {
   const items = [
     {

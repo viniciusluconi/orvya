@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
+import type { MenuContent } from '@/components/Menu';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm, showMenu, type MenuAction } from '@/lib/dialogs';
+import { ask, confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { date } from '@/lib/format';
 import { hasCharge } from './charges';
@@ -73,20 +74,17 @@ export function useEntryActions({ onRemoved }: { onRemoved?: () => void } = {}) 
 
   const remove = async (entry: Entry) => {
     if (entry.recurrenceGroupId && entry.recurringMonthly) {
-      const option = (label: string, scope: Scope): MenuAction => ({
-        label,
-        destructive: true,
-        onPress: () => void removeWith(entry, scope),
+      const scope = await ask<Scope>({
+        title: 'Excluir lançamento recorrente',
+        // O botão corta textos longos: o aviso de que a série acaba fica aqui, e não na resposta.
+        message:
+          'Este lançamento faz parte de uma série mensal. O que deseja excluir? Com os próximos em aberto, a série é encerrada.',
+        answers: [
+          { value: 'this', label: 'Somente este lançamento', destructive: true },
+          { value: 'following', label: 'Este e os próximos em aberto', destructive: true },
+        ],
       });
-      showMenu(
-        [option('Somente este lançamento', 'this'), option('Este e os próximos em aberto', 'following')],
-        {
-          title: 'Excluir lançamento recorrente',
-          // O menu do iPhone corta textos longos: o aviso de que a série acaba fica aqui, e não na opção.
-          message:
-            'Este lançamento faz parte de uma série mensal. O que deseja excluir? Com os próximos em aberto, a série é encerrada.',
-        },
-      );
+      if (scope) await removeWith(entry, scope);
       return;
     }
     const agreed = await confirm({
@@ -111,17 +109,35 @@ export function useEntryActions({ onRemoved }: { onRemoved?: () => void } = {}) 
     unsettle,
     edit,
     remove,
-    /** As ações liberadas numa linha da lista, para o toque longo e para o VoiceOver. */
-    menuOf: (entry: Entry): MenuAction[] => {
+    /** O menu de uma linha da lista, com as ações liberadas. */
+    menuOf: (entry: Entry): MenuContent => {
       const can = entryAbilities(entry, readOnly);
-      return [
-        // Os dados da cobrança ficam no alto do lançamento.
-        { label: 'Ver cobrança', hidden: !hasCharge(entry), onPress: () => open(entry) },
-        { label: settleLabel(entry.direction), hidden: !can.settle, onPress: () => settle(entry) },
-        { label: 'Desfazer baixa', hidden: !can.unsettle, onPress: () => void unsettle(entry) },
-        { label: 'Editar', hidden: !can.edit, onPress: () => edit(entry) },
-        { label: 'Excluir', hidden: !can.remove, destructive: true, onPress: () => void remove(entry) },
-      ].filter((action) => !action.hidden);
+      return {
+        actions: [
+          // Os dados da cobrança ficam no alto do lançamento.
+          { label: 'Ver cobrança', icon: 'eye', hidden: !hasCharge(entry), onPress: () => open(entry) },
+          {
+            label: settleLabel(entry.direction),
+            icon: 'check',
+            hidden: !can.settle,
+            onPress: () => settle(entry),
+          },
+          {
+            label: 'Desfazer baixa',
+            icon: 'undo',
+            hidden: !can.unsettle,
+            onPress: () => void unsettle(entry),
+          },
+          { label: 'Editar', icon: 'edit', hidden: !can.edit, onPress: () => edit(entry) },
+          {
+            label: 'Excluir',
+            icon: 'trash-alt',
+            destructive: true,
+            hidden: !can.remove,
+            onPress: () => void remove(entry),
+          },
+        ],
+      };
     },
     sheet: settling && (
       <SettleSheet

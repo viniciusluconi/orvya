@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
+import { Alert } from 'react-native';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor, within } from '../telas';
 import {
   ACCOUNTS,
   answerAlert,
-  answerMenu,
   CHARGE,
   entry,
   freezeToday,
@@ -131,8 +132,8 @@ describe('lista do mês', () => {
   test('pesquisa e filtra no servidor, e cada filtro sai pela etiqueta', async () => {
     await open();
     await screen.findByText('Honorários de dezembro');
-    await fireEvent.changeText(screen.getByLabelText('Buscar lançamentos'), 'marina');
-    await fireEvent(screen.getByLabelText('Buscar lançamentos'), 'submitEditing');
+    await fireEvent.changeText(screen.getByLabelText('Pesquisar lançamentos'), 'marina');
+    await fireEvent(screen.getByLabelText('Pesquisar lançamentos'), 'submitEditing');
     await waitFor(() => expect(lastQuery()).toEqual({ ...DECEMBER, q: 'marina' }));
 
     await fireEvent.press(screen.getByLabelText('Filtrar'));
@@ -196,12 +197,14 @@ describe('vazio e falhas', () => {
   });
 
   test('escritório que ainda não usou o financeiro é convidado a começar', async () => {
-    const shown = answerMenu('Saída');
+    chooseFromMenus('Saída');
     await open({ 'GET /financial/entries': NONE });
     expect(await screen.findByText('Organize o financeiro do escritório')).toBeTruthy();
-    expect(screen.queryByLabelText('Buscar lançamentos')).toBeNull();
+    expect(screen.queryByLabelText('Pesquisar lançamentos')).toBeNull();
     await fireEvent.press(screen.getByText('Adicionar lançamento'));
-    expect(shown).toEqual([['Honorário', 'Outras Entradas', 'Saída', 'Transferência', 'Cancelar']]);
+    expect(openedMenus.map(({ options }) => options)).toEqual([
+      ['Honorário', 'Outras Entradas', 'Saída', 'Transferência'],
+    ]);
     expect(screen).toHavePathname('/financeiro/lancamentos/novo');
     expect(screen).toHaveSearchParams({ tipo: 'saida' });
   });
@@ -218,8 +221,8 @@ describe('vazio e falhas', () => {
 describe('ações na linha', () => {
   const hold = (label: RegExp) => fireEvent(screen.getByLabelText(label), 'longPress');
 
-  test('o toque longo oferece só o que o servidor aceita em cada lançamento', async () => {
-    const shown = answerMenu('Cancelar');
+  test('segurar oferece só o que o servidor aceita em cada lançamento', async () => {
+    chooseFromMenus();
     await open({
       'GET /financial/entries': page([
         ...ITEMS,
@@ -246,7 +249,7 @@ describe('ações na linha', () => {
       /^Pago pela cobrança/,
     ])
       await hold(label);
-    expect(shown.map((options) => options.slice(0, -1))).toEqual([
+    expect(openedMenus.map(({ options }) => options)).toEqual([
       ['Marcar como recebida', 'Editar', 'Excluir'],
       ['Desfazer baixa', 'Editar', 'Excluir'],
       ['Marcar como paga', 'Editar', 'Excluir'],
@@ -255,10 +258,16 @@ describe('ações na linha', () => {
       ['Ver cobrança', 'Editar'],
       ['Ver cobrança', 'Editar'],
     ]);
+    // O VoiceOver oferece as mesmas ações na própria linha.
+    expect(
+      screen
+        .getByLabelText(/^Honorários de dezembro/)
+        .props.accessibilityActions.map(({ name }: { name: string }) => name),
+    ).toEqual(['Marcar como recebida', 'Editar', 'Excluir']);
   });
 
   test('dá baixa com a data de hoje e a conta do lançamento', async () => {
-    answerMenu('Marcar como paga');
+    chooseFromMenus('Marcar como paga');
     await open({ 'POST /financial/entries/l-3/settle': { ...RENT, settled: true, status: 'settled' } });
     await screen.findByText('Aluguel do escritório');
     await hold(/^Aluguel/);
@@ -273,7 +282,7 @@ describe('ações na linha', () => {
   });
 
   test('a baixa recusada mantém a folha aberta e explica sem nomes técnicos', async () => {
-    answerMenu('Marcar como recebida');
+    chooseFromMenus('Marcar como recebida');
     await open({
       'POST /financial/entries/l-1/settle': new Refusal(
         409,
@@ -294,7 +303,7 @@ describe('ações na linha', () => {
 
   test('excluir pergunta antes; a série mensal pergunta até onde', async () => {
     const asked = answerAlert('Excluir');
-    answerMenu('Excluir');
+    chooseFromMenus('Excluir', 'Excluir', 'Excluir', 'Excluir');
     await open({ 'DELETE /financial/entries/:id': undefined });
     await screen.findByText('Honorários de dezembro');
     await hold(/^Honorários de dezembro/);
@@ -304,16 +313,21 @@ describe('ações na linha', () => {
     await waitFor(() => expect(asked).toHaveLength(2));
     expect(asked[1]).toMatch(/^Deseja excluir esta transferência\?/);
 
-    const options: string[][] = [];
-    jest.restoreAllMocks();
-    const { ActionSheetIOS } = jest.requireActual<typeof import('react-native')>('react-native');
-    jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((sheet, callback) => {
-      options.push(sheet.options);
-      callback(sheet.options.findIndex((option) => /^Excluir$|^Este e os próximos/.test(option)));
-    });
+    // Desistir não exclui nada.
+    const series = answerAlert('Cancelar');
+    await hold(/^Aluguel/);
+    await waitFor(() => expect(series).toHaveLength(1));
+    expect(series[0]).toMatch(/^Excluir lançamento recorrente .* a série é encerrada\.$/);
+    const [, , answers] = jest.mocked(Alert.alert).mock.lastCall!;
+    expect(answers?.map(({ text }) => text)).toEqual([
+      'Somente este lançamento',
+      'Este e os próximos em aberto',
+      'Cancelar',
+    ]);
+    expect(server.sent('DELETE /financial/entries/l-3')).toEqual([]);
+    answerAlert('Este e os próximos em aberto');
     await hold(/^Aluguel/);
     await waitFor(() => expect(server.sent('DELETE /financial/entries/l-3')).toHaveLength(1));
-    expect(options[1]).toEqual(['Somente este lançamento', 'Este e os próximos em aberto', 'Cancelar']);
     expect(
       ['l-1', 'l-4', 'l-3'].map((id) => server.sent(`DELETE /financial/entries/${id}`)[0].query.get('scope')),
     ).toEqual(['this', 'this', 'following']);
@@ -328,19 +342,22 @@ describe('ações na linha', () => {
 
 describe('acesso', () => {
   test('em escritório só para consulta não há como adicionar nem alterar', async () => {
-    const shown = answerMenu('Cancelar');
     await open({}, { me: person({ tenant: { readOnly: true } }) });
     await screen.findByText('Honorários de dezembro');
     expect(screen.queryByLabelText('Adicionar lançamento')).toBeNull();
-    await fireEvent(screen.getByLabelText(/^Honorários de dezembro/), 'longPress');
-    expect(shown).toEqual([]);
+    const row = screen.getByLabelText(/^Honorários de dezembro/);
+    await fireEvent(row, 'longPress');
+    expect(openedMenus).toEqual([]);
+    expect(row.props.accessibilityActions).toBeUndefined();
   });
 
   test('sem honorários no escritório, o menu não os oferece', async () => {
-    const shown = answerMenu('Transferência');
+    chooseFromMenus('Transferência');
     await open({}, { me: person({ features: { billing: false } }) });
     await fireEvent.press(await screen.findByLabelText('Adicionar lançamento'));
-    expect(shown).toEqual([['Outras Entradas', 'Saída', 'Transferência', 'Cancelar']]);
+    expect(openedMenus.map(({ options }) => options)).toEqual([
+      ['Outras Entradas', 'Saída', 'Transferência'],
+    ]);
     expect(screen).toHaveSearchParams({ tipo: 'transferencia' });
   });
 });

@@ -39,7 +39,7 @@ const openSearch = (url = '/busca', answers: Record<string, unknown> = {}) =>
     { others: ['processos/[id]/index', 'atividades/[id]', 'atendimentos/[id]/index', 'contatos/[id]/index'] },
   );
 
-const type = (text: string) => fireEvent.changeText(screen.getByLabelText('Pesquise algo…'), text);
+const type = (text: string) => fireEvent.changeText(screen.getByLabelText('Pesquisar'), text);
 const last = () => server.sent('GET /search').at(-1)!.query;
 
 test('sem nada digitado, explica o que dá para procurar e não consulta', async () => {

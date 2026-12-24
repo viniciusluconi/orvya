@@ -2,13 +2,11 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Icon, type IconName } from '@/components/Icon';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, hairline, space } from '@/theme';
+import { iconSize, space } from '@/theme';
 
-/**
- * Linha de "Contato e acesso", como no web: ícone no círculo, rótulo pequeno, valor, observação e, à direita, o botão da
- * ação. Sem ação, ela só informa.
- */
+/** Linha de "Contato e acesso": ícone, rótulo pequeno, valor, observação e, à direita, o botão. Sem ação, ela só informa. */
 export function AccessRow({
   icon,
   logo,
@@ -37,15 +35,13 @@ export function AccessRow({
   last?: boolean;
 }) {
   return (
-    <View style={[styles.row, !last && styles.divided]}>
+    <View style={styles.row}>
       <View
         accessible
         accessibilityLabel={[label, spokenValue, hint].filter(Boolean).join(', ')}
         style={styles.main}
       >
-        <View style={styles.icon}>
-          {logo ?? (icon && <Icon name={icon} size={18} color={colors.muted} />)}
-        </View>
+        {logo ? <View style={styles.logo}>{logo}</View> : icon && <Icon name={icon} />}
         <View style={styles.text}>
           <Text variant="small" tone="muted">
             {label}
@@ -65,11 +61,12 @@ export function AccessRow({
           title={action}
           // "Alterar senha", "Desconectar conta Google", "Conectar ID Apple".
           accessibilityLabel={`${action} ${label.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}`}
-          variant="link"
+          variant="neutral"
           size="sm"
           onPress={onPress}
         />
       )}
+      {!last && <RowLine inset={space.lg + iconSize.text + space.md} end={space.lg} />}
     </View>
   );
 }
@@ -83,14 +80,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
   },
-  divided: { borderBottomWidth: hairline, borderBottomColor: colors.border },
-  icon: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: colors.neutral,
-  },
+  // A marca ocupa o lugar de um ícone.
+  logo: { width: iconSize.text, alignItems: 'center' },
   text: { flex: 1, minWidth: 0, gap: 1 },
 });

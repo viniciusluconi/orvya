@@ -156,7 +156,7 @@ export function HonoraryForm({ honorary, success = false }: { honorary?: Honorar
             <Button
               title="Adicionar outra parcela"
               icon="plus"
-              variant="link"
+              variant="neutral"
               style={{ alignSelf: 'flex-start' }}
               onPress={() => set({ items: [...values.items, nextInstallment(values.items)] })}
             />

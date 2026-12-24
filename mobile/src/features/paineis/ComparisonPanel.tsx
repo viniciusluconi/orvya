@@ -4,9 +4,10 @@ import { useToday } from '@/components/Calendar';
 import { Card, Divider, SectionTitle } from '@/components/Card';
 import { Skeleton } from '@/components/Loading';
 import { EmptyState } from '@/components/States';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { date, plural } from '@/lib/format';
-import { colors, fonts, radius, space } from '@/theme';
+import { space } from '@/theme';
 import { CLEARED, ComparisonFilterBar, datesOf, isTeam } from './ComparisonFilters';
 import { Panel } from './Panel';
 import { useDashboard } from './queries';
@@ -30,11 +31,11 @@ export function ComparisonPanel() {
       {(data) =>
         data ? (
           <>
-            <Text tone="muted">
+            <Text tone="muted" style={styles.intro}>
               {`${date(data.period.from)} a ${date(data.period.to)} (${plural(data.period.days, 'dia', 'dias')}), comparado a ${date(data.previous.from)} a ${date(data.previous.to)}.`}
             </Text>
             <Metrics metrics={data.metrics} />
-            <SectionTitle title="Comparativo por responsável" />
+            <SectionTitle title="Comparativo por responsável" style={[styles.intro, styles.people]} />
             {data.rows.length ? (
               data.rows.map((row) => <Person key={row.key} row={row} metrics={data.metrics} />)
             ) : (
@@ -54,7 +55,7 @@ export function ComparisonPanel() {
   );
 }
 
-/** Cartão de número: dois por linha no iPhone, quatro no iPad e um com a letra grande. */
+/** Bloco de número: dois por linha no iPhone, quatro no iPad e um com a letra grande. */
 function useMetricCard() {
   const { fontScale } = useWindowDimensions();
   return [styles.metric, { flexBasis: 136 * Math.min(1.4, Math.max(1, fontScale)) }];
@@ -65,23 +66,22 @@ function Metrics({ metrics }: { metrics: Comparison['metrics'] }) {
   return (
     <View style={styles.grid}>
       {metrics.map(({ key, label, current, previous, variation }) => (
-        <View
+        <Block
           key={key}
+          padded
           accessible
           accessibilityLabel={`${label}: ${number(current)}. ${variationText(variation)}, antes ${number(previous)}`}
-          style={[styles.card, card]}
+          style={card}
         >
           <Text tone="muted">{label}</Text>
           <View>
-            <Text variant="title" style={styles.metricValue}>
-              {number(current)}
-            </Text>
+            <Text variant="section">{number(current)}</Text>
             <Text variant="small" tone="muted">
               <Variation value={variation} />
               {` · antes\u00A0${number(previous)}`}
             </Text>
           </View>
-        </View>
+        </Block>
       ))}
       {/* São sete: o espaço do oitavo mantém o último do mesmo tamanho dos outros. */}
       {metrics.length % 2 === 1 && <View style={card} />}
@@ -91,7 +91,7 @@ function Metrics({ metrics }: { metrics: Comparison['metrics'] }) {
 
 function Person({ row, metrics }: { row: Comparison['rows'][number]; metrics: Comparison['metrics'] }) {
   return (
-    <Card compact title={row.name}>
+    <Card title={row.name}>
       <View>
         {PERSON_METRICS.map((key, index) => {
           const { current, previous } = row.values[key];
@@ -133,28 +133,24 @@ function ComparisonSkeleton() {
   return (
     <View accessible accessibilityLabel="Carregando" accessibilityState={{ busy: true }} style={styles.grid}>
       {Array.from({ length: 6 }, (_, index) => (
-        <View key={index} style={[styles.card, card]}>
+        <Block key={index} padded style={card}>
           <Skeleton width="80%" height={14} />
           <Skeleton width={48} height={28} />
           <Skeleton width="60%" height={12} />
-        </View>
+        </Block>
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Alinhado com o texto dos blocos.
+  intro: { paddingHorizontal: space.lg },
+  // Sem botão ao lado, fica junto dos blocos que ele abre.
+  people: { minHeight: 0, paddingTop: space.sm, marginBottom: -space.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   // O número fica embaixo: rótulos de uma e de duas linhas na mesma fileira terminam alinhados.
   metric: { flexGrow: 1, justifyContent: 'space-between', gap: space.xs },
-  card: {
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-  },
-  metricValue: fonts.semibold,
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10 },
   lineLabel: { flex: 1 },
 });

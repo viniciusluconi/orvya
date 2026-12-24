@@ -57,7 +57,7 @@ export function PasswordForm() {
         extra={
           <Button
             title="Não sei minha senha"
-            variant="link"
+            variant="neutral"
             size="sm"
             disabled={form.submitting}
             onPress={forgot}

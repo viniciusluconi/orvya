@@ -24,7 +24,7 @@ export function NoticesScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Notificações' }} />
-      <ScrollScreen onRefresh={() => client.invalidateQueries({ queryKey: ['me'] })} gap={space.xxl}>
+      <ScrollScreen grouped onRefresh={() => client.invalidateQueries({ queryKey: ['me'] })} gap={space.xxl}>
         <EmailNotice />
         <PhoneNotice />
         <QueryView query={query} loading={<NoticesSkeleton />}>

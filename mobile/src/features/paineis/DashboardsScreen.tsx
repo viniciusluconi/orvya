@@ -1,12 +1,10 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
-import { StyleSheet, View } from 'react-native';
-import type { IconName } from '@/components/Icon';
 import { EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Tabs } from '@/components/Tabs';
 import { useSection } from '@/features/comum/context';
 import { usePerms } from '@/lib/auth';
-import { colors } from '@/theme';
 import { AnalysisPanel } from './AnalysisPanel';
 import { ComparisonPanel } from './ComparisonPanel';
 import { OverviewPanel } from './OverviewPanel';
@@ -15,12 +13,12 @@ import { StrategicPanel } from './StrategicPanel';
 
 type Section = 'geral' | 'gestao' | 'pessoais' | 'comparativo' | 'atividades';
 
-const PANELS: Record<Section, { label: string; icon: IconName; Panel: ComponentType }> = {
-  geral: { label: 'Visão geral', icon: 'th-large', Panel: OverviewPanel },
-  gestao: { label: 'Gestão estratégica', icon: 'chart-line', Panel: StrategicPanel },
-  pessoais: { label: 'Estatísticas pessoais', icon: 'circle-user', Panel: PersonalPanel },
-  comparativo: { label: 'Comparativo', icon: 'chart-line', Panel: ComparisonPanel },
-  atividades: { label: 'Análise de atividades', icon: 'chart-area', Panel: AnalysisPanel },
+const PANELS: Record<Section, { label: string; Panel: ComponentType }> = {
+  geral: { label: 'Visão geral', Panel: OverviewPanel },
+  gestao: { label: 'Gestão estratégica', Panel: StrategicPanel },
+  pessoais: { label: 'Estatísticas pessoais', Panel: PersonalPanel },
+  comparativo: { label: 'Comparativo', Panel: ComparisonPanel },
+  atividades: { label: 'Análise de atividades', Panel: AnalysisPanel },
 };
 const SECTIONS = Object.keys(PANELS) as Section[];
 
@@ -30,17 +28,18 @@ export function DashboardsScreen() {
   const [section, setSection] = useSection(SECTIONS, 'geral');
   const { Panel } = PANELS[section];
   return (
-    <>
-      <Stack.Screen options={{ title: 'Painéis', headerShadowVisible: !available }} />
+    <Page grouped>
+      <Stack.Screen options={{ title: 'Painéis' }} />
       {available ? (
-        <View style={styles.screen}>
+        <>
           <Tabs
-            items={SECTIONS.map((value) => ({ value, label: PANELS[value].label, icon: PANELS[value].icon }))}
+            fixed
+            items={SECTIONS.map((value) => ({ value, label: PANELS[value].label }))}
             value={section}
             onChange={setSection}
           />
           <Panel />
-        </View>
+        </>
       ) : (
         <EmptyState
           illustration="lock"
@@ -48,8 +47,6 @@ export function DashboardsScreen() {
           description="Esta função não está disponível para o seu escritório."
         />
       )}
-    </>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.background } });

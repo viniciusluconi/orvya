@@ -181,7 +181,7 @@ const NOTICE_GROUPS: { title: string; notices: Notice[] }[] = [
       },
       {
         key: 'odsign',
-        icon: 'signature',
+        icon: 'odsign',
         label: 'Assinatura digital',
         hint: 'Documentos assinados, recusados, cancelados ou expirados, de todo o escritório.',
         ...toggle('odsign'),

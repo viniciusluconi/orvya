@@ -16,7 +16,7 @@ export function FeaturesPanel({
 }) {
   return (
     <>
-      <MenuGroup>
+      <MenuGroup footer="Processos em segredo de justiça ficam sempre de fora.">
         {FEATURES.map(({ key, label, hint }, index) => (
           <SwitchRow
             key={key}
@@ -31,9 +31,6 @@ export function FeaturesPanel({
           />
         ))}
       </MenuGroup>
-      <Text variant="small" tone="muted">
-        Processos em segredo de justiça ficam sempre de fora.
-      </Text>
       <LegalBaseCard />
     </>
   );

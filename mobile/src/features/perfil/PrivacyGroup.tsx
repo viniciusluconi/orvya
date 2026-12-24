@@ -75,6 +75,7 @@ export function PrivacyGroup() {
       <MenuGroup title="Privacidade">
         {privacy ? (
           <SwitchRow
+            icon="ban"
             label={OPT_OUT}
             description={
               privacy.adMeasurementOptOut && privacy.since
@@ -110,9 +111,7 @@ export function PrivacyGroup() {
         <ScrollView contentContainerStyle={styles.topics} bounces={false}>
           {HOW_IT_WORKS.map((topic) => (
             <View key={topic.title} style={styles.topic} accessible>
-              <View style={styles.topicIcon}>
-                <Icon name={topic.icon} size={16} color={colors.primary} />
-              </View>
+              <Icon name={topic.icon} color={colors.muted} />
               <View style={styles.fill}>
                 <Text variant="medium">{topic.title}</Text>
                 <Text tone="muted">{topic.text}</Text>
@@ -130,12 +129,4 @@ const styles = StyleSheet.create({
   loading: { gap: space.sm, padding: space.lg },
   topics: { gap: space.lg, paddingHorizontal: space.lg, paddingVertical: space.sm },
   topic: { flexDirection: 'row', gap: space.md },
-  topicIcon: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    backgroundColor: colors.primarySoft,
-  },
 });

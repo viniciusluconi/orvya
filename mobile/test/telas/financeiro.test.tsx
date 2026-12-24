@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server } from '../telas';
-import { account, answerMenu, BANK, entry, freezeToday, LISTS, page } from '../dados/financeiro';
+import { account, BANK, entry, freezeToday, LISTS, page } from '../dados/financeiro';
 import { FinancialScreen } from '@/features/financeiro/FinancialScreen';
 
 const open = (url: string, answers: Record<string, unknown> = {}, options = {}) =>
@@ -65,10 +66,12 @@ describe('abas conforme o acesso', () => {
   });
 
   test('o "+" acompanha a aba', async () => {
-    const shown = answerMenu('Honorário com % no êxito');
+    chooseFromMenus('Honorário com % no êxito');
     await open('/financeiro?aba=despesas');
     await fireEvent.press(await screen.findByLabelText('Adicionar despesa'));
-    expect(shown).toEqual([['Honorário', 'Honorário com % no êxito', 'Despesa', 'Cancelar']]);
+    expect(openedMenus.map(({ options }) => options)).toEqual([
+      ['Honorário', 'Honorário com % no êxito', 'Despesa'],
+    ]);
     expect(screen).toHavePathname('/honorarios/novo');
     expect(screen).toHaveSearchParams({ tipo: 'exito' });
   });

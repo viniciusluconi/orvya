@@ -1,10 +1,11 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { ActionSheetIOS, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { MovementHearingSuggestion } from '@orvya/shared';
 import { useActivityDraft } from '@/features/atividades/openActivityForm';
 import { HearingSuggestions } from '@/features/notificacoes/HearingSuggestions';
 import { NotificationsScreen } from '@/features/notificacoes/NotificationsScreen';
 import { hearingAlert, inbox, matter, suggestion } from '../dados/notificacoes';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
 type Answers = Parameters<typeof openScreen>[2];
@@ -305,10 +306,8 @@ describe('avaliação', () => {
     await waitFor(() => expect(server.sent(`DELETE ${IN_MATTER}`)).toHaveLength(1));
   });
 
-  test('o toque longo avalia sem abrir a revisão, e a recusa aparece', async () => {
-    jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((sheet, callback) => {
-      callback(sheet.options.indexOf('Sugestão incorreta'));
-    });
+  test('segurar avalia sem abrir a revisão, e a recusa aparece', async () => {
+    chooseFromMenus('Sugestão incorreta');
     await openAlert([suggestion()], {
       [`POST ${IN_ALERT}`]: new Refusal(
         404,
@@ -317,6 +316,7 @@ describe('avaliação', () => {
       ),
     });
     await fireEvent(await chip(), 'longPress');
+    expect(openedMenus.map(({ options }) => options)).toEqual([['Sugestão correta', 'Sugestão incorreta']]);
     expect(await screen.findByText('Sugestão não encontrada. Atualize as notificações.')).toBeTruthy();
     expect(screen.queryByText('Sugestão de audiência')).toBeNull();
   });

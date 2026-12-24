@@ -5,7 +5,7 @@ import { ACCESS_PROFILE_LABEL } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { Card } from '@/components/Card';
-import { HeaderButton } from '@/components/Header';
+import { HeaderIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { SkeletonCards } from '@/components/Loading';
 import { MenuGroup, MenuRow } from '@/components/Row';
@@ -38,14 +38,19 @@ function MemberDetails() {
           title: TITLE,
           headerRight: () =>
             member.data && !perms.readOnly ? (
-              <HeaderButton
-                title="Editar"
-                onPress={() => router.push(`/configuracoes/usuarios/${id}/editar`)}
+              <HeaderIcons
+                items={[
+                  {
+                    icon: 'edit',
+                    label: 'Editar',
+                    onPress: () => router.push(`/configuracoes/usuarios/${id}/editar`),
+                  },
+                ]}
               />
             ) : null,
         }}
       />
-      <ScrollScreen onRefresh={member.refetch}>
+      <ScrollScreen grouped onRefresh={member.refetch}>
         <QueryView query={member} loading={<SkeletonCards cards={2} />}>
           {(data) => {
             const actions = perms.readOnly ? [] : actionsOf(data, goBack);
@@ -93,7 +98,7 @@ function Identity({ member }: { member: OfficeMember }) {
     >
       <Avatar name={member.name} size={56} tone="soft" />
       <View style={styles.identityText}>
-        <Text variant="heading">
+        <Text variant="title">
           {member.name}
           {member.isMe && <Text tone="muted"> (você)</Text>}
         </Text>
@@ -129,7 +134,7 @@ function Access({ member }: { member: OfficeMember }) {
         <Text variant="input">{ACCESS_PROFILE_LABEL[member.profile]}</Text>
         {extras.map((label) => (
           <View key={label} style={styles.extra}>
-            <Icon name="check-circle" size={16} color={colors.success} />
+            <Icon name="check-circle" size="small" color={colors.success} />
             <Text style={styles.extraText}>{label}</Text>
           </View>
         ))}

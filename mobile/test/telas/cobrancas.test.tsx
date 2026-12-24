@@ -11,7 +11,8 @@ import {
   PLAIN_INFO,
   TOTALS,
 } from '../dados/cobrancas';
-import { account, answerAlert, answerMenu, freezeToday } from '../dados/financeiro';
+import { account, answerAlert, freezeToday, pick } from '../dados/financeiro';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { ChargesScreen } from '@/features/cobrancas/ChargesScreen';
 import { ContactChargesPanel } from '@/features/cobrancas/ContactChargesPanel';
@@ -21,7 +22,7 @@ const LISTS = {
   'GET /financial/charges': chargesPage([charge(), PAID, DISPUTED, CARNET_ROW]),
   'GET /financial/charges/summary': TOTALS,
 };
-const others = ['cobrancas/nova', 'cobrancas/[id]', 'inicio'];
+const others = ['cobrancas/nova', 'cobrancas/[id]', 'agenda'];
 const open = (answers: Record<string, unknown> = ONE_ACCOUNT, options = {}) =>
   openScreen(
     '/cobrancas',
@@ -63,12 +64,16 @@ describe('situação', () => {
     const november = { from: '2026-11-01', to: '2026-11-30' };
     const lastTotals = () => queries('GET /financial/charges/summary').at(-1);
     await open(CHARGE_ACCOUNTS);
+    chooseFromMenus('Mês passado', 'Conta de carnês');
     await fireEvent.press(await screen.findByLabelText('Período: Este mês'));
-    await fireEvent.press(await screen.findByLabelText('Mês passado'));
     await waitFor(() => expect(lastTotals()).toEqual({ accountId: 'a-1', ...november }));
     await fireEvent.press(screen.getByLabelText('Conta: Conta principal'));
-    await fireEvent.press(await screen.findByLabelText('Conta de carnês'));
     expect(await screen.findByLabelText('Conta: Conta de carnês')).toBeTruthy();
+    // As listas suspensas mostram a escolha em vigor.
+    expect(openedMenus).toMatchObject([
+      { title: 'Período do vencimento', selected: 'Este mês' },
+      { options: ['Conta principal', 'Conta de carnês'], selected: 'Conta principal' },
+    ]);
     expect(screen.getByLabelText('Período: Mês passado')).toBeTruthy();
     await waitFor(() => expect(lastTotals()).toEqual({ accountId: 'a-2', ...november }));
   });
@@ -138,13 +143,13 @@ describe('lista', () => {
 
   test('pesquisa e filtra, e "Origem" só aparece na conta que a informa', async () => {
     await open(CHARGE_ACCOUNTS);
-    await fireEvent.changeText(await screen.findByPlaceholderText('Buscar cobranças'), 'marina');
+    await fireEvent.changeText(await screen.findByLabelText('Pesquisar cobranças'), 'marina');
     await fireEvent.press(screen.getByLabelText('Filtrar'));
     expect(screen.queryByLabelText('Origem')).toBeNull();
     await fireEvent.press(await screen.findByLabelText('Forma de pagamento'));
-    await fireEvent.press(await screen.findByLabelText('Pix'));
+    await pick('Pix');
     await fireEvent.press(screen.getByLabelText('Exibir'));
-    await fireEvent.press(await screen.findByLabelText('Minhas cobranças'));
+    await pick('Minhas cobranças');
     await fireEvent.press(screen.getByText('Aplicar'));
     await waitFor(() =>
       expect(queries().at(-1)).toEqual({ ...ALL, q: 'marina', billingType: 'PIX', mine: 'true' }),
@@ -152,7 +157,7 @@ describe('lista', () => {
     expect(screen.getByLabelText('Filtrar (2)')).toBeTruthy();
     // Outra conta começa sem os filtros desta.
     await fireEvent.press(screen.getByLabelText('Conta: Conta principal'));
-    await fireEvent.press(await screen.findByLabelText('Conta de carnês'));
+    await pick('Conta de carnês');
     await waitFor(() => expect(queries().at(-1)).toEqual({ ...ALL, accountId: 'a-2' }));
     await fireEvent.press(screen.getByLabelText('Filtrar'));
     expect(await screen.findByLabelText('Origem')).toBeTruthy();
@@ -161,7 +166,7 @@ describe('lista', () => {
   test('uma situação escolhida logo depois de digitar continua aplicada', async () => {
     await open();
     const overdue = await screen.findByLabelText('Vencidas: R$ 1.600,00, 2 cobranças');
-    await fireEvent.changeText(screen.getByPlaceholderText('Buscar cobranças'), 'marina');
+    await fireEvent.changeText(screen.getByLabelText('Pesquisar cobranças'), 'marina');
     await fireEvent.press(overdue);
     await waitFor(() => expect(queries().at(-1)).toMatchObject({ q: 'marina', status: 'OVERDUE' }));
   });
@@ -195,19 +200,19 @@ describe('lista', () => {
     ]);
   });
 
-  test('compartilha pelo toque longo com a mensagem do web', async () => {
+  test('compartilha pelo menu da linha com a mensagem do web', async () => {
     await open();
     const share = jest
       .spyOn(Share, 'share')
       .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
-    const shown = answerMenu('Compartilhar');
+    chooseFromMenus('Compartilhar');
     await fireEvent(await screen.findByLabelText(/^Marina Duarte.*1.250,00/), 'longPress');
-    expect(shown).toEqual([['Compartilhar', 'Cancelar', 'Cancelar']]);
+    expect(openedMenus).toMatchObject([{ options: ['Compartilhar', 'Cancelar'], destructive: ['Cancelar'] }]);
     expect(share.mock.calls[0][0]).toMatchObject({
       message: expect.stringContaining('https://pagar.exemplo.com.br/i/1'),
     });
     // A paga não tem o que mandar nem cancelar.
-    expect(screen.getByLabelText(/^Otávio Lemos/).props.accessibilityActions).toEqual([]);
+    expect(screen.getByLabelText(/^Otávio Lemos/).props.accessibilityActions).toBeUndefined();
   });
 
   test('cancela uma cobrança e um carnê, cada um pela própria rota', async () => {

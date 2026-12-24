@@ -5,8 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { HeaderButton } from '@/components/Header';
 import { Skeleton } from '@/components/Loading';
 import { ErrorState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { goBack } from '@/lib/navigation';
-import { colors, size, space } from '@/theme';
+import { size, space } from '@/theme';
 
 /** Formulário que abre com dados do servidor: até eles chegarem, a folha já tem o título, o "Cancelar" e o carregando. */
 export function FormQuery<T>({
@@ -20,7 +21,7 @@ export function FormQuery<T>({
 }) {
   if (query.data !== undefined) return children(query.data);
   return (
-    <View style={styles.screen}>
+    <Page>
       <Stack.Screen
         options={{ title, headerLeft: () => <HeaderButton title="Cancelar" onPress={goBack} /> }}
       />
@@ -29,7 +30,7 @@ export function FormQuery<T>({
       ) : (
         <FieldsSkeleton />
       )}
-    </View>
+    </Page>
   );
 }
 
@@ -44,7 +45,7 @@ function FieldsSkeleton() {
       {[28, 40, 24, 34].map((width) => (
         <View key={width} style={styles.field}>
           <Skeleton width={`${width}%`} height={14} />
-          <Skeleton height={size.button} />
+          <Skeleton height={size.touch} />
         </View>
       ))}
     </View>
@@ -52,7 +53,6 @@ function FieldsSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   fields: {
     gap: space.xl,
     width: '100%',

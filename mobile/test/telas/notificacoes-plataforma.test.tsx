@@ -14,18 +14,18 @@ const notice = (changes: Partial<Notice> = {}): Notice => ({
 });
 
 const Home = () => (
-  <View testID="inicio">
+  <View testID="faixa">
     <PlatformNotice />
   </View>
 );
 const open = (notices: Notice[], answers: Parameters<typeof openScreen>[2] = {}) =>
-  openScreen('/inicio', { inicio: Home }, { 'GET /notices': notices, ...answers }, { others: ['agenda'] });
+  openScreen('/agenda', { agenda: Home }, { 'GET /notices': notices, ...answers });
 const TEXT = /^Manutenção programada/;
 
 test('sem aviso, não ocupa espaço', async () => {
   await open([]);
   await waitFor(() => expect(server.sent('GET /notices')).toHaveLength(1));
-  expect(screen.getByTestId('inicio')).toBeEmptyElement();
+  expect(screen.getByTestId('faixa')).toBeEmptyElement();
 });
 
 test('mostra o aviso em vigor e o tira da tela quando a pessoa fecha', async () => {
@@ -36,7 +36,7 @@ test('mostra o aviso em vigor e o tira da tela quando a pessoa fecha', async () 
     await screen.findByLabelText('Aviso do Orvya: Manutenção programada para sábado, das 2h às 4h.'),
   ).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Fechar aviso' }));
-  await waitFor(() => expect(screen.getByTestId('inicio')).toBeEmptyElement());
+  await waitFor(() => expect(screen.getByTestId('faixa')).toBeEmptyElement());
   expect(server.sent('POST /notices/aviso-1/dismiss')).toHaveLength(1);
   expect(server.missing).toEqual([]);
 });

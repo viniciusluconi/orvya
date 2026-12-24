@@ -20,7 +20,7 @@ import type { EntryDetail } from '@/features/financeiro/entries';
 import { EntryScreen } from '@/features/financeiro/EntryScreen';
 
 const layout = Stack as ComponentType;
-const OTHERS = { others: ['inicio'] };
+const OTHERS = { others: ['agenda'] };
 
 beforeEach(freezeToday);
 afterEach(() => jest.useRealTimers());
@@ -84,7 +84,7 @@ describe('edição', () => {
     await openEdit(entry());
     await screen.findByLabelText('Valor');
     await save();
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(sent()).toBeUndefined();
   });
 
@@ -187,7 +187,7 @@ describe('edição', () => {
     expect(screen.queryByText('Salvar')).toBeNull();
     // A folha continua com por onde sair.
     await fireEvent.press(screen.getByText('Cancelar'));
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
   });
 });
 
@@ -222,7 +222,7 @@ describe('transferência', () => {
       description: 'Reforço de caixa',
       responsibleId: 'u-carla',
     });
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test('origem e destino precisam ser diferentes', async () => {

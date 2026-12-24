@@ -14,6 +14,7 @@ import { KeyboardScroll, MainAction } from '@/components/KeyboardScroll';
 import { GoogleMark, Logo } from '@/components/Logo';
 import { StatusBarCover } from '@/components/Screen';
 import { Banner } from '@/components/States';
+import { Block, Divider } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { useAuth, useAuthState } from '@/lib/auth';
@@ -29,7 +30,7 @@ import {
   signInWithPassword,
 } from '@/lib/sign-in';
 import { storage } from '@/lib/storage';
-import { colors, hairline, radius, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 
 /** Se o Google estava ligado na última abertura desta tela. */
 const GOOGLE_ENABLED = 'entrada-com-google';
@@ -168,7 +169,7 @@ export default function SignInScreen() {
         ]}
       >
         <Logo width={112} />
-        <Text variant="section" align="center" accessibilityRole="header" style={styles.title}>
+        <Text variant="title" align="center" accessibilityRole="header" style={styles.title}>
           Entrar no Orvya
         </Text>
 
@@ -184,14 +185,14 @@ export default function SignInScreen() {
                 <AppleAuthentication.AppleAuthenticationButton
                   buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
                   buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                  cornerRadius={PROVIDER / 2}
+                  cornerRadius={size.large / 2}
                   style={styles.apple}
                   onPress={() => void enter('apple', () => signInWithApple(keep))}
                 />
               )}
               {google && (
                 <GlassPressable
-                  height={PROVIDER}
+                  height={size.large}
                   accessibilityRole="button"
                   accessibilityLabel="Continuar com o Google"
                   accessibilityState={{ busy: busy === 'google', disabled: !!busy }}
@@ -200,7 +201,7 @@ export default function SignInScreen() {
                   contentStyle={styles.google}
                 >
                   <GoogleMark size={18} />
-                  <Text variant="medium" style={styles.providerText}>
+                  <Text variant="heading" style={styles.providerText}>
                     Continuar com o Google
                   </Text>
                 </GlassPressable>
@@ -212,18 +213,18 @@ export default function SignInScreen() {
               )}
             </View>
             <View style={styles.or}>
-              <View style={styles.line} />
+              <Divider style={styles.line} />
               <Text variant="small" tone="muted">
                 ou
               </Text>
-              <View style={styles.line} />
+              <Divider style={styles.line} />
             </View>
           </>
         )}
 
         <View style={styles.form}>
           {remembered && email === remembered ? (
-            <View style={styles.account}>
+            <Block style={styles.account}>
               <Avatar name={remembered} size={40} tone="soft" />
               <View style={styles.accountText}>
                 <Text variant="small" tone="muted">
@@ -235,7 +236,7 @@ export default function SignInScreen() {
               </View>
               <Button
                 title="Trocar"
-                variant="link"
+                variant="neutral"
                 size="sm"
                 onPress={() => {
                   lastLogin.forget();
@@ -244,7 +245,7 @@ export default function SignInScreen() {
                   write('email', '');
                 }}
               />
-            </View>
+            </Block>
           ) : (
             <TextField
               label="E-mail"
@@ -300,7 +301,8 @@ export default function SignInScreen() {
           </MainAction>
           <Button
             title="Esqueceu a senha?"
-            variant="link"
+            variant="neutral"
+            hug
             disabled={!!busy}
             onPress={() => {
               write('password', '');
@@ -309,10 +311,10 @@ export default function SignInScreen() {
           />
         </View>
 
-        <Text variant="support" tone="muted" align="center">
+        <Text tone="muted" align="center">
           Seu acesso é criado pelo administrador do escritório.
         </Text>
-        <Text align="center" style={styles.legal}>
+        <Text align="center">
           Ao acessar, você aceita os{' '}
           <Text
             style={styles.link}
@@ -337,9 +339,6 @@ export default function SignInScreen() {
   );
 }
 
-/** Altura dos botões de entrar com a Apple e com o Google. */
-const PROVIDER = size.button + 2;
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
@@ -351,25 +350,20 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     paddingHorizontal: space.xl,
   },
-  title: { fontSize: 24, lineHeight: 32, marginTop: space.xl },
+  title: { marginTop: space.xl },
   providers: { gap: space.sm },
-  apple: { height: PROVIDER },
+  apple: { height: size.large },
   google: { flexDirection: 'row', gap: space.sm },
-  providerText: { fontSize: 17, lineHeight: 22 },
+  providerText: { color: colors.action },
   or: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  line: { flex: 1, height: hairline, backgroundColor: colors.border },
+  line: { flex: 1 },
   form: { gap: space.lg },
   account: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    paddingVertical: space.sm,
-    paddingLeft: space.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
+    padding: space.md,
   },
   accountText: { flex: 1, gap: 1 },
-  legal: { lineHeight: 22 },
   link: { textDecorationLine: 'underline', color: colors.muted },
 });

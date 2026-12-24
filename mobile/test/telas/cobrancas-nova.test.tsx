@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { carnet, charge, CHARGE_ACCOUNTS, CHARGING, parcel } from '../dados/cobrancas';
-import { account, freezeToday } from '../dados/financeiro';
+import { account, freezeToday, pick } from '../dados/financeiro';
+import { openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { ChargeFormScreen } from '@/features/cobrancas/ChargeFormScreen';
 
@@ -20,13 +21,13 @@ const open = (path = '/cobrancas/nova?conta=a-1', answers: Record<string, unknow
       'GET /contacts/p-marina': CLIENT,
       ...answers,
     },
-    { others: ['inicio', 'cobrancas/[id]', 'contatos/[id]/editar'], ...options },
+    { others: ['agenda', 'cobrancas/[id]', 'contatos/[id]/editar'], ...options },
   );
 
 const press = async (label: string) => fireEvent.press(await screen.findByLabelText(label));
 const choose = async (field: string, option: string) => {
   await press(field);
-  await press(option);
+  await pick(option);
 };
 const submit = async () => press('Adicionar cobrança');
 /** Espera os padrões da conta, que liberam o envio. */
@@ -95,9 +96,9 @@ test('parcela depois de haver um valor, e o texto dos campos acompanha', async (
   });
   await fill('20,00', 'Pix');
   await press('Parcelas');
-  const tooSmall = await screen.findByLabelText('5x de R$ 4,00');
+  const tooSmall = await screen.findByRole('menuitem', { name: '5x de R$ 4,00' });
   expect(tooSmall.props.accessibilityState).toMatchObject({ disabled: true });
-  await press('4x de R$ 5,00');
+  await pick('4x de R$ 5,00');
   expect(screen.getByLabelText('Valor total')).toBeTruthy();
   expect(screen.getByLabelText('Vencimento da 1ª parcela, obrigatório')).toBeTruthy();
   await submit();
@@ -167,8 +168,9 @@ describe('carnê', () => {
     expect(screen.queryByLabelText('Parcelas')).toBeNull();
     await ready();
     await press('Forma de pagamento, obrigatório');
-    expect(await screen.findByLabelText('Boleto Bancário')).toBeTruthy();
-    expect(screen.queryByLabelText('Carnê')).toBeNull();
+    const { options } = openedMenus.at(-1)!;
+    expect(options).toContain('Boleto Bancário');
+    expect(options).not.toContain('Carnê');
   });
 });
 
@@ -188,7 +190,7 @@ describe('cliente', () => {
       'GET /contacts/p-novo': { id: 'p-novo', name: 'Otávio Lemos', documents: {} },
     });
     await press('Cliente, obrigatório');
-    await fireEvent.changeText(await screen.findByPlaceholderText('Digite para pesquisar'), 'Otávio Lemos');
+    await fireEvent.changeText(await screen.findByLabelText('Pesquisar'), 'Otávio Lemos');
     await press('Adicionar “Otávio Lemos” como cliente');
     expect(await screen.findByText(/^O servidor está indisponível/)).toBeTruthy();
     server.on({ 'POST /contacts': { id: 'p-novo', name: 'Otávio Lemos' } });

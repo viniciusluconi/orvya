@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { EXPENSE_STATUS_LABEL, HONORARY_STATUS_LABEL } from '@orvya/shared';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { SelectField } from '@/components/Select';
@@ -9,6 +10,7 @@ import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { openForm } from '@/features/comum/context';
 import { usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
+import { space } from '@/theme';
 import { ExpenseRow, HonoraryRow } from './FeeRow';
 import { useBillingSummary, useFees } from './queries';
 import { RestrictedFees } from './RestrictedFees';
@@ -33,7 +35,7 @@ interface ListConfig {
 }
 
 const HONORARIES: ListConfig = {
-  search: 'Buscar honorários',
+  search: 'Pesquisar honorários',
   filters: 'Filtros dos honorários',
   empty: 'Nenhum honorário encontrado',
   count: ['honorário', 'honorários'],
@@ -61,7 +63,7 @@ export const advanceTotals = (summary: BillingSummary | undefined): Total[] => [
 
 const EXPENSES: Record<ExpenseType, ListConfig> = {
   CLIENT_EXPENSE: {
-    search: 'Buscar despesas',
+    search: 'Pesquisar despesas',
     filters: 'Filtros das despesas',
     empty: 'Nenhuma despesa encontrada',
     count: ['despesa', 'despesas'],
@@ -72,7 +74,7 @@ const EXPENSES: Record<ExpenseType, ListConfig> = {
     ],
   },
   ADVANCE: {
-    search: 'Buscar adiantamentos',
+    search: 'Pesquisar adiantamentos',
     filters: 'Filtros dos adiantamentos',
     empty: 'Nenhum adiantamento encontrado',
     count: ['adiantamento', 'adiantamentos'],
@@ -154,7 +156,7 @@ function FeeList({ kind }: { kind: FeeKind }) {
             <SearchToolbar
               term={filters.q}
               onSearch={(q) => change({ q })}
-              placeholder={config.search}
+              searchLabel={config.search}
               filterCount={status ? 1 : 0}
               onFilter={config.statuses.length ? () => setFiltering(true) : undefined}
               applied={
@@ -169,7 +171,11 @@ function FeeList({ kind }: { kind: FeeKind }) {
                   : []
               }
             />
-            {!!list.total && <Text tone="muted">{plural(list.total, ...config.count)}</Text>}
+            {!!list.total && (
+              <Text tone="muted" style={styles.count}>
+                {plural(list.total, ...config.count)}
+              </Text>
+            )}
           </ListHeader>
         }
         renderItem={(item) =>
@@ -204,3 +210,8 @@ function FeeList({ kind }: { kind: FeeKind }) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  // Alinhado com o texto das linhas do bloco.
+  count: { paddingHorizontal: space.lg },
+});

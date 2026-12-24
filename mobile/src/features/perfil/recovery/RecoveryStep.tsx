@@ -29,7 +29,7 @@ export function RecoveryStep({
         </View>
       </View>
       <View style={styles.heading}>
-        <Text variant="section" accessibilityRole="header" style={styles.title}>
+        <Text variant="title" accessibilityRole="header">
           {title}
         </Text>
         <Text tone="muted">{description}</Text>
@@ -51,5 +51,4 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.neutral },
   reached: { backgroundColor: colors.primary },
   heading: { gap: space.sm },
-  title: { fontSize: 24, lineHeight: 32 },
 });

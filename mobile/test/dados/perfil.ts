@@ -1,8 +1,7 @@
 import { renderRouter } from 'expo-router/testing-library';
 import { Stack } from 'expo-router';
-import { ActionSheetIOS, Alert, type AlertButton } from 'react-native';
+import { Alert, type AlertButton } from 'react-native';
 import RootLayout from '@/app/_layout';
-import { SideMenu } from '@/features/menu/SideMenu';
 import RestrictedLayout from '@/app/acesso-restrito/_layout';
 import RestrictedScreen from '@/app/acesso-restrito';
 import SignInScreen from '@/app/entrar';
@@ -52,9 +51,8 @@ export async function openApp(
       'acesso-restrito/_layout': RestrictedLayout,
       'acesso-restrito/index': RestrictedScreen,
       'acesso-restrito/excluir-conta': DeleteAccountScreen,
-      '(app)/_layout': { default: Stack, unstable_settings: { anchor: 'inicio' } } as never,
-      '(app)/inicio': Blank,
-      '(app)/menu': SideMenu,
+      '(app)/_layout': { default: Stack, unstable_settings: { anchor: 'agenda' } } as never,
+      '(app)/agenda': Blank,
       '(app)/perfil/index': ProfileScreen,
       '(app)/perfil/excluir-conta': DeleteAccountScreen,
       '(app)/suporte': Blank,
@@ -73,10 +71,9 @@ export function clearDevice() {
   deviceValues('expo-secure-store').clear();
 }
 
-/** Segura os alertas e os menus do sistema, para o teste responder com `answerAlert` e `chooseInMenu`. */
+/** Segura os alertas do sistema, para o teste responder com `answerAlert`. */
 export function holdDialogs() {
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
 }
 
 /** Toca num botão do último alerta. */
@@ -84,19 +81,6 @@ export const answerAlert = (label: string) =>
   act(async () => {
     const buttons = (Alert.alert as jest.Mock).mock.lastCall?.[2] as AlertButton[];
     buttons.find((button) => button.text === label)?.onPress?.();
-  });
-
-/** Opções do último menu aberto. */
-export const menuOptions = () =>
-  (ActionSheetIOS.showActionSheetWithOptions as jest.Mock).mock.lastCall?.[0].options as string[];
-
-export const chooseInMenu = (label: string) =>
-  act(async () => {
-    const [, choose] = (ActionSheetIOS.showActionSheetWithOptions as jest.Mock).mock.lastCall as [
-      object,
-      (index: number) => void,
-    ];
-    choose(menuOptions().indexOf(label));
   });
 
 export const privacy = { adMeasurementOptOut: false, since: null };

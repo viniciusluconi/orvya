@@ -5,11 +5,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '@/components/Icon';
 import { MenuGroup } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useOpenOrCopy } from '@/features/configuracoes/useOpenOrCopy';
 import { SITE_LINKS } from '@/lib/config';
 import { openExternalLink } from '@/lib/links';
-import { colors, hairline, space } from '@/theme';
+import { colors, iconSize, size, space } from '@/theme';
 import { HELP_TOPICS } from './topics';
 
 const SUPPORT_EMAIL = 'suporte@orvya.net';
@@ -29,7 +30,7 @@ export function SupportScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Suporte' }} />
-      <ScrollScreen>
+      <ScrollScreen grouped gap={space.xxl}>
         <MenuGroup>
           <TopicRow
             icon="envelope"
@@ -58,6 +59,7 @@ export function SupportScreen() {
   );
 }
 
+/** Como as linhas de menu, mas lida como link: ela sai do app. */
 function TopicRow({
   icon,
   title,
@@ -79,20 +81,17 @@ function TopicRow({
       accessibilityLabel={`${title}, ${text}`}
       accessibilityHint={hint}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.topic,
-        !last && styles.divided,
-        pressed && { backgroundColor: colors.pressed },
-      ]}
+      style={({ pressed }) => [styles.topic, pressed && { backgroundColor: colors.pressed }]}
     >
-      <View style={styles.icon}>
-        <Icon name={icon} size={26} color={colors.primary} strokeWidth={2} />
-      </View>
+      <Icon name={icon} />
       <View style={styles.text}>
-        <Text variant="strong">{title}</Text>
-        <Text tone="muted">{text}</Text>
+        <Text variant="input">{title}</Text>
+        <Text variant="small" tone="muted">
+          {text}
+        </Text>
       </View>
-      <Icon name="angle-right" size={16} color={colors.subtle} />
+      <Icon name="angle-right" size="small" color={colors.subtle} />
+      {!last && <RowLine inset={space.lg + iconSize.text + space.md} end={space.lg} />}
     </Pressable>
   );
 }
@@ -102,18 +101,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
+    minHeight: size.touch + 8,
     paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  divided: { borderBottomWidth: hairline, borderBottomColor: colors.border },
-  // Quadro dos assuntos no site e no web.
-  icon: {
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 9,
-    backgroundColor: colors.neutral,
+    paddingVertical: space.sm + 2,
   },
   text: { flex: 1, gap: 2 },
 });
