@@ -44,6 +44,10 @@ on:
         type: choice
         options: [macos-26, macos-26-intel]
         default: macos-26
+      simulador:
+        description: Passar pelo simulador antes. Desligue só para um código que já passou por ele no PR
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -94,8 +98,8 @@ jobs:
 
   simulador:
     name: App no simulador
-    # O código de uma tag já passou por aqui no PR.
-    if: github.ref_type != 'tag'
+    # O código de uma tag já passou por aqui no PR; à mão, quem roda diz se passou.
+    if: github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.simulador)
     # Com os Macs de chip Apple lotados, o GitHub desiste em 15 minutos: rode à mão e escolha o Intel em "Mac".
     runs-on: &mac ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: &prazo ${{ inputs.mac == 'macos-26-intel' && 200 || 90 }}
