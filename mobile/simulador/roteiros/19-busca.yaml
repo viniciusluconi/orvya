@@ -12,7 +12,8 @@ name: Pesquisa
 # A pesquisa do rodapé cresce até a tela inteira.
 - tapOn: 'Pesquisar no escritório'
 - extendedWaitUntil:
-    visible: 'Pesquise algo.*'
+    visible:
+      id: pesquisa
     timeout: 60000
 - inputText: aline
 - extendedWaitUntil:

@@ -66,11 +66,13 @@ export default function TabsLayout() {
 function CloseOnLeave() {
   const drawer = useSideDrawer();
   const pathname = usePathname();
-  const previous = useRef(pathname);
+  /** Tela de baixo do menu, a que a pesquisa devolve. */
+  const under = useRef(pathname);
   const close = drawer?.close;
   useEffect(() => {
-    if (pathname !== SEARCH && previous.current !== SEARCH) close?.();
-    previous.current = pathname;
+    if (pathname === SEARCH || pathname === under.current) return;
+    under.current = pathname;
+    close?.();
   }, [pathname, close]);
   return null;
 }

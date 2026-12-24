@@ -12,6 +12,7 @@ import { TabHeader } from '@/components/Screen';
 import { useHiddenTabBar } from '@/components/TabBar';
 import { AssistantTab } from '@/features/assistente/AssistantScreen';
 import { api } from '@/lib/api';
+import { openHref } from '@/lib/links';
 import { goBack } from '@/lib/navigation';
 import { secureStore } from '@/lib/secure-store';
 import { storage } from '@/lib/storage';
@@ -22,7 +23,12 @@ jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () 
 jest.mock('@/features/notificacoes/AppBackground', () => ({ AppBackground: () => null }));
 
 const Blank = () => null;
-const Search = () => <Text onPress={goBack}>Voltar da pesquisa</Text>;
+const Search = () => (
+  <>
+    <Text onPress={goBack}>Voltar da pesquisa</Text>
+    <Text onPress={() => openHref('/processos')}>Abrir um aviso</Text>
+  </>
+);
 
 /** Aba que troca a barra de abas pela própria enquanto a pessoa escolhe vários itens. */
 function Publications() {
@@ -179,6 +185,11 @@ describe('menu lateral', () => {
     await fireEvent.press(await screen.findByText('Voltar da pesquisa'));
     expect(screen).toHavePathname('/agenda');
     expect(screen.getByText('Contatos')).toBeTruthy();
+    // Da pesquisa para outra aba, ele não fica aberto por cima dela.
+    await fireEvent.press(screen.getByLabelText('Pesquisar no escritório'));
+    await fireEvent.press(await screen.findByText('Abrir um aviso'));
+    expect(screen).toHavePathname('/processos');
+    await waitFor(() => expect(screen.queryByText('Contatos')).toBeNull());
   });
 
   test('abre pelo botão, tira a tela do alcance do VoiceOver e fecha tocando nela', async () => {

@@ -17,8 +17,13 @@ export interface NativeMenuProps extends Omit<ViewProps, 'hitSlop'> {
 
 /** O menu do sistema. Só `Menu` usa este arquivo; no navegador, NativeMenu.web.tsx faz o papel. */
 export function NativeMenu({ title, actions, hold, slop, ...props }: NativeMenuProps) {
+  /** Pelo nome, e não pela posição: a lista pode mudar com o menu aberto, e a escolha é a do nome que a pessoa tocou. */
+  const idOf = (action: MenuAction) => {
+    const position = actions.slice(0, actions.indexOf(action)).filter(({ label }) => label === action.label);
+    return `${action.label} ${position.length}`;
+  };
   const itemOf = (action: MenuAction) => ({
-    id: String(actions.indexOf(action)),
+    id: idOf(action),
     title: action.label,
     subtitle: action.description,
     image: action.icon && SYMBOLS[action.icon],
@@ -45,7 +50,9 @@ export function NativeMenu({ title, actions, hold, slop, ...props }: NativeMenuP
             }))
           : actions.map(itemOf)
       }
-      onPressAction={({ nativeEvent }) => actions[Number(nativeEvent.event)]?.onPress()}
+      onPressAction={({ nativeEvent }) =>
+        actions.find((action) => idOf(action) === nativeEvent.event)?.onPress()
+      }
     />
   );
 }

@@ -1,5 +1,5 @@
 import type { MenuComponentProps } from '@react-native-menu/menu';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
 /**
@@ -56,6 +56,11 @@ export function MenuView({
   ...props
 }: MenuComponentProps) {
   const [open, setOpen] = useState(false);
+  // Como no iPhone: o menu aberto mostra as opções de quando abriu, e quem responde ao toque é a tela de agora.
+  const respond = useRef(onPressAction);
+  useEffect(() => {
+    respond.current = onPressAction;
+  });
   // Os grupos só mudam o desenho: para quem escolhe, as opções são uma lista só.
   const visible = actions
     .flatMap((action) => (action.subactions?.length ? action.subactions : [action]))
@@ -63,7 +68,7 @@ export function MenuView({
   const choose = (index: number) => {
     const action = visible[index];
     if (action && !action.attributes?.disabled)
-      onPressAction?.({ nativeEvent: { event: action.id ?? action.title } });
+      respond.current?.({ nativeEvent: { event: action.id ?? action.title } });
   };
   const show = () => {
     const menu = {

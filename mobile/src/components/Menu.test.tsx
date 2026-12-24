@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
-import { chooseFromMenus, openedMenus } from '../../test/menu';
+import { chooseFromMenus, onMenu, openedMenus } from '../../test/menu';
 import { Menu, type MenuContent } from './Menu';
 import { menuGroups, SYMBOLS } from './menuContent';
 
@@ -32,6 +32,25 @@ test('o toque abre o menu do iPhone só com o que a pessoa pode fazer', async ()
     },
   ]);
   expect(press.mock.calls).toEqual([['excluir']]);
+});
+
+test('se a lista muda com o menu aberto, vale o nome que a pessoa tocou', async () => {
+  const press = jest.fn();
+  const at = (label: string) => ({ label, onPress: () => press(label) });
+  const Sections = ({ names }: { names: string[] }) => (
+    <Menu menu={{ actions: names.map(at) }} accessibilityLabel="Seções">
+      <Text>…</Text>
+    </Menu>
+  );
+  let tap = () => undefined as void;
+  onMenu((_, choose) => {
+    tap = () => choose(1);
+  });
+  const view = await render(<Sections names={['Processos', 'Notificações']} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Seções' }));
+  await view.rerender(<Sections names={['Processos', 'Cobranças', 'Notificações']} />);
+  tap();
+  expect(press.mock.calls).toEqual([['Notificações']]);
 });
 
 test('sem nenhuma ação, o conteúdo continua e o botão fica desligado', async () => {
