@@ -1,4 +1,4 @@
-import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Permissions, PRIORITY_LEVELS } from '@orvya/shared';
 import {
   BulkBar,
@@ -42,8 +42,52 @@ export function activityPermissions(a: Activity, perms: Perms) {
   };
 }
 
-type Selection = { isSelected: (id: string) => boolean; toggle: (id: string, on: boolean) => void };
+type Selection = {
+  /** As caixas das linhas estão abertas. */
+  active: boolean;
+  /** Ação em andamento: as caixas ficam travadas. */
+  busy: boolean;
+  open: () => void;
+  close: () => void;
+  isSelected: (id: string) => boolean;
+  toggle: (ids: string[], on: boolean) => void;
+};
 const SelectionContext = createContext<Selection | null>(null);
+/** Seleção em lote da lista; `null` fora de um `ActivityBulkScope` ou para quem só lê. */
+export const useActivitySelection = () => useContext(SelectionContext);
+
+/**
+ * Caixa do cabeçalho da lista: o primeiro clique só abre as caixas das linhas, sem marcar nada; com elas abertas, marca
+ * todas as da página e, com todas marcadas, limpa e fecha.
+ */
+export function SelectionHeaderCheckbox({ items }: { items: Activity[] }) {
+  const selection = useActivitySelection();
+  if (!selection) return null;
+  const count = selection.active ? items.filter((a) => selection.isSelected(a.id)).length : 0;
+  const all = items.length > 0 && count === items.length;
+  const label = !selection.active
+    ? 'Selecionar atividades'
+    : all
+      ? 'Cancelar seleção'
+      : 'Selecionar todas as atividades da página';
+  return (
+    <Checkbox
+      aria-label={label}
+      title={label}
+      checked={all ? true : count > 0 ? 'indeterminate' : false}
+      disabled={selection.busy}
+      onCheckedChange={() => {
+        if (!selection.active) selection.open();
+        else if (all) selection.close();
+        else
+          selection.toggle(
+            items.map((a) => a.id),
+            true,
+          );
+      }}
+    />
+  );
+}
 
 type Action = 'PRIORITY' | 'RESPONSIBLE' | 'RESCHEDULE';
 const TITLES: Record<Action, string> = {
@@ -67,13 +111,28 @@ const notChanged = (n: number) => (n === 1 ? 'não foi alterada' : 'não foram a
 /**
  * Seleção em lote das atividades visíveis (uma ou várias `ActivityList`, como os dias da Agenda) e a
  * barra "Ações" acima delas. Cada item é enviado ao mesmo endpoint da ação individual da linha.
+ * As caixas das linhas abrem pela caixa do cabeçalho (`SelectionHeaderCheckbox`).
  */
-export function ActivityBulkScope({ items, children }: { items: Activity[]; children: ReactNode }) {
+export function ActivityBulkScope({
+  items,
+  selectAll = true,
+  children,
+}: {
+  items: Activity[];
+  /** Oferece na barra a seleção de todos os `items`; desligue quando eles são só uma página do resultado. */
+  selectAll?: boolean;
+  children: ReactNode;
+}) {
   const perms = usePerms();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
+  const [active, setActive] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const close = () => {
+    setActive(false);
+    setSelected([]);
+  };
   const [action, setAction] = useState<{ action: Action; rows: Activity[]; skip: Skip } | null>(null);
   const byId = useMemo(() => new Map(items.map((a) => [a.id, a])), [items]);
   // Página, filtro ou conclusão tiram a atividade da lista: ela deixa de contar na seleção.
@@ -127,7 +186,9 @@ export function ActivityBulkScope({ items, children }: { items: Activity[]; chil
     },
     onSuccess: ({ succeeded, failed, toastId }, { rows, undo, skip }) => {
       invalidateActivities(qc);
+      // Deu tudo certo: as caixas fecham; com falhas, elas seguem abertas e marcadas nas que falharam.
       setSelected(failed.map((f) => f.id));
+      if (!failed.length) setActive(false);
       setAction(null);
       const note = skipNote(skip, notChanged);
       const ok = succeeded.length;
@@ -232,13 +293,17 @@ export function ActivityBulkScope({ items, children }: { items: Activity[]; chil
       perms.readOnly
         ? null
         : {
+            active,
+            busy: run.isPending,
+            open: () => setActive(true),
+            close,
             isSelected: (id) => selected.includes(id),
-            toggle: (id, on) =>
+            toggle: (ids, on) =>
               setSelected((current) =>
-                on ? (current.includes(id) ? current : [...current, id]) : current.filter((x) => x !== id),
+                on ? [...new Set([...current, ...ids])] : current.filter((id) => !ids.includes(id)),
               ),
           },
-    [perms.readOnly, selected],
+    [perms.readOnly, active, run.isPending, selected],
   );
   const hasOpen = chosen.some((a) => a.status === 'OPEN');
   const hasClosed = chosen.some((a) => a.status !== 'OPEN');
@@ -248,8 +313,8 @@ export function ActivityBulkScope({ items, children }: { items: Activity[]; chil
       <BulkBar
         count={chosen.length}
         total={items.length}
-        onSelectAll={() => setSelected(items.map((a) => a.id))}
-        onClear={() => setSelected([])}
+        onSelectAll={selectAll ? () => setSelected(items.map((a) => a.id)) : undefined}
+        onClear={close}
         disabled={run.isPending || !!action}
         actions={[
           { label: 'Concluir', icon: <Icon name="check" />, disabled: !hasOpen, onClick: complete },

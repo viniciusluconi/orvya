@@ -182,24 +182,11 @@
   height: 32px;
   padding: 3px;
 }
-/* "Filtrar" com o funil e o texto; com filtros aplicados, a quantidade numa bolinha azul. */
+/* "Filtrar" com o funil e o texto. */
 [data-filter-trigger] {
   gap: 8px;
   padding-inline: 12px 16px;
   font-size: 14px;
-}
-[data-filter-count] {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
 }
 /* Ação principal da página em pílula com o nome ("Adicionar contato"), sem o "+"; quando abre um menu, a seta para baixo
    vem depois do texto e o lado dela fica mais curto (17/12/2026; antes, "+" na frente e 14 px à esquerda). */
@@ -305,25 +292,91 @@
 
 /* ---------- ações em lote ---------- */
 
+/* Fixa embaixo, na largura da página (BulkBar mede a área): abaixo dos menus, janelas e avisos. */
+.bulk-bar-dock {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  animation: bulk-bar-slide 300ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.bulk-bar-dock .bulk-bar {
+  min-height: 48px;
+  margin-bottom: 0;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--ink-neutral) 18%, transparent);
+}
+@keyframes bulk-bar-slide {
+  from {
+    transform: translateY(calc(100% + 32px));
+  }
+}
+@keyframes bulk-bar-slide-out {
+  to {
+    transform: translateY(calc(100% + 32px));
+  }
+}
+.bulk-bar-dock[data-closing] {
+  animation: bulk-bar-slide-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bulk-bar-dock[data-closing] {
+    visibility: hidden;
+  }
+  .bulk-bar-dock,
+  .bulk-bar-dock[data-closing] {
+    animation: none;
+  }
+}
+/* Com a barra aberta, o fim da página (última linha e paginação) e os avisos ficam acima dela. */
+body:has(> .bulk-bar-dock:not([data-closing])) :is([data-page-content], main:not(:has([data-page-content]))) {
+  padding-bottom: 72px;
+}
+body:has(> .bulk-bar-dock:not([data-closing])) [data-sonner-toaster][data-y-position='bottom'] {
+  bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+}
 .bulk-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  column-gap: 2px;
-  row-gap: 4px;
+  gap: 8px;
   min-height: 40px;
   margin-bottom: 8px;
   padding: 0 4px 0 16px;
   border: 1px solid var(--border);
   border-radius: var(--identity-radius-control);
-  background: var(--background);
+  /* Cinza bem claro, opaco: a lista passa por baixo da barra fixa. */
+  background: color-mix(in srgb, var(--foreground) 7%, var(--background));
   color: var(--foreground);
   font-size: 14px;
 }
-.bulk-bar > strong {
+/* Sempre numa linha: em último caso (celular), as ações rolam de lado. */
+.bulk-bar-items {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.bulk-bar-items > * {
+  flex: none;
+}
+.bulk-bar-items > strong {
   margin-right: 10px;
 }
+.bulk-bar[data-fit] .bulk-bar-action {
+  padding: 0 8px;
+}
+.bulk-bar[data-fit='icons'] .bulk-bar-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .bulk-bar-action {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -345,6 +398,11 @@
   flex: none;
   color: var(--muted-foreground);
 }
+/* Ação destrutiva (Excluir): texto e ícone em vermelho. */
+.bulk-bar-action[data-danger],
+.bulk-bar-action[data-danger] :is(svg, [data-symbol], .app-icon) {
+  color: var(--destructive);
+}
 .bulk-bar-action:is(:hover, [aria-expanded='true']):not(:disabled) {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
@@ -354,10 +412,10 @@
 }
 .bulk-bar-action:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 .bulk-bar .bulk-bar-clear {
-  margin-left: auto;
+  flex: none;
   background: transparent;
   color: var(--muted-foreground);
 }

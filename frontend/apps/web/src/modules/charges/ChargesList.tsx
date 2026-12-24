@@ -70,7 +70,7 @@ import {
 } from './efi/EfiDetailModal';
 import { openExternal, whatsAppLink } from './efi/api';
 import { InvoiceModal } from './InvoiceModal';
-import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { ListPageActions } from '@/modules/views/ListPageActions';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
@@ -89,8 +89,6 @@ export interface ListFilters {
 export const EMPTY_LIST_FILTERS: ListFilters = { status: '', billingType: '', period: 'all', source: '' };
 const SORT_KEYS = ['name', 'value', 'description', 'billingType', 'dueDate', 'created'] as const;
 type SortKey = (typeof SORT_KEYS)[number];
-/** Parâmetros da URL que as visões salvas de cobranças guardam. */
-const CHARGE_VIEW_KEYS = ['q', 'status', 'billingType', 'period', 'source', 'sort', 'mine'];
 /** Colunas que a visão pode esconder (o cliente fica sempre), na tabela de cada provedor. */
 const EFI_VIEW_COLUMNS = [
   { key: 'status', label: 'Status' },
@@ -823,17 +821,7 @@ export function ChargesList({
                 <Icon name="sync-alt" />
               </IconButton>
             )}
-            <SavedViewTabs
-              inline
-              primaryAction={action}
-              module="CHARGES"
-              keys={CHARGE_VIEW_KEYS}
-              columns={efi ? EFI_VIEW_COLUMNS : ASAAS_VIEW_COLUMNS}
-              defaults={[
-                { id: 'all', label: 'Todas as cobranças', params: {} },
-                { id: 'mine', label: 'Minhas cobranças', params: { mine: 'true' } },
-              ]}
-            />
+            <ListPageActions primaryAction={action} columns={efi ? EFI_VIEW_COLUMNS : ASAAS_VIEW_COLUMNS} />
           </div>
         </div>
 

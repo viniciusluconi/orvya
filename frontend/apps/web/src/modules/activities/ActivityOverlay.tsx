@@ -71,12 +71,12 @@ import { ActivityReminderButton } from './ActivityReminderButton';
 import { DeadlineRunArrows, DeadlineRunPosition } from './DeadlineRunNav';
 import { deadlineRun, runPath, useDeadlineRun } from './deadlineRun';
 
-// Data, responsável e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis, o hover só escurece o texto
-// e a seta (do cinza para a cor do texto).
+// Data, responsável e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis (com a seta), o hover e a lista
+// aberta dão o fundo cinza claro (24/12/2026, pedido do dono), que passa 8 px do texto de cada lado sem deslocá-lo.
 // Campos do painel (data, responsável, prioridade): texto e ícones em cinza escuro, ícones e seta com 16 px (a escala `xs`,
 // junto do texto de 14 px), no lugar dos 11 px das etiquetas.
 const fieldBadgeClass =
-  'justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-3! [&:is(a,button):hover]:bg-transparent [&:is(a,button):hover]:text-foreground';
+  'badge-plain justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-3! [&:is(a,button)]:-mx-2 [&:is(a,button)]:-my-0.5 [&:is(a,button)]:min-h-6 [&:is(a,button)]:rounded-full [&:is(a,button)]:px-2 [&:is(a,button):hover]:bg-foreground/6 [&:is(a,button):hover]:text-foreground [&:is(a,button)[aria-expanded=true]]:bg-foreground/6 [&:is(a,button)[aria-expanded=true]]:text-foreground';
 
 /** Host global: abre a página flutuante quando a URL contém `?activity=<id>` (doc 02 §5). */
 export default function ActivityOverlayHost() {
@@ -268,7 +268,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     if (a.type === 'RECORD')
       return (
         <>
-          <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-5 sm:px-6">
+          <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 pt-0 pb-5 sm:px-6">
             <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5">
               <Meta label="Data">{dateBadge}</Meta>
               <Meta label="Responsável">
@@ -288,7 +288,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     // Uma coluna (desde 29/11/2026): os dados em "Rótulo: valor", um por linha, depois as observações e os anexos.
     const matter = a.matter;
     return (
-      <div className="flex max-w-full min-w-0 flex-col gap-5 px-4 py-5 sm:px-6 [&>*]:max-w-full [&>*]:min-w-0">
+      <div className="flex max-w-full min-w-0 flex-col gap-5 px-4 pt-0 pb-5 sm:px-6 [&>*]:max-w-full [&>*]:min-w-0">
         <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5">
           {matter && (
             <Meta label="Processo">
@@ -481,13 +481,9 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
   };
 
   const inRun = runState !== null && runIndex >= 0;
-  const headerActions =
-    a || inRun ? (
-      <>
-        {inRun && <DeadlineRunArrows run={runState} index={runIndex} disabled={run.isPending} onGo={goTo} />}
-        {a && a.type !== 'RECORD' && <ActivityReminderButton activity={a} />}
-      </>
-    ) : undefined;
+  const headerActions = inRun ? (
+    <DeadlineRunArrows run={runState} index={runIndex} disabled={run.isPending} onGo={goTo} />
+  ) : undefined;
   // Processo e atendimento ficam na lista de dados do modal (desde 29/11/2026); no cabeçalho, a recorrência e, no
   // modo prazo, a posição na fila.
   const headerExtra =
@@ -520,6 +516,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
           'Atividade'
         )
       }
+      titleAction={a && a.type !== 'RECORD' ? <ActivityReminderButton activity={a} /> : undefined}
       headerExtra={headerExtra}
       headerActions={headerActions}
       ariaLabel={a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade'}

@@ -2,7 +2,7 @@ import type { IconName } from '@orvya/ui';
 
 /**
  * Ícones do menu principal do escritório, todos regulares (contorno) e sem repetir o desenho de outro destino nem o de
- * outra função no menu do Console Admin. Atendimentos é a pessoa falando (o registro das conversas com os clientes).
+ * outra função no menu do Console Admin. Atendimentos é a pessoa com uma agenda pequena, desenho próprio (24/12/2026).
  * Assinatura digital (pela conta ODSign do escritório) usa a marca do ODSign no mesmo traço dos demais (desde 10/12/2026;
  * antes o `file-signature`).
  */
@@ -12,7 +12,7 @@ export const APP_NAV_ICONS = {
   workspace: 'home',
   calendar: 'calendar-alt',
   contacts: 'user',
-  consultations: 'user-sound',
+  consultations: 'user-calendar',
   matters: 'folder',
   financial: 'dollar-sign',
   charges: 'hand-holding-usd',

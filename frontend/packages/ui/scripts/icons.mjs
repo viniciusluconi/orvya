@@ -254,6 +254,13 @@ const BRANDS = {
     d: 'M2 2h10a10 10 0 1 1-10 10zM7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0',
     stroke: true,
   },
+  // Atendimentos: a pessoa na frente da agenda, no alto à direita (24/12/2026, pedido do dono), desenho próprio no traço
+  // do Lucide, na grade de 24. A agenda é recortada em volta da cabeça: o vão faz a borda na cor do fundo.
+  'user-calendar': {
+    viewBox: '1 1 22 22',
+    d: 'M13.5 21.5v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1.5M4 8a3.75 3.75 0 1 0 7.5 0a3.75 3.75 0 1 0 -7.5 0M12 3h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-9M14.25 7h7.75M14.75 2v2.25M18.75 2v2.25',
+    stroke: true,
+  },
   // Lupa dos campos de busca: a do Lucide com o cabo mais longo, até a borda da grade (17/12/2026, pedido do dono).
   'search-field': {
     viewBox: '1 1 22 22',

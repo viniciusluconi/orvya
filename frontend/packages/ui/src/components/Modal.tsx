@@ -32,6 +32,8 @@ export interface ModalProps {
   description?: ReactNode;
   role?: 'dialog' | 'alertdialog';
   title?: ReactNode;
+  /** Ação pequena logo depois do título, no alto à direita do texto, como um sobrescrito. */
+  titleAction?: ReactNode;
   headerExtra?: ReactNode;
   /** Ações do cabeçalho, alinhadas ao título e ao botão Fechar. */
   headerActions?: ReactNode;
@@ -96,6 +98,7 @@ export function Modal({
   onClose,
   requestClose,
   title,
+  titleAction,
   description,
   headerExtra,
   headerActions,
@@ -243,16 +246,22 @@ export function Modal({
         >
           {/* Sem rolagem própria (desde 28/11/2026): título longo quebra a linha e o cabeçalho cresce. */}
           <div className="min-w-0 flex-[1_1_12rem] self-center space-y-2 [overflow-wrap:anywhere]">
-            {/* Título em 24 px, como os modais do Astrea; `smallTitle` mantém os 16 px. */}
-            <Title
-              className={cn(
-                'text-2xl leading-tight [overflow-wrap:anywhere]',
-                !title && 'sr-only',
-                smallTitle && 'text-base leading-snug',
+            <div>
+              {/* Título em 24 px, como os modais do Astrea; `smallTitle` mantém os 16 px. */}
+              <Title
+                className={cn(
+                  'text-2xl leading-tight [overflow-wrap:anywhere]',
+                  !title && 'sr-only',
+                  smallTitle && 'text-base leading-snug',
+                  titleAction && 'inline',
+                )}
+              >
+                {title ?? ariaLabel ?? 'Detalhes'}
+              </Title>
+              {titleAction && (
+                <span className="relative -top-1.5 ml-1.5 inline-flex align-baseline">{titleAction}</span>
               )}
-            >
-              {title ?? ariaLabel ?? 'Detalhes'}
-            </Title>
+            </div>
             {description && !drawer && (
               <Description className="[overflow-wrap:anywhere]">{description}</Description>
             )}

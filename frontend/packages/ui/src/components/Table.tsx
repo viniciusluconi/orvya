@@ -1,4 +1,5 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { SortAscIcon, SortDescIcon, SortIcon } from '@orvya/ui/icons';
 import {
   Table as ShadTable,
@@ -643,6 +644,8 @@ export const TableCount = ({ children }: { children: ReactNode }) => (
  * a quantidade selecionada, "Selecionar todos os N resultados" (todas as páginas dos filtros atuais), as ações em linha
  * (ícone e nome, até cinco; as demais no "Mais") e o X de limpar a seleção à direita. `children` fica depois das ações
  * (avisos ou botões próprios da tela).
+ * Fica fixa na parte de baixo da página, numa linha só, e desliza de baixo para cima ao abrir e de volta para baixo ao
+ * fechar (24/12/2026, pedido do dono; antes, acima da lista). Dentro de uma janela, continua no lugar em que foi posta.
  */
 export function BulkBar({
   count,
@@ -666,68 +669,139 @@ export function BulkBar({
   /** Trava o menu e a seleção de todos (ação em lote em andamento). */
   disabled?: boolean;
 }) {
-  if (!count) return null;
+  const anchor = useRef<HTMLSpanElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const shown = count > 0;
+  /** Último conteúdo com seleção: é ele que aparece enquanto a barra fecha. */
+  const last = useRef<ReactNode>(null);
+  // Onde a barra fica: fixa embaixo, na largura da página, ou no lugar (`inline`), dentro de uma janela.
+  const [place, setPlace] = useState<{ inline: boolean; left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!shown) {
+      // Ao fechar, a barra desliza para baixo antes de sair da tela (a duração é a de `bulk-bar-slide-out`).
+      const timer = setTimeout(() => setPlace(null), 220);
+      return () => clearTimeout(timer);
+    }
+    const inline = !!anchor.current?.closest('[role=dialog]');
+    const page = anchor.current?.closest('[data-page-content], main') ?? document.body;
+    const update = () => {
+      const { left, width } = page.getBoundingClientRect();
+      setPlace((now) =>
+        now && now.inline === inline && now.left === left && now.width === width
+          ? now
+          : { inline, left, width },
+      );
+    };
+    update();
+    window.addEventListener('resize', update);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(page);
+    return () => {
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, [shown]);
+  // Uma linha só: sem largura, primeiro aproxima as ações e depois deixa só os ícones delas.
+  useLayoutEffect(() => {
+    const items = bar.current?.querySelector('.bulk-bar-items');
+    if (!bar.current || !items) return;
+    delete bar.current.dataset.fit;
+    for (const fit of ['tight', 'icons']) {
+      if (items.scrollWidth <= items.clientWidth) break;
+      bar.current.dataset.fit = fit;
+    }
+  });
+  const closing = !shown;
+  if (closing) {
+    if (!place || place.inline) return null;
+    return createPortal(
+      <div
+        className="bulk-bar-dock"
+        data-closing=""
+        aria-hidden
+        inert
+        style={{ left: place.left, width: place.width }}
+      >
+        {last.current}
+      </div>,
+      document.body,
+    );
+  }
   // Até seis ações cabem na barra; com mais, as cinco primeiras ficam nela e o resto vai para o "Mais".
   const items = (actions ?? []).filter(
     (item) => !item.hidden && !item.separator && !item.group && item.label,
   );
   const inlineActions = items.length <= 6 ? items : items.slice(0, 5);
   const moreActions = items.length <= 6 ? [] : items.slice(5);
-  return (
-    <div className="bulk-bar-reveal">
-      <div className="min-h-0 overflow-hidden">
-        <div className="bulk-bar" role="region" aria-label="Ações em lote">
-          <strong className="font-semibold">
-            {count} {count === 1 ? 'selecionado' : 'selecionados'}
-          </strong>
-          {onSelectAll && !!total && (
-            <Button
-              variant="link"
-              size="sm"
-              loading={selectingAll}
-              disabled={disabled || count >= total}
-              onClick={onSelectAll}
-            >
-              Selecionar todos os {total} resultados
-            </Button>
-          )}
-          {inlineActions.map((item, i) => (
-            <button
-              key={i}
-              type="button"
-              className="bulk-bar-action"
-              data-danger={item.danger || undefined}
-              disabled={disabled || selectingAll || item.disabled}
-              onClick={item.onClick}
-            >
-              {item.icon}
-              {item.label}
-            </button>
-          ))}
-          {moreActions.length > 0 && (
-            <Dropdown
-              trigger={(p) => (
-                <button type="button" className="bulk-bar-action" disabled={disabled || selectingAll} {...p}>
-                  Mais
-                  <Icon name="angle-down" />
-                </button>
-              )}
-              items={moreActions}
-            />
-          )}
-          {children}
-          <IconButton
-            label="Limpar seleção"
-            variant="ghost"
-            size="icon-xs"
-            className="no-fill bulk-bar-clear ml-auto"
-            disabled={disabled || selectingAll}
-            onClick={onClear}
+  const content = (
+    <div ref={bar} className="bulk-bar" role="region" aria-label="Ações em lote">
+      <div className="bulk-bar-items">
+        <strong className="font-semibold">
+          {count} {count === 1 ? 'selecionado' : 'selecionados'}
+        </strong>
+        {onSelectAll && !!total && (
+          <Button
+            variant="link"
+            size="sm"
+            loading={selectingAll}
+            disabled={disabled || count >= total}
+            onClick={onSelectAll}
           >
-            <Icon name="times" />
-          </IconButton>
-        </div>
+            Selecionar todos os {total} resultados
+          </Button>
+        )}
+        {inlineActions.map((item, i) => (
+          <button
+            key={i}
+            type="button"
+            className="bulk-bar-action"
+            title={typeof item.label === 'string' ? item.label : undefined}
+            data-danger={item.danger || undefined}
+            disabled={disabled || selectingAll || item.disabled}
+            onClick={item.onClick}
+          >
+            {item.icon}
+            <span className={item.icon ? 'bulk-bar-label' : undefined}>{item.label}</span>
+          </button>
+        ))}
+        {moreActions.length > 0 && (
+          <Dropdown
+            trigger={(p) => (
+              <button type="button" className="bulk-bar-action" disabled={disabled || selectingAll} {...p}>
+                Mais
+                <Icon name="angle-down" />
+              </button>
+            )}
+            items={moreActions}
+          />
+        )}
+        {children}
       </div>
+      <IconButton
+        label="Limpar seleção"
+        variant="ghost"
+        size="icon-xs"
+        className="no-fill bulk-bar-clear"
+        disabled={disabled || selectingAll}
+        onClick={onClear}
+      >
+        <Icon name="times" />
+      </IconButton>
     </div>
+  );
+  last.current = content;
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {place &&
+        (place.inline
+          ? content
+          : createPortal(
+              <div className="bulk-bar-dock" style={{ left: place.left, width: place.width }}>
+                {content}
+              </div>,
+              document.body,
+            ))}
+    </>
   );
 }

@@ -25,18 +25,15 @@ import { useMembers } from '@/lib/lookups';
 import { useMe, usePerms } from '@/lib/auth';
 import { ResponsibleAvatar } from '@/modules/activities/ResponsibleAvatar';
 import { ActivityList } from '@/modules/activities/ActivityList';
+import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
-import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { QueuePanel, QueueShortcuts } from './TeamQueues';
 import { cn } from '@orvya/ui/lib/utils';
 import { listClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
 import { AddButton } from '@/components/AddButton';
-/** Parâmetros da URL que as visões salvas de tarefas guardam: a lista de tarefas e as abas padrão. */
-const TASK_VIEW_KEYS = ['list', 'mine', 'unassigned'];
-
 export default function WorkspacePage() {
   const [params] = useSearchParams();
   // Uma lista de tarefas ou a lixeira aberta pelo endereço aparece mesmo com o bloco das atividades oculto.
@@ -55,12 +52,9 @@ function WorkspaceActivities() {
   const [params, setParams] = useSearchParams();
   const listId = params.get('list') ?? '';
   const trash = params.get('trash') === '1';
-  // Abas "Minhas" e "Sem responsável" das visões salvas.
-  const mine = params.get('mine') === 'true';
-  const unassigned = params.get('unassigned') === 'true';
   const list = lists.data?.find((l) => l.id === listId) ?? null;
   const queue = list?.isQueue ? list : null;
-  // Título ao lado das abas: o nome da lista aberta pela URL (`?list=`) ou as atividades do dia.
+  // Título do bloco: o nome da lista aberta pela URL (`?list=`) ou as atividades do dia.
   const title = listId ? (list?.name ?? 'Lista de tarefas') : 'Atividades de hoje';
 
   const [showDone, setShowDone] = useState(false);
@@ -77,8 +71,6 @@ function WorkspaceActivities() {
     from: listId ? undefined : today,
     to: listId ? undefined : today,
     includeOverdue: listId ? undefined : true,
-    mine: mine || undefined,
-    unassigned: unassigned || undefined,
   };
   const {
     query: q,
@@ -104,7 +96,7 @@ function WorkspaceActivities() {
     queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
     enabled: !trash && !listId,
   });
-  const unfiltered = !listId && !mine && !unassigned;
+  const unfiltered = !listId;
   const empty =
     q.isSuccess &&
     unfiltered &&
@@ -114,6 +106,9 @@ function WorkspaceActivities() {
   const open = items.filter((i) => i.status === 'OPEN');
   const done = items.filter((i) => i.status === 'DONE');
   const canceled = items.filter((i) => i.status === 'CANCELED');
+
+  // Seleção em lote: só o que está à vista. As seções recolhidas (concluídas e canceladas) ficam de fora.
+  const selectable = [...open, ...(showDone ? done : []), ...(showCanceled ? canceled : [])];
 
   const refresh = () => invalidateActivities(qc);
   const act = useMutation({
@@ -152,19 +147,7 @@ function WorkspaceActivities() {
       )}
       <div className="min-w-0">
         <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
-          {!trash && (
-            <SavedViewTabs
-              module="TASKS"
-              title={title}
-              keys={TASK_VIEW_KEYS}
-              pageKey="activities.page"
-              defaults={[
-                { id: 'all', label: 'Todas', params: {} },
-                { id: 'mine', label: 'Minhas', params: { mine: 'true' } },
-                { id: 'unassigned', label: 'Sem responsável', params: { unassigned: 'true' } },
-              ]}
-            />
-          )}
+          {!trash && <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">{title}</h2>}
           {trash && <h2 className="m-0 mb-3 font-heading text-base text-foreground">Lixeira</h2>}
           {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
           {!trash && !listId && <QueueShortcuts />}
@@ -236,29 +219,33 @@ function WorkspaceActivities() {
                   }
                 />
               )}
-              {open.length > 0 && <ActivityList plain embedded adaptive items={open} onOpen={openActivity} />}
-              {done.length > 0 && (
-                <FormSection
-                  collapsible
-                  className="mt-6"
-                  title={`Concluídas (${done.length})`}
-                  open={showDone}
-                  onOpenChange={setShowDone}
-                >
-                  <ActivityList plain embedded adaptive items={done} onOpen={openActivity} />
-                </FormSection>
-              )}
-              {canceled.length > 0 && (
-                <FormSection
-                  collapsible
-                  className="mt-6"
-                  title={`Canceladas (${canceled.length})`}
-                  open={showCanceled}
-                  onOpenChange={setShowCanceled}
-                >
-                  <ActivityList plain embedded adaptive items={canceled} onOpen={openActivity} />
-                </FormSection>
-              )}
+              <ActivityBulkScope items={selectable} selectAll={false}>
+                {open.length > 0 && (
+                  <ActivityList plain embedded header adaptive items={open} onOpen={openActivity} />
+                )}
+                {done.length > 0 && (
+                  <FormSection
+                    collapsible
+                    className="mt-6"
+                    title={`Concluídas (${done.length})`}
+                    open={showDone}
+                    onOpenChange={setShowDone}
+                  >
+                    <ActivityList plain embedded header adaptive items={done} onOpen={openActivity} />
+                  </FormSection>
+                )}
+                {canceled.length > 0 && (
+                  <FormSection
+                    collapsible
+                    className="mt-6"
+                    title={`Canceladas (${canceled.length})`}
+                    open={showCanceled}
+                    onOpenChange={setShowCanceled}
+                  >
+                    <ActivityList plain embedded header adaptive items={canceled} onOpen={openActivity} />
+                  </FormSection>
+                )}
+              </ActivityBulkScope>
               <Pagination {...pagination} />
             </>
           )}

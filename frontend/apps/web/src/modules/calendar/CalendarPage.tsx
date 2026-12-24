@@ -48,6 +48,7 @@ import {
   type Page,
 } from '@/modules/activities/api';
 import { ActivityList } from '@/modules/activities/ActivityList';
+import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 
@@ -235,6 +236,15 @@ export default function CalendarPage() {
     return m;
   }, [items]);
 
+  // "Atrasadas" não é uma situação guardada nos filtros: é o modo do endereço (`status=OVERDUE`), sem período e em lista.
+  const applyFilters = (next: CalendarFilters) => {
+    const overdue = next.status === 'OVERDUE';
+    setParam({
+      filters: JSON.stringify({ ...next, status: overdue ? status : next.status }),
+      status: overdue ? 'OVERDUE' : null,
+      ...(overdue && !overdueMode ? { view: 'list' } : {}),
+    });
+  };
   const open = (id: string) => setParam({ activity: id });
   const move = (dir: -1 | 1) => {
     const next = view === 'week' ? isoAdd(date, 7 * dir) : addMonths(date, dir);
@@ -366,15 +376,10 @@ export default function CalendarPage() {
                   part="filter"
                   members={activeMembers}
                   meId={me.user.id}
-                  value={{ people, roles, types, status }}
+                  value={{ people, roles, types, status: overdueMode ? 'OVERDUE' : status }}
                   onCancel={close}
                   onApply={(next) => {
-                    // Mudar tipos ou situação sai da visão "atrasadas"; mudar só as pessoas a mantém.
-                    const narrowed = next.status !== status || next.types.join() !== types.join();
-                    setParam({
-                      filters: JSON.stringify({ ...applied, ...next }),
-                      ...(narrowed ? { status: null } : {}),
-                    });
+                    applyFilters(next);
                     close();
                   }}
                 />
@@ -386,15 +391,10 @@ export default function CalendarPage() {
                   part="show"
                   members={activeMembers}
                   meId={me.user.id}
-                  value={{ people, roles, types, status }}
+                  value={{ people, roles, types, status: overdueMode ? 'OVERDUE' : status }}
                   onCancel={close}
                   onApply={(next) => {
-                    // Mudar tipos ou situação sai da visão "atrasadas"; mudar só as pessoas a mantém.
-                    const narrowed = next.status !== status || next.types.join() !== types.join();
-                    setParam({
-                      filters: JSON.stringify({ ...applied, ...next }),
-                      ...(narrowed ? { status: null } : {}),
-                    });
+                    applyFilters(next);
                     close();
                   }}
                 />
@@ -424,23 +424,22 @@ export default function CalendarPage() {
                 onRemove={() =>
                   setParam({
                     filters: JSON.stringify({ ...applied, types: [...ACTIVITY_TYPES] }),
-                    status: null,
                   })
                 }
               >{`Exibir: ${typeLabel}`}</Chip>
             )}
-            {status !== 'ALL' && (
+            {overdueMode && (
+              <Chip filter onRemove={() => setParam({ status: null })}>
+                {`Situação: ${STATUS_LABEL.OVERDUE}`}
+              </Chip>
+            )}
+            {!overdueMode && status !== 'ALL' && (
               <Chip
                 filter
                 onRemove={() =>
                   setParam({ filters: JSON.stringify({ ...applied, status: 'ALL' }), status: null })
                 }
               >{`Situação: ${STATUS_LABEL[status] ?? status}`}</Chip>
-            )}
-            {overdueMode && (
-              <Button variant="link" size="sm" onClick={() => setParam({ status: null })}>
-                Limpar filtro de atrasadas
-              </Button>
             )}
           </FilterChips>
         </div>
@@ -497,6 +496,7 @@ const TYPE_PLURAL: Record<ActivityType, string> = {
 };
 const STATUS_OPTIONS = [
   { value: 'OPEN', label: 'A concluir' },
+  { value: 'OVERDUE', label: 'Atrasadas' },
   { value: 'DONE', label: 'Concluídas' },
   { value: 'CANCELED', label: 'Canceladas' },
   { value: 'ALL', label: 'Todas' },
@@ -899,9 +899,8 @@ function TimeGrid({
                     0,
                     Math.min(
                       1425,
-                      Math.round(
-                        ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 4,
-                      ) * 15,
+                      Math.round(((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 4) *
+                        15,
                     ),
                   );
                   onCreate(
@@ -1150,7 +1149,9 @@ function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) =
   return (
     <div className="flex flex-col [&_.transition-opacity_[class~='group/avatar']]:border-2 [&_.transition-opacity_[class~='group/avatar']]:border-background [&_.transition-opacity_[class~='group/avatar']]:font-normal [&_.size-8_[data-slot=avatar-fallback]]:text-xs!">
       {/* Uma lista só, sem os separadores de dia (10/12/2026): a data já aparece em cada linha. */}
-      <ActivityList plain embedded header items={pageItems} onOpen={onOpen} />
+      <ActivityBulkScope items={items}>
+        <ActivityList plain embedded header items={pageItems} onOpen={onOpen} />
+      </ActivityBulkScope>
       <Pagination
         page={page}
         pageSize={pageSize}

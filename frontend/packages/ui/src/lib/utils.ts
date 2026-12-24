@@ -7,4 +7,5 @@ export const modalIconHoverColor = 'hover:text-[color-mix(in_oklch,currentColor,
  * secundários, hover um pouco mais escuro; desde 17/12/2026, antes um ícone solto sem fundo). Nas telas de toque, a área
  * de toque cresce por uma camada invisível, sem mudar o desenho.
  */
-export const closeButtonClass = 'relative pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5';
+export const closeButtonClass =
+  'close-button relative pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5';

@@ -3,6 +3,7 @@ import {
   Avatar,
   AvatarStack,
   Badge,
+  Checkbox,
   Icon,
   rowActionsClass,
   RowActionButton,
@@ -17,7 +18,7 @@ import { useMe, usePerms } from '@/lib/auth';
 import { addDaysIso, dateTime, todayIso } from '@/lib/format';
 import { useMembers } from '@/lib/lookups';
 import { ResponsibleEditor, ScheduleButton } from './ActivityOverlay';
-import { activityPermissions } from './ActivityBulk';
+import { activityPermissions, SelectionHeaderCheckbox, useActivitySelection } from './ActivityBulk';
 import { completeActivity, useCompletionPrompt } from './ActivityCompletion';
 import {
   TYPE_NOUN,
@@ -109,6 +110,8 @@ export function ActivityList({
   adaptive?: boolean;
 }) {
   const grid = adaptive ? ROW_GRID_ADAPTIVE : ROW_GRID;
+  /** Em lugar estreito, do cabeçalho fica só a caixa de seleção com o nome da coluna. */
+  const headHidden = adaptive ? '@max-[600px]/block:hidden' : 'max-md:hidden';
   const meta = plain
     ? cn(
         'text-sm font-normal text-muted-foreground',
@@ -118,6 +121,7 @@ export function ActivityList({
   const me = useMe();
   const location = useLocation();
   const perms = usePerms();
+  const selection = useActivitySelection();
   const quickAdd = useQuickAdd();
   const qc = useQueryClient();
   const toast = useToast();
@@ -226,6 +230,7 @@ export function ActivityList({
           grid,
           'min-h-[var(--size-table-row-h)] border-b border-border py-3 focus-within:bg-list-hover hover:bg-list-hover',
           adaptive ? '@[600px]/block:py-2' : 'md:py-2',
+          selection?.isSelected(a.id) && 'bg-list-hover',
           completion && 'activity-completing',
           reopening && 'activity-reopening',
           completion?.phase === 'leaving' && 'activity-leaving',
@@ -239,7 +244,17 @@ export function ActivityList({
             adaptive ? '@max-[600px]/block:self-start' : 'max-md:self-start',
           )}
         >
-          {isRecord ? (
+          {/* Com a seleção aberta no cabeçalho, a caixa fica no lugar do círculo de concluir. */}
+          {selection?.active ? (
+            <span className="inline-flex size-7 items-center justify-center">
+              <Checkbox
+                aria-label={`Selecionar ${a.title}`}
+                checked={selection.isSelected(a.id)}
+                disabled={selection.busy || !!completion}
+                onCheckedChange={(checked) => selection.toggle([a.id], checked === true)}
+              />
+            </span>
+          ) : isRecord ? (
             <span className="inline-flex size-7 items-center justify-center text-muted-foreground">
               <Icon name="file-alt" size="md" aria-hidden />
             </span>
@@ -355,7 +370,8 @@ export function ActivityList({
             </div>
           )}
           {/* Envolvido e responsável no grupo sobreposto do design system; com uma pessoa só, o mesmo grupo (mesmo visual). */}
-          <AvatarStack>
+          {/* Nas listas de atividades, avatares de 32 px num cinza mais claro que o das outras listas. */}
+          <AvatarStack className="**:data-[slot=avatar]:size-8 **:data-[slot=avatar-fallback]:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--background))] **:data-[slot=avatar-fallback]:text-secondary-foreground">
             {participants.slice(0, 1).map((id) => (
               <Avatar key={id} name={name(id)} me={id === me.user.id} />
             ))}
@@ -371,11 +387,20 @@ export function ActivityList({
   return (
     <ul className={cn('list-frame m-0 list-none p-0', embedded && 'list-frame--embedded')}>
       {header && (
-        <li aria-hidden className={cn(grid, 'activity-list-head max-md:hidden')}>
-          <span className="w-5" />
+        <li
+          aria-hidden={!selection || undefined}
+          className={cn(grid, 'activity-list-head', !selection && headHidden)}
+        >
+          {selection ? (
+            <span className="-ml-1.5 inline-flex size-7 items-center justify-center">
+              <SelectionHeaderCheckbox items={items} />
+            </span>
+          ) : (
+            <span className="w-5" />
+          )}
           <span>Atividade</span>
-          <span>Data</span>
-          <span className="text-right">Responsáveis</span>
+          <span className={headHidden}>Data</span>
+          <span className={cn('text-right', headHidden)}>Responsáveis</span>
         </li>
       )}
       {items.map(row)}

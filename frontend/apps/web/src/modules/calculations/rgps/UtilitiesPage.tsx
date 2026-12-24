@@ -55,9 +55,11 @@ import {
   type TcPeriod,
 } from '@orvya/shared/calc/rgps/simulators';
 import { isValidLocalDate } from '@orvya/shared/calc/engine/local-date';
+import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { brl, todayIso, useRgpsIntegration, ymBR } from './api';
+import { TimeSumHelp } from './TimeSumHelp';
 
 type Tool = 'tempo-especial' | 'calculadoras' | 'simuladores' | 'segmentador' | 'extrator';
 
@@ -100,10 +102,13 @@ export default function UtilitiesPage() {
       <div className="stack mt-5">
         {tool === 'tempo-especial' && <SpecialTime />}
         {tool === 'calculadoras' && (
-          <div className="grid gap-5 xl:grid-cols-2">
+          // A soma de tempo tem a largura da calculadora; ao lado, o conversor e, abaixo dele, a prescrição (24/12/2026).
+          <div className="grid gap-5 xl:grid-cols-[20.5rem_minmax(0,1fr)] xl:items-start">
             <TimeSum />
-            <Converter />
-            <PrescriptionInterval />
+            <div className="grid min-w-0 gap-5">
+              <Converter />
+              <PrescriptionInterval />
+            </div>
           </div>
         )}
         {tool === 'simuladores' && (
@@ -364,6 +369,9 @@ const KEYS = [
   '=',
 ] as const;
 
+/** Unidades do teclado, por extenso. */
+const UNIT_NAMES = { a: 'anos', m: 'meses', d: 'dias' } as const;
+
 function TimeSum() {
   const [expr, setExpr] = useState('');
   const [history, setHistory] = useState<{ expr: string; result: string; days: number }[]>([]);
@@ -422,11 +430,17 @@ function TimeSum() {
   const live = parsed?.ok ? parsed.days : (history[0]?.days ?? 0);
   return (
     <Card
-      title="Soma de tempo"
+      title={
+        <>
+          Soma de tempo
+          <TimeSumHelp />
+        </>
+      }
       meta="Ex.: 3a 5m 3d ou 01/03/1990 a 01/04/1990. Ano de 360 dias e mês de 30 (DIAS360)."
+      wrapperClassName="w-full max-xl:max-w-[20.5rem]"
     >
-      {/* Largura da calculadora da Fábrica: com 5 colunas, cada botão fica em ~70×36 px (2:1). */}
-      <div className="max-w-sm space-y-3">
+      {/* A calculadora preenche o bloco: com 5 colunas, os botões têm ~50×44 px; o "C" ocupa dois. */}
+      <div className="space-y-3">
         <Field label="Expressão" htmlFor="rgps-soma" error={error || undefined}>
           <TextInput
             id="rgps-soma"
@@ -459,23 +473,30 @@ function TimeSum() {
               variant={
                 k === '=' || k === '+' || k === '−' ? 'default' : k === 'C' ? 'destructive' : 'outline'
               }
-              className={k === 'C' ? 'col-span-2' : undefined}
+              className={cn(
+                'w-full min-w-0 border-0! p-0! text-base!',
+                k === 'C' ? 'col-span-2 h-full!' : 'h-11!',
+              )}
               aria-label={
                 k === 'C'
                   ? 'Limpar memória'
                   : k === '±'
                     ? 'Inverter o sinal do último termo'
-                    : k === 'a'
-                      ? 'anos'
-                      : k === 'm'
-                        ? 'meses'
-                        : k === 'd'
-                          ? 'dias'
-                          : k
+                    : k === 'a' || k === 'm' || k === 'd'
+                      ? UNIT_NAMES[k]
+                      : k
               }
               onClick={() => press(k)}
             >
-              {k}
+              {k === 'a' || k === 'm' || k === 'd' ? (
+                // A unidade por extenso embaixo da letra (24/12/2026, pedido do dono).
+                <span className="flex flex-col items-center gap-0.5 leading-none">
+                  <span className="text-base leading-none">{k}</span>
+                  <span className="text-[10px] leading-none text-muted-foreground">{UNIT_NAMES[k]}</span>
+                </span>
+              ) : (
+                k
+              )}
             </Button>
           ))}
         </div>
@@ -636,7 +657,6 @@ function PrescriptionInterval() {
     <Card
       title="Prescrição e intervalo"
       meta="Não calcula valores, decadência nem prescrição do fundo de direito."
-      wrapperClassName="xl:col-span-2"
     >
       <div className="space-y-4">
         <Segmented

@@ -224,12 +224,6 @@
     align-items: center;
     align-content: center;
   }
-  /* A barra ocupa espaço gradualmente e empurra a lista, inclusive quando as ações quebram linha. */
-  .bulk-bar-reveal {
-    display: grid;
-    grid-template-rows: 1fr;
-    animation: bulk-bar-reveal 300ms cubic-bezier(0.2, 0, 0, 1) both;
-  }
   /* Ações de linha de todas as listas (concluir, responsável, reagendar, editar, "Mais ações"): redondas, sem fundo em
      repouso e com o hover num cinza mais escuro que o da linha, para se destacarem nela. O `!important` em camada vence o
      dos botões só de ícone, no fim do arquivo, que está fora das camadas. */
@@ -237,13 +231,8 @@
   [data-row-action] {
     --action-hover: color-mix(in oklch, var(--secondary), var(--ink-neutral) 16%);
   }
-  :is([data-row-action], .list-actions [data-size^='icon']):not(
-    [data-variant='default'],
-    [data-variant='destructive'],
-    [data-variant='icon-link'],
-    [data-round-action]
-  ) {
-    border-radius: var(--identity-radius-control) !important;
+  :is([data-row-action], .list-actions [data-size^='icon']) {
+    border-radius: 9999px !important;
   }
   :is([data-row-action], .list-actions [data-size^='icon']):not(
       [data-variant='default'],
@@ -398,17 +387,6 @@
     .grid-2 {
       grid-template-columns: 1fr;
     }
-  }
-}
-
-@keyframes bulk-bar-reveal {
-  from {
-    grid-template-rows: 0fr;
-    opacity: 0;
-  }
-  to {
-    grid-template-rows: 1fr;
-    opacity: 1;
   }
 }
 
@@ -1363,7 +1341,7 @@ body:has(
 /* Botões só de ícone (05/12/2026): todos no cinza claro do botão secundário, com o hover um pouco mais escuro e o mesmo
    raio dos controles — inclusive os de ação das listagens, os do cabeçalho e os que abrem menu. Ficam de fora o primário,
    o destrutivo, o ícone-link (`icon-link`) os dias e setas dos calendários (seletores de data)
-   os botões de fechar (`.close-button`, o X dos modais, igual ao botão do WhatsApp do lembrete) e os marcados com
+   os botões do cabeçalho dos modais (`modal-header-actions` e `.close-button`, o X; regra logo abaixo) e os marcados com
    `.no-fill` (o número do dia no calendário mensal da Agenda, o círculo de concluir das listagens de atividades, a seta
    dos cartões de contato, as setas da paginação e o copiar e refazer das respostas do Assistente). Os que abrem menu chegam com `data-slot` do gatilho do Radix (`dropdown-menu-trigger`), que substitui o do botão. */
 :is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
@@ -1372,6 +1350,7 @@ body:has(
     [data-size='icon-lg']
   ):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(
     [data-slot='calendar'] *,
+    [data-slot='modal-header-actions'] *,
     .close-button,
     .no-fill
   ) {
@@ -1385,11 +1364,38 @@ body:has(
     [data-size='icon-lg']
   ):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(
     [data-slot='calendar'] *,
+    [data-slot='modal-header-actions'] *,
     .close-button,
     .no-fill
   ):is(:hover:not(:disabled, [aria-disabled='true']), [aria-expanded='true']) {
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%) !important;
   color: var(--foreground);
+}
+/* Botões só de ícone do cabeçalho dos modais e das gavetas (24/12/2026, pedido do dono; antes, com fundo cinza): sem fundo
+   em nenhum estado, com o ícone de 28 px, que escurece no hover. O X sobre a imagem do modal sem cabeçalho fica como está. */
+:is([data-slot='modal-header-actions'] [data-size^='icon'], .close-button):not(
+    [data-variant='default'],
+    [data-variant='destructive']
+  ) {
+  background-color: transparent !important;
+  color: var(--muted-foreground);
+}
+:is([data-slot='modal-header-actions'] [data-size^='icon'], .close-button):not(
+    [data-variant='default'],
+    [data-variant='destructive']
+  ):is(:hover:not(:disabled, [aria-disabled='true']), :active, [aria-expanded='true']) {
+  background-color: transparent !important;
+  color: var(--foreground);
+}
+:is([data-slot='modal-header-actions'] [data-size^='icon'], .close-button) {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+:is([data-slot='modal-header-actions'] [data-size^='icon'], .close-button) > .app-icon {
+  --icon-size: 28px;
+  width: 28px;
+  height: 28px;
 }
 /* No cabeçalho do app e nas setas de período e de calendário, os botões só de ícone ficam sem fundo em repouso; o cinza aparece só no hover e com o menu aberto. */
 :is([data-app-header], [data-slot='period-nav'], .rdp-nav)

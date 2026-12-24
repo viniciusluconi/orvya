@@ -33,7 +33,7 @@ const TABS: { key: SearchType; label: string; icon: ReactNode }[] = [
   { key: 'case', label: 'Extrajudiciais', icon: <Icon name="briefcase" /> },
   { key: 'appeal', label: 'Recursos', icon: <Icon name="layer-group" /> },
   { key: 'incident', label: 'Desdobramentos', icon: <Icon name="sitemap" /> },
-  { key: 'consultation', label: 'Atendimentos', icon: <Icon name="user-sound" /> },
+  { key: 'consultation', label: 'Atendimentos', icon: <Icon name="user-calendar" /> },
   { key: 'contact', label: 'Contatos', icon: <Icon name="user" /> },
 ];
 const TONE: Partial<Record<SearchResult['type'], BadgeTone>> = {

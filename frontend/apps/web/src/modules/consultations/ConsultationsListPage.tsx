@@ -41,7 +41,7 @@ import { useTagPrompt } from '../tags/useTagPrompt';
 import { titleCell } from '@/modules/matters/styles';
 
 import { AddButton } from '@/components/AddButton';
-import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { ListPageActions } from '@/modules/views/ListPageActions';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
@@ -344,8 +344,7 @@ export default function ConsultationsListPage() {
                 Limpar filtros
               </Button>
             )}
-            <SavedViewTabs
-              inline
+            <ListPageActions
               // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
               primaryAction={<AddButton label="Adicionar atendimento" onClick={add} />}
               extraActions={
@@ -360,14 +359,7 @@ export default function ConsultationsListPage() {
                   ]}
                 />
               }
-              module="CONSULTATIONS"
-              keys={CONSULTATION_VIEW_KEYS}
-              pageKey="consultations.page"
               columns={CONSULTATION_COLUMNS}
-              defaults={[
-                { id: 'all', label: 'Todos os atendimentos', params: {} },
-                { id: 'mine', label: 'Meus atendimentos', params: { mine: 'true' } },
-              ]}
             />
           </>
         }

@@ -52,11 +52,11 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
-import { useMe, usePerms } from '@/lib/auth';
+import { usePerms } from '@/lib/auth';
 import { MatterSides, MonitorIcon, useJobPolling } from './components';
 import { jobSummary, jobToastId, type JobMessages } from '@/lib/backgroundJobs';
 import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types';
-import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { ListPageActions } from '@/modules/views/ListPageActions';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { filterChips, titleCell } from './styles';
@@ -387,8 +387,6 @@ const bulkJobMessages = (action: MatterBulkAction, count: number): JobMessages =
   };
 };
 
-/** Parâmetros da URL que as visões salvas guardam (filtros, busca e ordenação). */
-const MATTER_VIEW_KEYS = ['filters', 'q', 'sort', 'clientId'];
 /** Colunas que a visão pode esconder (o processo fica sempre). */
 const MATTER_COLUMNS = [
   { key: 'action', label: 'Classe / Assunto' },
@@ -404,7 +402,6 @@ export default function MattersListPage() {
   const perms = usePerms();
   const [sp, setSp] = useSearchParams();
   const { members, name: memberName } = useMembers();
-  const me = useMe();
   const { hidden } = useHiddenColumns();
   const filters = useMemo<MatterFilters>(() => {
     try {
@@ -944,8 +941,7 @@ export default function MattersListPage() {
                     },
                   }))}
                 />
-                <SavedViewTabs
-                  inline
+                <ListPageActions
                   // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
                   primaryAction={
                     <Dropdown
@@ -966,25 +962,7 @@ export default function MattersListPage() {
                       ]}
                     />
                   }
-                  module="MATTERS"
-                  keys={MATTER_VIEW_KEYS}
-                  pageKey="matters.page"
                   columns={MATTER_COLUMNS}
-                  defaults={[
-                    { id: 'all', label: 'Todos os processos', params: {} },
-                    {
-                      id: 'mine',
-                      label: 'Meus processos',
-                      params: {
-                        filters: JSON.stringify({ ...DEFAULT_FILTERS, responsibleIds: [me.user?.id ?? ''] }),
-                      },
-                    },
-                    {
-                      id: 'unassigned',
-                      label: 'Sem responsável',
-                      params: { filters: JSON.stringify({ ...DEFAULT_FILTERS, unassigned: true }) },
-                    },
-                  ]}
                 />
               </>
             }

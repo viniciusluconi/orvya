@@ -7,7 +7,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useDebounced } from '@/lib/useDebounced';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { SavedViewTabs } from '@/modules/views/SavedViewTabs';
+import { ListPageActions } from '@/modules/views/ListPageActions';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -71,8 +71,6 @@ const BATCH_RUNNING: Record<ContactBatchInput['action'], (n: number) => string> 
 };
 
 /** Filtros da lista num único botão (`FilterButton`), como em Processos: um painel com as seções, aplicadas juntas. */
-/** Parâmetros da URL que as visões salvas guardam (filtros e busca). */
-const CONTACT_VIEW_KEYS = ['q', 'isClient', 'notifications', 'notificationType', 'tagIds', 'mine'];
 /** Colunas que a visão pode esconder (o nome fica sempre). */
 const CONTACT_COLUMNS = [
   { key: 'kind', label: 'Tipo' },
@@ -329,8 +327,7 @@ export default function ContactsListPage() {
             Limpar filtros
           </Button>
         )}
-        <SavedViewTabs
-          inline
+        <ListPageActions
           // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
           primaryAction={
             <Dropdown
@@ -376,14 +373,7 @@ export default function ContactsListPage() {
               ]}
             />
           }
-          module="CONTACTS"
-          keys={CONTACT_VIEW_KEYS}
-          pageKey="contacts.page"
           columns={CONTACT_COLUMNS}
-          defaults={[
-            { id: 'all', label: 'Todos os contatos', params: {} },
-            { id: 'mine', label: 'Meus contatos', params: { mine: 'true' } },
-          ]}
         />
       </div>
       <FilterChips

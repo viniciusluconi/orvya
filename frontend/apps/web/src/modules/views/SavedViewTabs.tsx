@@ -18,7 +18,7 @@ import { useListViews, type DefaultView } from './useListViews';
 const ALL_ICON: Record<ViewModule, IconName> = {
   CONTACTS: 'address-book',
   MATTERS: 'folder',
-  CONSULTATIONS: 'user-sound',
+  CONSULTATIONS: 'user-calendar',
   TASKS: 'tasks',
   CHARGES: 'hand-holding-usd',
 };

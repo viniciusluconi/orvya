@@ -22,7 +22,8 @@
   /* Bordas e transparências do Chatwoot, derivadas da cor do texto para valer nos dois temas. */
   --cw-weak: color-mix(in srgb, var(--foreground) 9%, var(--background));
   --cw-strong: color-mix(in srgb, var(--foreground) 16%, var(--background));
-  --cw-field-bg: color-mix(in srgb, var(--foreground) 4%, transparent);
+  /* Campos sem o fundo cinza (24/12/2026, pedido do dono; antes, 4% da cor do texto): o da página, igual em repouso e no foco. */
+  --cw-field-bg: var(--background);
   --cw-alpha-2: color-mix(in srgb, var(--foreground) 6%, transparent);
   --cw-button-hover: color-mix(in srgb, var(--foreground) 5%, var(--card));
 
@@ -91,6 +92,13 @@
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
+/* Só nos modais, gavetas e confirmações (24/12/2026, pedido do dono): os botões cinza ficam sem fundo, com a borda no cinza
+   que era o do fundo; esse cinza volta como fundo no hover. */
+:is([data-slot='dialog-content'], [data-slot='drawer-content'], [data-slot='alert-dialog-content']) {
+  --modal-secondary-border: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+  --modal-secondary-bg: transparent;
+  --modal-secondary-hover: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+}
 /* Ações secundárias desses grupos ("Cancelar", "Fechar"): o "faded slate" do Chatwoot, cinza translúcido sem borda. */
 :is(
     :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
@@ -103,8 +111,8 @@
     [data-variant='filter'],
     [data-variant='cancel']
   ):not([data-size^='icon'], [data-size='inline']) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+  border-color: var(--modal-secondary-border, transparent);
+  background: var(--modal-secondary-bg, color-mix(in srgb, var(--muted-foreground) 12%, transparent));
   color: var(--foreground);
   box-shadow: none;
 }
@@ -122,7 +130,7 @@
     :disabled,
     [aria-disabled='true']
   ) {
-  background: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
+  background: var(--modal-secondary-hover, color-mix(in srgb, var(--muted-foreground) 22%, transparent));
   color: var(--foreground);
 }
 
@@ -163,6 +171,14 @@
 [data-field-frame] :is([data-slot='input-group-control'], input, textarea) {
   background-color: transparent;
 }
+/* Nem foco próprio: a linha e o anel ficam só na moldura de fora (ex.: as observações da atividade). O atributo repetido vence
+   a regra do campo ativo, porque o controle de dentro também pode ter `data-field-frame`. */
+[data-field-frame][data-field-frame]
+  :is(input:not([type='checkbox'], [type='radio']), textarea, [contenteditable='true']):is(:focus, :focus-visible) {
+  background-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
 /* Com a busca aberta, o editor cobre o gatilho e o fundo do campo é translúcido: o gatilho some para o texto selecionado não
    aparecer por baixo do que se digita (05/12/2026). */
 [data-field-picker][aria-hidden='true'] {
@@ -187,7 +203,7 @@
   color: var(--muted-foreground);
 }
 /* Pesquisa do cabeçalho (`outline`): a barra fica branca em todos os estados, como a da Central de Ajuda — só a borda a
-   marca. O fundo de 4 % que os campos recebem acima deixava a barra cinza sobre o cabeçalho branco (09/12/2026). */
+   marca. */
 [data-slot='search-box'][data-appearance='outline'] [data-field-frame] {
   background-color: var(--identity-primary-foreground);
 }
@@ -239,12 +255,13 @@
 
 /* ---- Selos (etiquetas): a etiqueta do Chatwoot (Label) — texto sem caixa alta, cantos de 6 px, fundo levemente tingido e contorno fino no tom do selo. A cor vem do próprio selo
    (currentColor): o vermelho dos avisos e o cinza dos neutros continuam. Os selos de fundo sólido
-   (o `cn` troca o bg-transparent da base, como o "99+" do menu) mantêm o fundo e só perdem a caixa alta. ---- */
+   (o `cn` troca o bg-transparent da base, como o "99+" do menu) mantêm o fundo e só perdem a caixa alta.
+   Com `badge-plain` (os campos do modal da atividade, como a data), o selo é só texto, sem fundo. ---- */
 [data-slot='badge'] {
   text-transform: none;
   letter-spacing: 0;
 }
-[data-slot='badge'][class*='bg-transparent'] {
+[data-slot='badge'][class*='bg-transparent']:not(:where(.badge-plain)) {
   border-radius: var(--identity-radius-control);
   background-color: color-mix(in srgb, currentColor 8%, transparent);
   outline-color: color-mix(in srgb, currentColor 18%, transparent);
@@ -252,7 +269,7 @@
 /* Neutros (secundário, contorno e fantasma) e os azuis (`default`: "Em dia", "Cliente"…, 23/12/2026, pedido do dono): o mesmo
    cinza dos filtros aplicados, com o texto na cor do texto. O azul fica só no selo clicável que está escolhido (período do
    filtro de Processos). */
-[data-slot='badge'][class*='bg-transparent']:is(
+[data-slot='badge'][class*='bg-transparent']:not(:where(.badge-plain)):is(
     [data-variant='default']:not([aria-pressed='true']),
     [data-variant='secondary'],
     [data-variant='outline'],

@@ -35,8 +35,8 @@ it('mantém a proporção 3:2 nos tamanhos do estado vazio e usa o genérico qua
     </>,
   );
   const [full, compact, alias] = Array.from(container.querySelectorAll('svg.ill-art'));
-  expect([full.getAttribute('width'), full.getAttribute('height')]).toEqual(['240', '160']);
-  expect([compact.getAttribute('width'), compact.getAttribute('height')]).toEqual(['120', '80']);
+  expect([full.getAttribute('width'), full.getAttribute('height')]).toEqual(['132', '88']);
+  expect([compact.getAttribute('width'), compact.getAttribute('height')]).toEqual(['96', '64']);
   expect([full, compact, alias].map((svg) => svg.getAttribute('data-illustration'))).toEqual([
     'empty',
     'empty',

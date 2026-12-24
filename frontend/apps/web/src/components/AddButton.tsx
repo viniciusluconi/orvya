@@ -27,44 +27,26 @@ export const AddButton = forwardRef<
 /**
  * Ação principal do cabeçalho das páginas, como o "Adicionar contatos" do HubSpot: pílula no fundo primário com o nome da
  * ação (`label` ou `text`, ex.: "Adicionar contato"), sem o "+" e, quando abre um menu, com a seta para baixo depois do
- * texto (17/12/2026, pedido do dono; antes, "+" na frente em todas). `withText` mostra só o texto e a seta (o
- * "Adicionar" do cabeçalho do app, que não é de uma página).
+ * texto (17/12/2026, pedido do dono; antes, "+" na frente em todas).
  */
 export const AddActionButton = forwardRef<
   HTMLButtonElement,
-  Omit<ButtonProps, 'icon' | 'iconRight' | 'children'> & { text: string; label?: string; withText?: boolean }
->(function AddActionButton({ text, label, withText, size, title, ...props }, ref) {
-  if (!withText) {
-    const name = label ?? text;
-    return (
-      <Button
-        ref={ref}
-        title={title ?? name}
-        size={size === 'xs' || size === 'icon-xs' ? 'xs' : size === 'lg' || size === 'icon-lg' ? 'lg' : 'sm'}
-        data-add-action=""
-        // Seta de 16 px só quando o botão abre um menu; as ações diretas (formulário, cadastro) ficam só com o texto.
-        iconRight={
-          props['aria-haspopup'] ? <Icon name="angle-down" aria-hidden className="size-4!" /> : undefined
-        }
-        {...props}
-      >
-        {name}
-      </Button>
-    );
-  }
+  Omit<ButtonProps, 'icon' | 'iconRight' | 'children'> & { text: string; label?: string }
+>(function AddActionButton({ text, label, size, title, ...props }, ref) {
+  const name = label ?? text;
   return (
     <Button
       ref={ref}
-      aria-label={label}
-      title={title}
-      size={size}
-      // Seta de 16 px (cerca de 10 px de desenho), a mesma do botão do perfil no cabeçalho (desde 26/11/2026).
+      title={title ?? name}
+      size={size === 'xs' || size === 'icon-xs' ? 'xs' : size === 'lg' || size === 'icon-lg' ? 'lg' : 'sm'}
+      data-add-action=""
+      // Seta de 16 px só quando o botão abre um menu; as ações diretas (formulário, cadastro) ficam só com o texto.
       iconRight={
         props['aria-haspopup'] ? <Icon name="angle-down" aria-hidden className="size-4!" /> : undefined
       }
       {...props}
     >
-      {text}
+      {name}
     </Button>
   );
 });

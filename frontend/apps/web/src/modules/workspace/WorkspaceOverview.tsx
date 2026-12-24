@@ -126,7 +126,8 @@ function StartRun({ scope, count }: { scope: RunScope; count?: number }) {
     <Button
       variant="icon-link"
       size="icon-xs"
-      className="size-6 shrink-0 [&_:is(svg,[data-symbol])]:size-4"
+      // Triângulo cheio de 12 px na cor do texto (24/12/2026, pedido do dono; antes, contorno azul de 16 px).
+      className="size-6 shrink-0 text-foreground! hover:opacity-70 [&_:is(svg,[data-symbol])]:size-3! [&_[data-symbol=play]>svg]:fill-current"
       loading={busy}
       icon={<Icon name="play" aria-hidden />}
       title={scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas'}

@@ -773,10 +773,11 @@ export function EmptyState({
   return (
     <Empty>
       <EmptyHeader className="max-w-[var(--size-empty-copy-w)]">
-        {/* Grade de 3:2 da identidade: 240×160 nas páginas e 120×80 no modo compacto (abas, cartões e listas). */}
+        {/* Grade de 3:2 da identidade: 132×88 nas páginas e 96×64 no modo compacto (abas, cartões e listas), desde
+            24/12/2026; antes, 240×160 e 120×80. */}
         {!hideIllustration && (
           <EmptyMedia>
-            <Illustration name={illustration ?? 'empty'} size={compact ? 80 : 160} />
+            <Illustration name={illustration ?? 'empty'} size={compact ? 64 : 88} />
           </EmptyMedia>
         )}
         {level === 1 ? (

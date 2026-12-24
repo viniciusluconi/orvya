@@ -244,7 +244,7 @@ export default function ContactDetailPage() {
           {
             key: 'consultations',
             label: 'Atendimentos',
-            icon: <Icon name="user-sound" />,
+            icon: <Icon name="user-calendar" />,
             count: count(sm?.counts.consultations),
           },
           {

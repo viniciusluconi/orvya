@@ -96,7 +96,7 @@ function DialogContent({
             className={cn(closeButtonClass, 'absolute top-[12px] right-[12px]')}
             size="icon-sm"
           >
-            <XIcon className="size-[22px]!" />
+            <XIcon className="size-7!" />
             <span className="sr-only">Fechar</span>
           </Button>
         </DialogPrimitive.Close>

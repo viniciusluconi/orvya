@@ -13,7 +13,7 @@ vi.mock('@/lib/auth', () => ({
   usePerms: () => ({ readOnly: false, can: () => true, feature: () => true, canCreateActivity: () => true }),
 }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
-vi.mock('@/modules/views/SavedViewTabs', () => ({ SavedViewTabs: () => null }));
+vi.mock('@/modules/views/ListPageActions', () => ({ ListPageActions: () => null }));
 
 const clients: QueryClient[] = [];
 afterEach(() => {

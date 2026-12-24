@@ -1,17 +1,22 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HEADER_ICON_BUTTON, HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from './headerIconButton';
-import {
-  CaptainAssistantProvider,
-  CaptainSideDock,
-} from '@/modules/captain/assistant/CaptainAssistant';
+import { CaptainAssistantProvider, CaptainSideDock } from '@/modules/captain/assistant/CaptainAssistant';
 import { CaptainCreditsBadge } from '@/modules/captain/CaptainCreditsBadge';
-import { AddActionButton } from '@/components/AddButton';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
 import { supportChat, useSupportChat, useSupportChatState } from '@/lib/supportChat';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon,
@@ -24,6 +29,7 @@ import {
   SupportIcon,
   LogOutIcon,
   MessagesSquare,
+  PlusIcon,
   ShieldIcon,
   UserIcon,
 } from '@orvya/ui/icons';
@@ -224,6 +230,12 @@ function MainNavigation() {
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
     { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
+    // De volta ao menu, logo abaixo de Processos (24/12/2026, pedido do dono).
+    {
+      to: '/app/consultations',
+      label: 'Atendimentos',
+      icon: <Icon name={APP_NAV_ICONS.consultations} />,
+    },
     {
       to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries',
       label: 'Financeiro',
@@ -476,6 +488,21 @@ function Header() {
       </div>
       {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficeNotices), com o lembrete da OAB por cima. */}
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            {/* "Adicionar" do cabeçalho: só o "+", no mesmo botão do sino, com o ícone de 27 px e sempre o primeiro da fileira (24/12/2026, pedido do dono; antes, o botão primário
+                com texto e seta). Some no celular, onde as ações ficam no menu. */}
+            <IconButton
+              label="Adicionar"
+              title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'}
+              className={cn(HEADER_ICON_BUTTON, '[&_:is(svg,[data-symbol])]:size-[27px]!')}
+              disabled={perms.readOnly}
+            >
+              <PlusIcon />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">{addItems}</DropdownMenuContent>
+        </DropdownMenu>
         {/* No celular a pesquisa é só um botão: os créditos ficam antes dele. */}
         <div className="flex md:hidden">
           <CaptainCreditsBadge />
@@ -505,7 +532,7 @@ function Header() {
           // vermelho, 14 × 15 px, até 99+) no canto do botão; o total também fica no nome acessível.
           // Sino com 18 px de desenho (caixa de 22,5 px), como no desenho do dono de 25/11/2026.
           className={cn(
-            'relative',
+            'relative mr-2',
             HEADER_ICON_BUTTON,
             HEADER_ICON_GLYPH,
             notificationsOpen && 'bg-action-hover',
@@ -523,21 +550,6 @@ function Header() {
             </span>
           )}
         </IconButton>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            {/* Ação principal do cabeçalho: o botão primário "Adicionar" com a seta do menu, o mesmo das páginas (AddActionButton,
-                38 px, azul, texto de 12 px em caixa alta), a 8 px do sino e a 12 px da pessoa (desde 25/11/2026). Some no celular,
-                onde as ações ficam no menu. */}
-            <AddActionButton
-              withText
-              text="Adicionar"
-              className="mr-3 ml-2 max-md:hidden"
-              title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
-              disabled={perms.readOnly}
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">{addItems}</DropdownMenuContent>
-        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             {/* Nome completo visível ao lado da foto e vindo do conteúdo, sem aria-label (WCAG 2.5.3); as iniciais são só decorativas. */}
@@ -705,41 +717,44 @@ export function AppShell() {
     <ShellProvider headerHeight="var(--size-header-h)" topOffset={notice.height}>
       <CompletionPromptProvider>
         <CaptainAssistantProvider>
-        <a className="skip-link" href="#conteudo">
-          Pular para o conteúdo
-        </a>
-        {notice.banner}
-        <Header />
-        {/* `data-shell-row`: com o Assistente acoplado (CaptainSideDock), a página vira um cartão com a mesma margem do chat
+          <a className="skip-link" href="#conteudo">
+            Pular para o conteúdo
+          </a>
+          {notice.banner}
+          <Header />
+          {/* `data-shell-row`: com o Assistente acoplado (CaptainSideDock), a página vira um cartão com a mesma margem do chat
             (styles/captain-assistant.css). */}
-        <div data-shell-row="" className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
-          <MainNavigation />
-          <CaptainSideDock />
-          {/* Página de altura total (`data-full-bleed`, ex.: o chat do Assistente): sem o espaçamento das demais. */}
-          <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0">
-            <div className="flex min-w-0 flex-1 flex-col">
-              <TopBanners />
-              <NavigationBreadcrumb />
-              <div
-                data-page-content
-                className="has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"
-              >
-                <RecoveryBoundary>
-                  <Suspense fallback={<PageLoading />}>
-                    <Outlet />
-                  </Suspense>
-                </RecoveryBoundary>
+          <div
+            data-shell-row=""
+            className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]"
+          >
+            <MainNavigation />
+            <CaptainSideDock />
+            {/* Página de altura total (`data-full-bleed`, ex.: o chat do Assistente): sem o espaçamento das demais. */}
+            <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <TopBanners />
+                <NavigationBreadcrumb />
+                <div
+                  data-page-content
+                  className="has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"
+                >
+                  <RecoveryBoundary>
+                    <Suspense fallback={<PageLoading />}>
+                      <Outlet />
+                    </Suspense>
+                  </RecoveryBoundary>
+                </div>
               </div>
-            </div>
-          </SidebarInset>
-        </div>
-        <BackgroundJobsHost />
-        <Suspense fallback={null}>
-          <ActivityOverlayHost />
-          <EntryOverlayHost />
-          <WelcomeOabHost />
-          <PhoneHost />
-        </Suspense>
+            </SidebarInset>
+          </div>
+          <BackgroundJobsHost />
+          <Suspense fallback={null}>
+            <ActivityOverlayHost />
+            <EntryOverlayHost />
+            <WelcomeOabHost />
+            <PhoneHost />
+          </Suspense>
         </CaptainAssistantProvider>
       </CompletionPromptProvider>
     </ShellProvider>

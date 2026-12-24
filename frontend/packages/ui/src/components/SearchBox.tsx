@@ -124,7 +124,14 @@ export function SearchBox({
       >
         {/* Espaços iguais em todas as buscas (páginas, cabeçalho e Área de trabalho, desde 28/11/2026): 12 px da borda até
             a lupa e 10 px (o padding do campo) da lupa até o texto. */}
-        <InputGroupAddon className={appearance === 'outline' ? 'pl-3 text-(--identity-search-icon)' : 'pl-3'}>
+        <InputGroupAddon
+          className={
+            appearance === 'outline'
+              ? 'pl-3 text-(--identity-search-icon)'
+              : // Nas páginas, lupa de 14 px (24/12/2026, pedido do dono); no cabeçalho, 16 px.
+                'pl-3 [&_[data-slot=icon]:is([data-symbol=search],[data-symbol=search-field])]:size-3.5!'
+          }
+        >
           <SearchFieldIcon className="size-(--icon-md)!" aria-hidden />
         </InputGroupAddon>
         <InputGroupInput
