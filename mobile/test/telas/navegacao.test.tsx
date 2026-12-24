@@ -220,6 +220,15 @@ describe('menu lateral', () => {
   });
 });
 
+test('o formulário não tem botão na barra: fecha arrastando e, com o VoiceOver, pelo gesto de sair', async () => {
+  await openTabs(0);
+  await testRouter.push('/contatos/novo');
+  expect(screen.queryByLabelText('Voltar')).toBeNull();
+  expect(screen.queryByText('Cancelar')).toBeNull();
+  await fireEvent(screen.getByTestId('folha'), 'accessibilityEscape');
+  expect(screen).toHavePathname('/agenda');
+});
+
 test('por cima de uma folha ou da tela inteira, a tela comum ganha o botão Fechar', async () => {
   await openTabs(0);
   await testRouter.push('/processos/p1');

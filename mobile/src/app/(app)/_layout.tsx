@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { HeaderButton, modalOptions, stackHeaderOptions } from '@/components/Header';
 import { AppBackground } from '@/features/notificacoes/AppBackground';
 import { useMe } from '@/lib/auth';
@@ -36,12 +37,19 @@ export default function AppLayout() {
           ...(isSheet(route.name) && modalOptions),
           ...(isFullScreen(route.name) && { presentation: 'fullScreenModal' }),
         })}
-        screenLayout={({ route, children }) => (
-          <>
-            {!isModal(route.name) && <CloseAboveModal route={route.key} />}
-            {children}
-          </>
-        )}
+        screenLayout={({ route, children }) =>
+          isSheet(route.name) ? (
+            // A folha não tem botão de fechar: quem usa o VoiceOver sai com o gesto dele, os dois dedos em Z.
+            <View testID="folha" style={styles.fill} onAccessibilityEscape={goBack}>
+              {children}
+            </View>
+          ) : (
+            <>
+              {!isModal(route.name) && <CloseAboveModal route={route.key} />}
+              {children}
+            </>
+          )
+        }
       >
         <Stack.Screen name="(abas)" options={{ headerShown: false, title: 'Voltar' }} />
       </Stack>
@@ -63,3 +71,5 @@ function CloseAboveModal({ route }: { route: string }) {
   if (!above) return null;
   return <Stack.Screen options={{ headerLeft: () => <HeaderButton title="Fechar" onPress={goBack} /> }} />;
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

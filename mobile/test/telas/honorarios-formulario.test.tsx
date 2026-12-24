@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { expense, honorary, MEMBERS, RECEIVED, SUCCESS } from '../dados/cobrancas';
 import { freezeToday, pick } from '../dados/financeiro';
 import { chooseFromMenus } from '../menu';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import { EditFeeScreen, NewFeeScreen } from '@/features/honorarios/FeeFormScreen';
 import * as files from '@/lib/files';
 
@@ -240,12 +240,12 @@ describe('editar', () => {
 test.each([
   ['Escritório em modo somente leitura', person({ tenant: { readOnly: true } })],
   ['Acesso restrito', person({ features: { billing: false } })],
-])('quem não pode lançar vê a explicação, com por onde sair: %s', async (reason, me) => {
+])('quem não pode lançar vê a explicação, e a folha fecha: %s', async (reason, me) => {
   await open('/honorarios/h-1/editar?tipo=honorario', { 'GET /honoraries/h-1': honorary() }, { me });
   expect(await screen.findByText(reason)).toBeTruthy();
   expect(server.sent('GET /honoraries/h-1')).toEqual([]);
   expect(screen.queryByLabelText('Salvar')).toBeNull();
-  await fireEvent.press(screen.getByText('Cancelar'));
+  await swipeDown();
   expect(screen).toHavePathname('/agenda');
 });
 

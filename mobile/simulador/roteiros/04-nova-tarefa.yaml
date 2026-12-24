@@ -34,7 +34,10 @@ name: Nova tarefa
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 12-nova-tarefa-com-teclado
-- tapOn: 'Cancelar'
+# O formulário não tem botão na barra: fecha arrastando para baixo.
+- swipe:
+    start: 50%, 12%
+    end: 50%, 90%
 - extendedWaitUntil:
     visible: 'Descartar alterações'
     timeout: 60000

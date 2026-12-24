@@ -15,7 +15,7 @@ import {
   searches,
   TEXT,
 } from '../dados/publicacoes';
-import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { act, fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import { AssignScreen } from '@/features/publicacoes/AssignScreen';
 import { PublicationsScreen } from '@/features/publicacoes/PublicationsScreen';
 import type { PublicationDetail } from '@/features/publicacoes/types';
@@ -218,7 +218,7 @@ test('sair com alterações pergunta antes', async () => {
   await ready();
   await fireEvent.press(screen.getByRole('checkbox', { name: 'Criar Prazo para réplica' }));
   const asked = answerAlert('Continuar editando');
-  await press('Cancelar');
+  await swipeDown();
   expect(asked[0]).toContain('Descartar alterações?');
   expect(screen).toHavePathname(FORM);
 });

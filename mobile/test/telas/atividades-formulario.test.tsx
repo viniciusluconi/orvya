@@ -15,9 +15,10 @@ import {
   Refusal,
   screen,
   server,
+  type ServerRequest,
+  swipeDown,
   testRouter,
   waitFor,
-  type ServerRequest,
 } from '../telas';
 
 jest.mock('@/lib/files', () => ({
@@ -220,7 +221,7 @@ describe('nova atividade', () => {
   test('o título proposto e a lista padrão entram juntos quando os dois já estão no aparelho', async () => {
     await create({ tipo: 'TASK', titulo: 'ligar para o cliente' });
     await button('Título da tarefa, obrigatório');
-    await press('Cancelar');
+    await swipeDown();
     await leftForm();
     // Na segunda abertura, títulos e listas chegam no mesmo instante.
     await testRouter.push('/atividades/nova?tipo=TASK&titulo=ligar+para+o+cliente');
@@ -457,7 +458,7 @@ describe('nova atividade', () => {
     const asked = alertAnswers('Continuar editando');
     await create({ tipo: 'TASK' });
     await fireEvent.changeText(await screen.findByLabelText('Observações'), 'Rascunho');
-    await press('Cancelar');
+    await swipeDown();
     expect(asked).toHaveLength(1);
     expect(screen).toHavePathname('/atividades/nova');
   });
@@ -726,11 +727,11 @@ describe('edição', () => {
     expect(screen.getByLabelText('Observações').props.value).toBe('Meu texto');
   });
 
-  test('atividade que não existe mais mostra o motivo, e o "Cancelar" continua no lugar', async () => {
+  test('atividade que não existe mais mostra o motivo, e a folha fecha sem perguntar', async () => {
     await start({ 'GET /activities/a1': new Refusal(404, 'NOT_FOUND', 'Atividade não encontrada.') });
     await testRouter.push('/atividades/a1/editar');
     expect(await screen.findByText('Registro não encontrado')).toBeTruthy();
-    await press('Cancelar');
+    await swipeDown();
     await leftForm();
   });
 

@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { useToday } from '@/components/Calendar';
 import { DateField, TimeField } from '@/components/DateFields';
 import { FormScreen, useForm } from '@/components/FormScreen';
-import { HeaderButton } from '@/components/Header';
 import { SkeletonCards } from '@/components/Loading';
 import { RichTextField } from '@/components/RichTextField';
 import { MenuGroup, SwitchRow } from '@/components/Row';
@@ -16,7 +15,6 @@ import { useMe, usePerms } from '@/lib/auth';
 import { unconfirmed } from '@/lib/errors';
 import { isEmptyHtml } from '@/lib/html';
 import type { CursorPage } from '@/lib/lists';
-import { goBack } from '@/lib/navigation';
 import { useRefreshAreas } from '@/lib/refresh';
 import { space } from '@/theme';
 import { movementClock, toStoredClock } from './movements';
@@ -50,12 +48,7 @@ export function MovementFormScreen() {
   const failed = overview.error ? overview : movement.error ? movement : null;
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: andamento ? 'Editar andamento' : 'Adicionar andamento',
-          headerLeft: () => <HeaderButton title="Cancelar" onPress={goBack} />,
-        }}
-      />
+      <Stack.Screen options={{ title: andamento ? 'Editar andamento' : 'Adicionar andamento' }} />
       {failed ? (
         <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
       ) : (

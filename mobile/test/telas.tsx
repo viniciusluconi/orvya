@@ -1,10 +1,11 @@
-import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import type { ComponentType } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ToastProvider } from '@/components/Toast';
 import { AuthProvider, useAuthState } from '@/lib/auth';
 import type { Me } from '@/lib/me';
+import { goBack } from '@/lib/navigation';
 import { secureStore } from '@/lib/secure-store';
 import { storage } from '@/lib/storage';
 import { server, type ServerAnswer } from './servidor';
@@ -88,6 +89,9 @@ function Wrapper({ children }: { children: React.ReactNode }) {
 }
 
 const Blank = () => <View />;
+
+/** Arrasta a folha para baixo. No iPhone, o gesto sai pela navegação, como o "voltar": é ali que a pergunta acontece. */
+export const swipeDown = () => act(async () => goBack());
 
 /**
  * Abre uma tela com o roteador, a sessão, os avisos e o cliente da API de verdade.

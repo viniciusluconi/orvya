@@ -2,14 +2,12 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { HeaderButton } from '@/components/Header';
 import { Skeleton } from '@/components/Loading';
 import { ErrorState } from '@/components/States';
 import { Page } from '@/components/Surface';
-import { goBack } from '@/lib/navigation';
 import { size, space } from '@/theme';
 
-/** Formulário que abre com dados do servidor: até eles chegarem, a folha já tem o título, o "Cancelar" e o carregando. */
+/** Formulário que abre com dados do servidor: até eles chegarem, a folha já tem o título e o carregando. */
 export function FormQuery<T>({
   title,
   query,
@@ -22,9 +20,7 @@ export function FormQuery<T>({
   if (query.data !== undefined) return children(query.data);
   return (
     <Page>
-      <Stack.Screen
-        options={{ title, headerLeft: () => <HeaderButton title="Cancelar" onPress={goBack} /> }}
-      />
+      <Stack.Screen options={{ title }} />
       {query.error ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (

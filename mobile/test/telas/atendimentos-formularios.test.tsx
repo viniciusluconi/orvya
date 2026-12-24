@@ -2,7 +2,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { Alert } from 'react-native';
 import { consultation, NOTES } from '../dados/atendimentos';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import {
   EditConsultationScreen,
   NewConsultationScreen,
@@ -28,7 +28,6 @@ describe('atendimento novo', () => {
   const open = (url = '/atendimentos/novo', answers = {}) =>
     openScreen(
       url,
-      // "Cancelar" fica na barra de navegação da pilha.
       { _layout: Stack, 'atendimentos/novo': NewConsultationScreen },
       { ...SUGGESTIONS, ...answers },
       { others: ['agenda', 'atendimentos/[id]/index'] },
@@ -117,7 +116,7 @@ describe('atendimento novo', () => {
     await screen.findByLabelText('Assunto');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await type('Assunto', 'Rascunho');
-    await press('Cancelar');
+    await swipeDown();
     expect(alert.mock.calls[0][0]).toBe('Descartar alterações?');
     expect(screen).toHavePathname('/atendimentos/novo');
   });

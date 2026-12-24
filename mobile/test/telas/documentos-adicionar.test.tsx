@@ -13,8 +13,9 @@ import {
   Refusal,
   screen,
   server,
-  waitFor,
   type ServerRequest,
+  swipeDown,
+  waitFor,
 } from '../telas';
 
 jest.mock('@/lib/files', () => ({
@@ -258,7 +259,7 @@ describe('adicionar documento', () => {
     await open();
     await choose('Arquivos', [pickedFile()]);
     const alert = answerAlert('Continuar editando');
-    await fireEvent.press(screen.getByText('Cancelar'));
+    await swipeDown();
     expect(alert.mock.lastCall?.[0]).toBe('Descartar alterações?');
     expect(screen.getByLabelText(/^contrato\.pdf/)).toBeTruthy();
   });

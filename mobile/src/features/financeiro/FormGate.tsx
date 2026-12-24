@@ -2,13 +2,11 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { HeaderButton } from '@/components/Header';
 import { SkeletonCards } from '@/components/Loading';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Page } from '@/components/Surface';
 import { READ_ONLY } from '@/features/comum/readOnly';
 import { usePerms } from '@/lib/auth';
-import { goBack } from '@/lib/navigation';
 import { space } from '@/theme';
 
 interface Denial {
@@ -44,9 +42,7 @@ export function FormGate({
   const failed = missing.find((query) => query.isError);
   return (
     <Page>
-      <Stack.Screen
-        options={{ title, headerLeft: () => <HeaderButton title="Cancelar" onPress={goBack} /> }}
-      />
+      <Stack.Screen options={{ title }} />
       {denial ? (
         <EmptyState illustration="lock" {...denial} />
       ) : failed ? (

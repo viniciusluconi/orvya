@@ -16,7 +16,6 @@ import { ApiError } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { size, space } from '@/theme';
 import { Button } from './Button';
-import { HeaderButton } from './Header';
 import { Footer, FOOTER_HEIGHT } from './Screen';
 import { Banner } from './States';
 import { Page } from './Surface';
@@ -33,8 +32,8 @@ export type Submitted = boolean | (() => void);
 export type FormScrollRef = RefObject<ComponentRef<typeof KeyboardAwareScrollView> | null>;
 
 /**
- * Formulário em folha: "Cancelar" à esquerda, a ação principal fixa no fim, acima do teclado. Sair com alterações
- * pergunta antes; enquanto salva, a tela não fecha; depois de salvar, fecha sem perguntar.
+ * Formulário em folha: fecha arrastando para baixo, sem botão na barra, e a ação principal fica fixa no fim, acima do
+ * teclado. Sair com alterações pergunta antes; enquanto salva, a tela não fecha; depois de salvar, fecha sem perguntar.
  */
 export function FormScreen({
   title,
@@ -89,13 +88,7 @@ export function FormScreen({
   };
   return (
     <Page>
-      <Stack.Screen
-        options={{
-          title,
-          gestureEnabled: !submitting,
-          headerLeft: () => <HeaderButton title="Cancelar" disabled={submitting} onPress={goBack} />,
-        }}
-      />
+      <Stack.Screen options={{ title, gestureEnabled: !submitting }} />
       <KeyboardAwareScrollView
         ref={scroll}
         style={styles.fill}

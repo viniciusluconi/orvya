@@ -18,7 +18,10 @@ name: Agenda, a tela inicial
 - extendedWaitUntil:
     visible: 'Adicionar contato'
     timeout: 60000
-- tapOn: 'Cancelar'
+# O formulário não tem botão na barra: fecha arrastando para baixo.
+- swipe:
+    start: 50%, 12%
+    end: 50%, 90%
 - extendedWaitUntil:
     visible: 'Hoje, .*'
     timeout: 60000

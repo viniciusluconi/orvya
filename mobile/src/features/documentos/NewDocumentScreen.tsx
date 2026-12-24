@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, StyleSheet } from 'react-native';
 import type { IconName } from '@/components/Icon';
@@ -10,7 +10,6 @@ import { usePerms } from '@/lib/auth';
 import { pickDocuments, pickPhotos, takePhoto, type PickedFile } from '@/lib/files';
 import { haptics } from '@/lib/haptics';
 import { colors, space } from '@/theme';
-import { CancelHeader } from './CancelHeader';
 import { GenerateForm } from './GenerateForm';
 import { LinkForm } from './LinkForm';
 import { UploadForm } from './UploadForm';
@@ -79,7 +78,7 @@ export function NewDocumentScreen() {
   if (perms.readOnly)
     return (
       <ScrollScreen grouped>
-        <CancelHeader title="Adicionar documento" label="Fechar" />
+        <Stack.Screen options={{ title: 'Adicionar documento' }} />
         <EmptyState
           illustration="lock"
           title="Escritório em modo somente leitura"
@@ -92,7 +91,7 @@ export function NewDocumentScreen() {
 
   return (
     <ScrollScreen grouped gap={space.xl}>
-      <CancelHeader title="Adicionar documento" />
+      <Stack.Screen options={{ title: 'Adicionar documento' }} />
       {refused.length > 0 && (
         <Banner tone="danger" title="Nenhum arquivo foi adicionado">
           {refused.map((message) => (

@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
-import { fireEvent, openScreen, Refusal, screen, server, waitFor } from '../telas';
+import { fireEvent, openScreen, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import {
   CHARGE,
   choose,
@@ -185,8 +185,7 @@ describe('edição', () => {
     await openEdit({ ...TRANSFER, dueDate: day('2026-12-22') });
     expect(await screen.findByText('Transferências não podem ser editadas')).toBeTruthy();
     expect(screen.queryByText('Salvar')).toBeNull();
-    // A folha continua com por onde sair.
-    await fireEvent.press(screen.getByText('Cancelar'));
+    await swipeDown();
     expect(screen).toHavePathname('/agenda');
   });
 });

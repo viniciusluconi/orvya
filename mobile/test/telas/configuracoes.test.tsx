@@ -4,7 +4,7 @@ import { openBrowserAsync } from 'expo-web-browser';
 import type { ComponentType } from 'react';
 import { Linking } from 'react-native';
 import { answerAlert, OFFICE } from '../dados/configuracoes';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import { AssistantSettingsScreen } from '@/features/configuracoes/assistente/AssistantSettingsScreen';
 import { NewTeamScreen, TeamFormScreen } from '@/features/configuracoes/equipes/TeamFormScreen';
 import { TeamsScreen } from '@/features/configuracoes/equipes/TeamsScreen';
@@ -118,12 +118,12 @@ test.each([
   ['Escritório em modo somente leitura', NewTeamScreen, READ_ONLY],
   ['Escritório em modo somente leitura', NewTagScreen, READ_ONLY],
   ['Escritório em modo somente leitura', HolidayFormScreen, READ_ONLY],
-])('formulário aberto por um link diz por que não abre e tem por onde sair: %s', async (reason, Form, me) => {
+])('formulário aberto por um link diz por que não abre, e a folha fecha: %s', async (reason, Form, me) => {
   await openScreen('/tela', { _layout: Stack as ComponentType, tela: Form }, {}, { me, others: ['agenda'] });
   expect(await screen.findByText(reason)).toBeTruthy();
   expect(screen.queryByText('Salvar')).toBeNull();
   expect(server.requests).toEqual([]);
-  await press('Cancelar');
+  await swipeDown();
   expect(screen).toHavePathname('/agenda');
 });
 
@@ -340,7 +340,7 @@ describe('dados do escritório', () => {
     await screen.findByLabelText('CCM');
     await type('CCM', '1');
     const alert = answerAlert('Continuar editando');
-    await press('Cancelar');
+    await swipeDown();
     expect(alert).toHaveBeenCalledWith(
       'Descartar alterações?',
       expect.anything(),
@@ -349,7 +349,7 @@ describe('dados do escritório', () => {
     );
     expect(screen).toHavePathname('/configuracoes/escritorio/editar');
     answerAlert('Descartar alterações');
-    await press('Cancelar');
+    await swipeDown();
     await waitFor(() => expect(screen).toHavePathname('/configuracoes/escritorio'));
     expect(server.sent('PUT /office')).toEqual([]);
   });
