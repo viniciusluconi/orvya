@@ -12,6 +12,7 @@ import { TabHeader } from '@/components/Screen';
 import { useHiddenTabBar } from '@/components/TabBar';
 import { AssistantTab } from '@/features/assistente/AssistantScreen';
 import { api } from '@/lib/api';
+import { goBack } from '@/lib/navigation';
 import { secureStore } from '@/lib/secure-store';
 import { storage } from '@/lib/storage';
 import { CONFIG, messageBox, status, type } from '../dados/assistente';
@@ -21,6 +22,7 @@ jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () 
 jest.mock('@/features/notificacoes/AppBackground', () => ({ AppBackground: () => null }));
 
 const Blank = () => null;
+const Search = () => <Text onPress={goBack}>Voltar da pesquisa</Text>;
 
 /** Aba que troca a barra de abas pela própria enquanto a pessoa escolhe vários itens. */
 function Publications() {
@@ -29,18 +31,20 @@ function Publications() {
   return <Text onPress={() => setSelecting(!selecting)}>{selecting ? 'Cancelar' : 'Selecionar'}</Text>;
 }
 
-/** O cabeçalho de verdade, com o botão do menu. */
-const Home = () => <TabHeader title="Boa noite, Carla" />;
-
-/** Aba que guarda uma escolha da pessoa, como os filtros da Agenda. */
+/** A tela inicial, com o cabeçalho de verdade e uma escolha da pessoa, como os filtros da Agenda. */
 function Agenda() {
   const [filter, setFilter] = useState('todos');
-  return <Text onPress={() => setFilter('Carla')}>{`Responsável: ${filter}`}</Text>;
+  return (
+    <>
+      <TabHeader title="Título da Agenda" />
+      <Text onPress={() => setFilter('Carla')}>{`Responsável: ${filter}`}</Text>
+    </>
+  );
 }
 
 /** A barra mede a própria largura para posicionar a marca da aba. */
 const showBar = async () =>
-  fireEvent(await screen.findByLabelText(/^Início, aba/), 'layout', {
+  fireEvent(await screen.findByLabelText(/^Agenda, aba/), 'layout', {
     nativeEvent: { layout: { width: 360, height: 62, x: 0, y: 0 } },
   });
 
@@ -77,46 +81,55 @@ async function openTabs(received: number, me = ME, answers: Record<string, unkno
       '(app)/_layout': AppStack as never,
       '(app)/(abas)/_layout': AppTabs as never,
       '(app)/(abas)/agenda': Agenda,
-      '(app)/(abas)/inicio': Home,
       '(app)/(abas)/processos': Blank,
       '(app)/(abas)/publicacoes': Publications,
       '(app)/(abas)/assistente': AssistantTab,
+      '(app)/(abas)/perfil': Blank,
       '(app)/assistente/conversas': Blank,
       '(app)/(cheia)/prazos': Blank,
+      '(app)/busca': Search,
+      '(app)/configuracoes': Blank,
+      '(app)/notificacoes': Blank,
       '(app)/contatos/index': Blank,
       '(app)/contatos/(folha)/novo': Blank,
       '(app)/processos/[id]': Blank,
     },
     { initialUrl: '/' },
   );
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
 }
 
-test('o app abre no Início, e as abas têm nome e posição em português', async () => {
+test('o app abre na Agenda, e as abas têm nome e posição em português', async () => {
   await openTabs(12);
   await showBar();
-  expect(await screen.findByLabelText('Publicações, 12 a tratar, aba 4 de 4')).toBeTruthy();
+  expect(await screen.findByLabelText('Publicações, 12 a tratar, aba 3 de 4')).toBeTruthy();
   expect(screen.getByText('12')).toBeTruthy();
-  for (const name of ['Início, aba 1 de 4', 'Processos, aba 3 de 4'])
-    expect(screen.getByLabelText(name)).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText('Agenda, aba 2 de 4'));
-  expect(screen).toHavePathname('/agenda');
+  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeSelected();
+  await fireEvent.press(screen.getByLabelText('Processos, aba 2 de 4'));
+  expect(screen).toHavePathname('/processos');
   expect(server.missing).toEqual([]);
+});
+
+test('a última aba é a da pessoa', async () => {
+  await openTabs(0);
+  await showBar();
+  await fireEvent.press(screen.getByLabelText('Meu perfil, aba 4 de 4'));
+  expect(screen).toHavePathname('/perfil');
 });
 
 test('a barra de abas dá lugar à barra da seleção e volta depois', async () => {
   await openTabs(0);
   await testRouter.push('/publicacoes');
-  expect(await screen.findByLabelText('Início, aba 1 de 4')).toBeTruthy();
+  expect(await screen.findByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
   await fireEvent.press(screen.getByText('Selecionar'));
-  expect(screen.queryByLabelText('Início, aba 1 de 4')).toBeNull();
+  expect(screen.queryByLabelText('Agenda, aba 1 de 4')).toBeNull();
   await fireEvent.press(screen.getByText('Cancelar'));
-  expect(screen.getByLabelText('Início, aba 1 de 4')).toBeTruthy();
+  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
 });
 
 test('sem publicações no plano, a aba some e nada é pedido ao servidor', async () => {
   await openTabs(12, person({ features: { ...ME.features, publications: false } }));
-  expect(await screen.findByLabelText('Processos, aba 3 de 3')).toBeTruthy();
+  expect(await screen.findByLabelText('Processos, aba 2 de 3')).toBeTruthy();
   expect(screen.queryByText('Publicações')).toBeNull();
   expect(server.sent('GET /publications/counts')).toEqual([]);
 });
@@ -124,15 +137,15 @@ test('sem publicações no plano, a aba some e nada é pedido ao servidor', asyn
 describe('Assistente na barra', () => {
   const HAS_IT = { 'GET /captain/status': status(), 'GET /captain/chat/config': CONFIG };
 
-  test('vem por último, com a conversa na própria aba', async () => {
+  test('vem antes do Perfil, com a conversa na própria aba', async () => {
     await openTabs(0, ME, HAS_IT);
     await showBar();
-    await fireEvent.press(await screen.findByLabelText('Assistente, aba 5 de 5'));
+    await fireEvent.press(await screen.findByLabelText('Assistente, aba 4 de 5'));
     expect(screen).toHavePathname('/assistente');
     await type('Quais prazos vencem?');
     // O texto continua lá depois de passar por outra aba.
-    await fireEvent.press(screen.getByLabelText('Agenda, aba 2 de 5'));
-    await fireEvent.press(screen.getByLabelText('Assistente, aba 5 de 5'));
+    await fireEvent.press(screen.getByLabelText('Agenda, aba 1 de 5'));
+    await fireEvent.press(screen.getByLabelText('Assistente, aba 4 de 5'));
     expect(messageBox().props.value).toBe('Quais prazos vencem?');
     await fireEvent.press(screen.getByLabelText('Conversas'));
     expect(screen).toHavePathname('/assistente/conversas');
@@ -143,20 +156,29 @@ describe('Assistente na barra', () => {
     storage.set('assistente-do-escritorio', ME.tenant!.id);
     await openTabs(0, ME, { 'GET /captain/status': () => new Promise(() => undefined) });
     await showBar();
-    expect(screen.getByLabelText('Assistente, aba 5 de 5')).toBeTruthy();
+    expect(screen.getByLabelText('Assistente, aba 4 de 5')).toBeTruthy();
   });
 });
 
 describe('menu lateral', () => {
-  test('repete as abas da barra, marca a atual e troca de aba', async () => {
+  test('marca a aba atual e troca de aba', async () => {
     await openTabs(12);
     await fireEvent.press(await screen.findByLabelText('Abrir o menu'));
-    expect(await screen.findByLabelText('Início')).toBeSelected();
-    for (const name of ['Agenda', 'Processos', 'Publicações, 12 a tratar'])
-      expect(screen.getByLabelText(name)).not.toBeSelected();
-    await fireEvent.press(screen.getByLabelText('Agenda'));
-    expect(screen).toHavePathname('/agenda');
+    expect(await screen.findByLabelText('Agenda')).toBeSelected();
+    expect(screen.getByLabelText('Publicações, 12 a tratar')).not.toBeSelected();
+    await fireEvent.press(screen.getByLabelText('Processos'));
+    expect(screen).toHavePathname('/processos');
     await waitFor(() => expect(screen.queryByText('Contatos')).toBeNull());
+  });
+
+  test('a pesquisa cresce de dentro do menu e, na volta, ele continua aberto', async () => {
+    await openTabs(0);
+    await fireEvent.press(await screen.findByLabelText('Abrir o menu'));
+    await fireEvent.press(await screen.findByLabelText('Pesquisar no escritório'));
+    expect(screen).toHavePathname('/busca');
+    await fireEvent.press(await screen.findByText('Voltar da pesquisa'));
+    expect(screen).toHavePathname('/agenda');
+    expect(screen.getByText('Contatos')).toBeTruthy();
   });
 
   test('abre pelo botão, tira a tela do alcance do VoiceOver e fecha tocando nela', async () => {
@@ -164,10 +186,10 @@ describe('menu lateral', () => {
     expect(screen.queryByText('Contatos')).toBeNull();
     await fireEvent.press(await screen.findByLabelText('Abrir o menu'));
     expect(await screen.findByText('Contatos')).toBeTruthy();
-    expect(screen.queryByText('Boa noite, Carla')).toBeNull();
+    expect(screen.queryByText('Título da Agenda')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Fechar o menu'));
     await waitFor(() => expect(screen.queryByText('Contatos')).toBeNull());
-    expect(screen.getByText('Boa noite, Carla')).toBeTruthy();
+    expect(screen.getByText('Título da Agenda')).toBeTruthy();
   });
 
   test('puxar da borda abre, e a escolha leva à tela e recolhe o menu', async () => {
@@ -176,7 +198,7 @@ describe('menu lateral', () => {
     await fireEvent.press(await screen.findByText('Contatos'));
     expect(screen).toHavePathname('/contatos');
     await testRouter.back();
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
     await waitFor(() => expect(screen.queryByText('Atendimentos')).toBeNull());
   });
 
@@ -211,20 +233,16 @@ describe('troca de escritório', () => {
   };
   const inLima = { ...inSilva, tenant: { ...ME.tenant!, id: 't-lima', name: 'Lima Advocacia' } };
 
-  test('volta ao Início, e as abas não guardam as escolhas do escritório anterior', async () => {
+  test('volta à Agenda, e as abas não guardam as escolhas do escritório anterior', async () => {
     await openTabs(0, inSilva);
     server.on({ 'POST /auth/switch-tenant': () => server.on({ 'GET /auth/me': inLima }) });
-    await testRouter.push('/agenda');
     await fireEvent.press(await screen.findByText('Responsável: todos'));
     expect(screen.getByText('Responsável: Carla')).toBeTruthy();
-
-    await testRouter.push('/inicio');
     await fireEvent.press(await screen.findByLabelText('Abrir o menu'));
     await fireEvent.press(await screen.findByText('Trocar de escritório'));
     await fireEvent.press(await screen.findByText('Lima Advocacia'));
     expect(await screen.findByText('Escritório alterado.')).toBeTruthy();
-    expect(screen).toHavePathname('/inicio');
-    await testRouter.push('/agenda');
+    expect(screen).toHavePathname('/agenda');
     expect(await screen.findByText('Responsável: todos')).toBeTruthy();
   });
 
@@ -236,7 +254,7 @@ describe('troca de escritório', () => {
       'GET /auth/me': inLima,
     });
     await act(async () => void (await api.get('/matters/p1').catch(() => undefined)));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(testRouter.canGoBack()).toBe(false);
   });
 });
