@@ -5,16 +5,16 @@ visual seguem o app web deste repositório; o levantamento e as decisões estão
 
 ## Pastas
 
-| Pasta                         | O que tem                                                                        |
-| ----------------------------- | -------------------------------------------------------------------------------- |
-| `src/app`                     | Endereços das telas (Expo Router). Arquivos curtos, que só apontam para a tela   |
-| `src/features`                | Telas, consultas e regras de cada área                                           |
-| `src/components`, `src/theme` | Componentes visuais e tema, com as cores e medidas de `frontend/packages/tokens` |
-| `src/lib`                     | Cliente da API, sessão, erros, datas, arquivos e navegação                       |
-| `ios`                         | Projeto nativo do iPhone, gerado de `app.config.ts`                              |
-| `android`                     | Reservada para a próxima etapa                                                   |
-| `simulador`                   | Servidor de mentira, dados fictícios e roteiros do app no simulador              |
-| `test`                        | Servidor de mentira e testes das telas                                           |
+| Pasta                         | O que tem                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src/app`                     | Endereços das telas (Expo Router). Arquivos curtos, que só apontam para a tela                                      |
+| `src/features`                | Telas, consultas e regras de cada área                                                                              |
+| `src/components`, `src/theme` | Componentes visuais e tema, com as cores e medidas de `frontend/packages/tokens`; o guia é o [VISUAL.md](VISUAL.md) |
+| `src/lib`                     | Cliente da API, sessão, erros, datas, arquivos e navegação                                                          |
+| `ios`                         | Projeto nativo do iPhone, gerado de `app.config.ts`                                                                 |
+| `android`                     | Reservada para a próxima etapa                                                                                      |
+| `simulador`                   | Servidor de mentira, dados fictícios e roteiros do app no simulador                                                 |
+| `test`                        | Servidor de mentira e testes das telas                                                                              |
 
 Tipos, validações, permissões, datas e ícones vêm de `frontend/packages` (nomes em `aliases.json`), sem cópia: mudou lá,
 mudou aqui.
@@ -43,7 +43,7 @@ endereço. Avisos e links do servidor chegam com os endereços do web (`/app/...
 
 ### Projeto nativo
 
-Mudou `app.config.ts`, um ícone ou uma biblioteca nativa: rode
+Mudou `app.config.ts`, um ícone (também os de `assets/menus`, que aparecem nos menus do iPhone) ou uma biblioteca nativa: rode
 `npx expo prebuild --platform ios --no-install --clean`, confira a diferença em `ios/` e versione.
 
 ## Simulador e capturas
