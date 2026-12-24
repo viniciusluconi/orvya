@@ -15,6 +15,7 @@ import {
   phone,
   pushPayload,
 } from '../dados/notificacoes';
+import { chooseFromMenus } from '../menu';
 import { freezeToday } from '../relogio';
 import { act, fireEvent, ME, openScreen, Refusal, screen, server, waitFor } from '../telas';
 
@@ -437,7 +438,8 @@ describe('número no ícone', () => {
     await fireEvent.press(screen.getAllByLabelText('Marcar como lida', { includeHiddenElements: true })[0]);
     await waitFor(() => expect(phone.badge).toBe(1));
     expect(phone.delivered).toEqual(['a-geral']);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Marcar todas como lidas' }));
+    chooseFromMenus('Marcar todas como lidas');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Mais opções' }));
     await waitFor(() => expect(phone.badge).toBe(0));
     expect(phone.delivered).toEqual([]);
   });

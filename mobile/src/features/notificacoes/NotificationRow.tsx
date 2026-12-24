@@ -58,7 +58,7 @@ export function NotificationRow({
   const actions: MenuAction[] = [
     read,
     important,
-    { label: 'Selecionar', icon: 'check-circle', onPress: onSelect },
+    { label: 'Selecionar', icon: 'check-square', onPress: onSelect },
   ];
   const suggestions = alert.matter && !selection ? (alert.hearingSuggestions ?? []) : [];
   return (

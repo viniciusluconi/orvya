@@ -286,7 +286,7 @@ function SelectionLink({
   onClear: () => void;
 }) {
   if (selected === undefined)
-    return <Button title="Selecionar" variant="neutral" size="sm" onPress={onStart} />;
+    return <Button title="Selecionar" icon="check-square" variant="neutral" size="sm" onPress={onStart} />;
   if (selected >= total)
     return (
       <Button title="Limpar seleção" variant="neutral" size="sm" disabled={disabled} onPress={onClear} />

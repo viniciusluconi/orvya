@@ -134,7 +134,7 @@ describe('a lista', () => {
   test('sem nenhuma notificação, está tudo em dia', async () => {
     await open([]);
     expect(await screen.findByText('Tudo em dia')).toBeTruthy();
-    expect(await header('Marcar todas como lidas')).toBeDisabled();
+    expect(await header('Selecionar')).toBeDisabled();
   });
 
   test('continua ao rolar até o fim', async () => {
@@ -329,11 +329,14 @@ describe('todas de uma vez', () => {
     await open();
     await fireEvent.press(await screen.findByRole('tab', { name: /^Agenda/ }));
     await row(/Prazo se aproximando/);
-    await fireEvent.press(await header('Marcar todas como lidas'));
+    chooseFromMenus('Marcar todas como lidas');
+    await fireEvent.press(await header('Mais opções'));
     expect(await screen.findByText('Notificações marcadas como lidas.')).toBeTruthy();
     expect(server.sent('POST /alerts/read-all').map(({ body }) => body)).toEqual([{ category: 'CALENDAR' }]);
     expect(await row(/^Importante\. Agenda/)).toBeTruthy();
-    expect(await header('Marcar todas como lidas')).toBeDisabled();
+    chooseFromMenus();
+    await fireEvent.press(await header('Mais opções'));
+    expect(openedMenus.at(-1)?.disabled).toEqual(['Marcar todas como lidas']);
     expect(screen.getByRole('tab', { name: 'Todas, 2' })).toBeTruthy();
   });
 
@@ -348,7 +351,7 @@ describe('todas de uma vez', () => {
     expect(await screen.findByText('Notificações marcadas como não lidas.')).toBeTruthy();
     expect(server.sent('POST /alerts/unread-all').at(-1)?.body).toEqual({});
     expect(openedMenus[0]).toMatchObject({
-      options: ['Marcar todas como não lidas', 'Selecionar', 'Preferências de notificação'],
+      options: ['Marcar todas como lidas', 'Marcar todas como não lidas', 'Preferências de notificação'],
       disabled: [],
     });
   });
@@ -365,9 +368,8 @@ describe('todas de uma vez', () => {
 
 describe('seleção', () => {
   const select = async (...names: RegExp[]) => {
-    chooseFromMenus('Selecionar');
     await row(/Prazo se aproximando/);
-    await fireEvent.press(await header('Mais opções'));
+    await fireEvent.press(await header('Selecionar'));
     for (const name of names) await fireEvent.press(await row(name));
   };
 

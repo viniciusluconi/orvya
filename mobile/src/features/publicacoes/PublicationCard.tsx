@@ -70,7 +70,7 @@ export function PublicationCard({
   const treatments = TREATMENTS[p.status];
   const actions: MenuAction[] = [
     ...treatments.map(({ action, label, icon }) => ({ label, icon, onPress: () => void treat(action) })),
-    ...(onSelect ? [{ label: 'Selecionar', icon: 'check-circle' as const, onPress: onSelect }] : []),
+    ...(onSelect ? [{ label: 'Selecionar', icon: 'check-square' as const, onPress: onSelect }] : []),
     {
       label: 'Não é do escritório',
       icon: 'trash-alt',

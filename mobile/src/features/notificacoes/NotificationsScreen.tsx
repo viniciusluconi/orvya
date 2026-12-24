@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { HeaderButton, HeaderIcons } from '@/components/Header';
+import { HeaderButton, HeaderIcons, stackHeaderOptions } from '@/components/Header';
 import { GroupedList, GroupTitle, ListHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Page } from '@/components/Surface';
@@ -101,15 +101,15 @@ export function NotificationsScreen() {
               }
             : {
                 title: 'Notificações',
-                headerLeft: undefined,
+                headerLeft: stackHeaderOptions.headerLeft,
                 headerRight: () => (
                   <HeaderIcons
                     items={[
                       {
-                        icon: 'check-double',
-                        label: 'Marcar todas como lidas',
-                        disabled: marks.busy || !unread,
-                        onPress: () => void marks.markAll(true, tabFilter(tab)),
+                        icon: 'check-square',
+                        label: 'Selecionar',
+                        disabled: !marks.items.length,
+                        onPress: selection.start,
                       },
                       {
                         icon: 'ellipsis-h',
@@ -117,18 +117,18 @@ export function NotificationsScreen() {
                         menu: {
                           actions: [
                             {
+                              label: 'Marcar todas como lidas',
+                              icon: 'envelope-open',
+                              disabled: marks.busy || !unread,
+                              onPress: () => void marks.markAll(true, tabFilter(tab)),
+                            },
+                            {
                               label: 'Marcar todas como não lidas',
                               icon: 'envelope',
                               // Como no web, só onde aparecem notificações lidas.
                               hidden: reading === 'UNREAD',
                               disabled: marks.busy || (total ?? 0) <= (reading === 'ALL' ? unread : 0),
                               onPress: () => void marks.markAll(false, tabFilter(tab)),
-                            },
-                            {
-                              label: 'Selecionar',
-                              icon: 'check-circle',
-                              hidden: !marks.items.length,
-                              onPress: selection.start,
                             },
                             {
                               label: 'Preferências de notificação',
