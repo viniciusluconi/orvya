@@ -161,7 +161,8 @@ function Highlighted({ text, term, small }: { text: string; term: string; small?
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  field: { paddingHorizontal: space.lg, paddingVertical: space.md },
+  // À frente das abas, que cortariam a sombra do vidro dela.
+  field: { zIndex: 2, paddingHorizontal: space.lg, paddingVertical: space.md },
   waiting: { opacity: 0.6 },
   count: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
   group: {

@@ -73,10 +73,20 @@ export function Glass({
   );
 }
 
-/** Só o fundo de vidro, para uma folha: o conteúdo fica por cima, e os botões dela continuam com o próprio vidro. */
+/**
+ * Só o fundo de vidro, para uma folha: o conteúdo fica por cima, e os botões dela continuam com o próprio vidro. O véu branco
+ * segura as cores fortes de trás: o botão azul de um formulário brilharia no meio da folha.
+ */
 export function GlassBackdrop({ style }: { style?: StyleProp<ViewStyle> }) {
   const look = [StyleSheet.absoluteFill, style];
-  if (LIQUID_GLASS) return <GlassView colorScheme="light" tintColor={colors.glass} style={look} />;
+  if (LIQUID_GLASS) {
+    const { borderRadius, borderCurve } = StyleSheet.flatten(style) ?? {};
+    return (
+      <GlassView colorScheme="light" tintColor={colors.glass} style={look}>
+        <View style={[StyleSheet.absoluteFill, styles.veil, { borderRadius, borderCurve }]} />
+      </GlassView>
+    );
+  }
   return <BlurView intensity={90} tint="systemChromeMaterialLight" style={[look, styles.blur]} />;
 }
 
@@ -198,6 +208,7 @@ const styles = StyleSheet.create({
   surface: { borderWidth: hairline, borderColor: colors.glassEdge, ...glassShadow },
   // Atrás de tudo o que está no vidro, também na prévia do navegador.
   blur: { overflow: 'hidden', zIndex: -1 },
+  veil: { backgroundColor: colors.veil },
   content: { alignItems: 'center', justifyContent: 'center' },
   centered: { justifyContent: 'center' },
   plain: {

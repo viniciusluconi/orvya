@@ -61,6 +61,8 @@ export const colors = {
   dim: alpha(black, 0.14),
   /** Tom branco dos vidros: clareia sem tirar a transparência. */
   glass: alpha(white, 0.6),
+  /** Por cima do vidro de uma folha: segura as cores fortes do que está atrás. */
+  veil: alpha(white, 0.5),
   /** Fio de luz do vidro onde o sistema não o desenha. */
   glassEdge: alpha(black, 0.06),
   /** Marca da aba atual, dentro da barra de vidro. */

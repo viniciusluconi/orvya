@@ -287,6 +287,7 @@ export function PagedList<T extends { id: string }>({
       onEndReached={loadMore}
       onEndReachedThreshold={0.6}
       ListHeaderComponent={header}
+      ListHeaderComponentStyle={styles.above}
       ListEmptyComponent={
         waiting ? (
           query.error ? (
@@ -368,13 +369,15 @@ export function GroupedList<T extends { id: string }>({
           {renderItem(item, section as ListSection<T>)}
         </Cell>
       )}
-      renderSectionHeader={({ section }) =>
-        renderHeader ? (
-          renderHeader(section as ListSection<T>)
-        ) : (
-          <GroupTitle title={section.title} count={section.data.length} />
-        )
-      }
+      renderSectionHeader={({ section }) => (
+        <DrawnGlass>
+          {renderHeader ? (
+            renderHeader(section as ListSection<T>)
+          ) : (
+            <GroupTitle title={section.title} count={section.data.length} />
+          )}
+        </DrawnGlass>
+      )}
       stickySectionHeadersEnabled
       style={styles.fill}
       contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl }, contentStyle]}
@@ -383,6 +386,7 @@ export function GroupedList<T extends { id: string }>({
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
       ListHeaderComponent={header}
+      ListHeaderComponentStyle={styles.above}
       ListEmptyComponent={
         error ? (
           <ErrorState error={error} onRetry={refresh.onRefresh} />
@@ -422,6 +426,8 @@ export function ListHeader({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // À frente das linhas e dos títulos fixos (que ficam em 10): eles cortariam a sombra do vidro da pesquisa num degrau.
+  above: { zIndex: 11 },
   header: { zIndex: 1 },
   cover: { position: 'absolute', top: 0, left: 0, right: 0 },
   fade: { position: 'absolute', left: 0, right: 0 },
