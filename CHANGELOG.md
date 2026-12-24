@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## [2.17.3] — 23/12/2026
+
+- Assinatura digital avisa, antes do envio, quando o PDF já tem assinatura digital, que não vale no documento assinado
+- O cartão de confirmação do Assistente traz o mesmo aviso, com o nome dos documentos
+
 ## [2.17.2] — 23/12/2026
 
 - Início com a data ao lado da saudação e as Atividades de hoje na mesma linha das abas Todas, Minhas e Sem responsável
