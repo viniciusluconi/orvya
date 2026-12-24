@@ -1,6 +1,6 @@
 import { Alert } from 'react-native';
 import { answer, ASKED, chat, conversation, openAssistant, openSaved, press } from '../dados/assistente';
-import { chooseFromMenus } from '../dados/processos';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, person, Refusal, screen, server, waitFor } from '../telas';
 import type { Chat } from '@/features/assistente/types';
 
@@ -49,7 +49,7 @@ describe('lista de conversas', () => {
     );
     expect(await screen.findByText('Nenhuma conversa ainda')).toBeTruthy();
     expect(screen.getByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeTruthy();
-    const search = screen.getByLabelText('Pesquise no seu histórico');
+    const search = screen.getByLabelText('Pesquisar no histórico');
     await fireEvent.changeText(search, 'acordo');
     expect(await screen.findByText('Modelo de acordo')).toBeTruthy();
     expect(server.sent(LIST).at(-1)!.query.get('q')).toBe('acordo');
@@ -88,7 +88,7 @@ describe('lista de conversas', () => {
   });
 
   test('fixa pelo menu e desfaz quando o servidor recusa', async () => {
-    const menus = chooseFromMenus('Fixar', 'Desafixar');
+    chooseFromMenus('Fixar', 'Desafixar');
     let chats = [TODAY];
     await open(() => chats, {
       'PATCH /captain/chats/c1': (request: { body: Partial<Chat> }) => {
@@ -98,7 +98,7 @@ describe('lista de conversas', () => {
       },
     });
     await press('Mais ações de Prazos da semana');
-    expect(menus[0]).toEqual(['Abrir', 'Fixar', 'Renomear', 'Excluir']);
+    expect(openedMenus[0].options).toEqual(['Abrir', 'Fixar', 'Renomear', 'Excluir']);
     expect(await screen.findByText('Fixadas')).toBeTruthy();
     expect(server.sent('PATCH /captain/chats/c1')[0].body).toEqual({ pinned: true });
     await press('Mais ações de Prazos da semana');
@@ -156,10 +156,10 @@ describe('lista de conversas', () => {
   }, 15_000);
 
   test('escritório só para consulta: lê as conversas, sem mudar nada', async () => {
-    const menus = chooseFromMenus('Abrir');
+    chooseFromMenus('Abrir');
     await open([TODAY], {}, { me: person({ tenant: { readOnly: true } }) });
     await press('Mais ações de Prazos da semana');
-    expect(menus[0]).toEqual(['Abrir']);
+    expect(openedMenus[0].options).toEqual(['Abrir']);
     expect(screen).toHavePathname('/assistente/c1');
     expect(screen.queryByLabelText('Nova conversa')).toBeNull();
   });

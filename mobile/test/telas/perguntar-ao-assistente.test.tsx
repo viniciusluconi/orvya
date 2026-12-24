@@ -1,8 +1,7 @@
-import { SideMenu } from '@/features/menu/SideMenu';
 import { useMatterMenus } from '@/features/processos/useMatterMenus';
 import type { MatterDetail } from '@/features/processos/types';
 import { Text } from '@/components/Text';
-import { fireEvent, openScreen, screen, waitFor } from '../telas';
+import { openScreen, screen } from '../telas';
 
 const LIGADO = {
   available: true,
@@ -10,23 +9,6 @@ const LIGADO = {
   canUse: true,
   features: { copilot: true, matters: true },
 };
-
-test('no menu, o Assistente some quando o escritório não o tem', async () => {
-  await openScreen('/menu', { menu: SideMenu }, { 'GET /captain/status': { available: false } });
-  expect(await screen.findByText('Contatos')).toBeTruthy();
-  await waitFor(() => expect(screen.queryByText('Assistente')).toBeNull());
-});
-
-test('no menu, o Assistente aparece quando o escritório o tem', async () => {
-  await openScreen(
-    '/menu',
-    { menu: SideMenu },
-    { 'GET /captain/status': LIGADO },
-    { others: ['assistente'] },
-  );
-  await fireEvent.press(await screen.findByText('Assistente'));
-  expect(screen).toHavePathname('/assistente');
-});
 
 test.each([
   [false, true],

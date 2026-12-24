@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '@/components/Icon';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
 import { useDebounced } from '@/lib/useDebounced';
-import { colors, hairline, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { searchMentions } from './api';
 import { cleanNotice } from './cleanText';
 import { isKnownType, MENTIONS, skillIcon } from './RecordChip';
@@ -16,7 +17,6 @@ function PickerRow({
   label,
   description,
   strong,
-  selected,
   disabled,
   onPress,
 }: {
@@ -24,7 +24,6 @@ function PickerRow({
   label: string;
   description?: string | null;
   strong?: boolean;
-  selected?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }) {
@@ -32,7 +31,7 @@ function PickerRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={description ? `${label}, ${description}` : label}
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={() => {
         haptics.selection();
@@ -44,7 +43,7 @@ function PickerRow({
         disabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} size={20} color={colors.muted} style={styles.icon} />
+      <Icon name={icon} color={colors.muted} style={styles.icon} />
       <View style={styles.texts}>
         <Text variant={strong ? 'strong' : 'medium'} numberOfLines={2}>
           {label}
@@ -55,7 +54,7 @@ function PickerRow({
           </Text>
         )}
       </View>
-      {selected && <Icon name="check" size={20} color={colors.primary} strokeWidth={2} />}
+      <RowLine inset={space.lg + 20 + space.md} />
     </Pressable>
   );
 }
@@ -79,8 +78,8 @@ export const SkillRow = ({
   />
 );
 
-export const DeepRow = ({ selected, onPress }: { selected: boolean; onPress: () => void }) => (
-  <PickerRow strong icon="layer-group" {...DEEP} selected={selected} onPress={onPress} />
+export const DeepRow = ({ onPress }: { onPress: () => void }) => (
+  <PickerRow strong icon="layer-group" {...DEEP} onPress={onPress} />
 );
 
 export const MentionRow = ({ mention, onPress }: { mention: Mention; onPress: () => void }) => (
@@ -136,8 +135,6 @@ const styles = StyleSheet.create({
     minHeight: size.touch + 4,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm + 2,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
   icon: { marginTop: 1 },
   texts: { flex: 1, gap: 2 },

@@ -208,7 +208,7 @@ export function ContactAssistantCard({ contactId }: { contactId: string }) {
           {(hidden > 0 || all) && insight.topics.length > TOPICS_SHOWN && (
             <Button
               title={all ? 'Ver menos' : 'Ver todos'}
-              variant="link"
+              variant="neutral"
               size="sm"
               onPress={() => setAll(!all)}
               style={styles.link}
@@ -225,7 +225,7 @@ export function ContactAssistantCard({ contactId }: { contactId: string }) {
           {!readOnly && (
             <Button
               title="Refazer"
-              variant="link"
+              variant="neutral"
               size="sm"
               loading={task.running}
               disabled={!assistant.usable('matters')}

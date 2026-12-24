@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
+import type { ButtonProps } from '@/components/Button';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
-import { showMenu } from '@/lib/dialogs';
 import { openFile, shareFile } from '@/lib/files';
 import { useRefreshAreas } from '@/lib/refresh';
 import { KEYS } from './api';
@@ -26,14 +26,14 @@ const fileRequest = (file: ProposalFile) => ({
   name: file.name,
 });
 
-/** Com PDF e Word, pergunta o formato antes. */
-export function chooseFormat(files: ProposalFile[], title: string, run: (file: ProposalFile) => void) {
-  if (files.length === 1) return run(files[0]);
-  showMenu(
-    files.map((file) => ({ label: formatName(file), onPress: () => run(file) })),
-    { title },
-  );
-}
+/** O que o botão faz com os arquivos: um só, na hora; PDF e Word, com a escolha do formato no menu dele. */
+export const byFormat = (
+  files: ProposalFile[],
+  run: (file: ProposalFile) => void,
+): Pick<ButtonProps, 'onPress' | 'menu'> =>
+  files.length === 1
+    ? { onPress: () => run(files[0]) }
+    : { menu: { actions: files.map((file) => ({ label: formatName(file), onPress: () => run(file) })) } };
 
 /** Abre, compartilha e guarda nos documentos do Orvya os arquivos feitos pelo Assistente. */
 export function useDocumentFiles(chatId: string | null) {

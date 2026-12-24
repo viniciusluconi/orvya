@@ -3,12 +3,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, ButtonRow } from '@/components/Button';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { Icon } from '@/components/Icon';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { colors, radius, space } from '@/theme';
+import { radius, size, space } from '@/theme';
 import {
-  chooseFormat,
+  byFormat,
   formatName,
   mainFile,
   openSavedDocument,
@@ -50,7 +51,7 @@ function FileCard({ file, createdAt, chatId }: CardProps & { file: FileProposal 
   return (
     <Frame
       title={title}
-      icon={<FileTypeIcon name={main?.name} mime={main?.mime} size={24} />}
+      icon={<FileTypeIcon name={main?.name} mime={main?.mime} />}
       details={[
         createdAt && `Gerado em ${date(createdAt)}`,
         origin,
@@ -66,18 +67,14 @@ function FileCard({ file, createdAt, chatId }: CardProps & { file: FileProposal 
             title="Abrir"
             size="sm"
             accessibilityLabel={`Abrir ${title}`}
-            onPress={() =>
-              chooseFormat(files, 'Abrir em qual formato?', (chosen) => void actions.open(chosen))
-            }
+            {...byFormat(files, (chosen) => void actions.open(chosen))}
           />
           <Button
             title="Compartilhar"
             size="sm"
             variant="neutral"
             accessibilityLabel={`Compartilhar ${title}`}
-            onPress={() =>
-              chooseFormat(files, 'Compartilhar em qual formato?', (chosen) => void actions.share(chosen))
-            }
+            {...byFormat(files, (chosen) => void actions.share(chosen))}
           />
           {unsaved && !origin && !readOnly && (
             <Button
@@ -114,7 +111,7 @@ function DraftCard({ draft, createdAt }: CardProps & { draft: DraftProposal }) {
     <>
       <Frame
         title={draft.title}
-        icon={<Icon name="file-alt" size={20} />}
+        icon={<Icon name="file-alt" />}
         details={[createdAt && `Gerado em ${date(createdAt)}`, 'Minuta', savedId && 'Salvo nos documentos']}
         review
         onOpen={read}
@@ -154,13 +151,13 @@ function Frame({
 }) {
   return (
     <View style={styles.document}>
-      <View style={styles.card}>
+      <Block padded style={styles.card}>
         <Pressable
           disabled={!onOpen}
           onPress={onOpen}
           style={({ pressed }) => [styles.head, pressed && styles.pressed]}
         >
-          <View style={styles.icon}>{icon}</View>
+          <Block style={styles.icon}>{icon}</Block>
           <View style={styles.texts}>
             <Text variant="medium">{title}</Text>
             <Text variant="small" tone="muted">
@@ -169,7 +166,7 @@ function Frame({
           </View>
         </Pressable>
         {children}
-      </View>
+      </Block>
       {review && <Text>Revise e valide o conteúdo antes de qualquer uso processual.</Text>}
     </View>
   );
@@ -177,23 +174,15 @@ function Frame({
 
 const styles = StyleSheet.create({
   document: { gap: space.sm },
-  card: {
-    gap: space.md,
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-  },
+  card: { gap: space.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   pressed: { opacity: 0.6 },
   icon: {
-    width: 40,
-    height: 40,
+    width: size.control,
+    height: size.control,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.control,
-    backgroundColor: colors.neutral,
   },
   texts: { flex: 1, gap: 2 },
 });

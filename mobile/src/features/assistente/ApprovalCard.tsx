@@ -1,8 +1,9 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Icon, type IconName } from '@/components/Icon';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { alpha, colors, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 import { changedLines, isCleared } from './changes';
 import { cleanNotice, isTechnical } from './cleanText';
 import { LabeledRow, labelWidth } from './LabeledRow';
@@ -85,12 +86,12 @@ export function ApprovalCard({
   const asking = state === 'requested';
   const width = labelWidth(changes.map((change) => change.label));
   return (
-    <View style={[styles.card, asking && danger && styles.dangerous]}>
+    <Block padded style={[styles.card, asking && danger && styles.dangerous]}>
       <View style={styles.head}>
         <Icon
           name={iconOf(tool)}
-          size={16}
-          color={danger ? colors.danger : colors.primary}
+          size="small"
+          color={danger ? colors.danger : colors.muted}
           style={styles.headIcon}
         />
         <Text accessibilityRole="header" style={styles.fill}>
@@ -107,7 +108,7 @@ export function ApprovalCard({
         <View style={styles.note}>
           <Icon
             name="exclamation-triangle"
-            size={14}
+            size="small"
             color={danger ? colors.danger : colors.muted}
             style={styles.noteIcon}
           />
@@ -141,7 +142,7 @@ export function ApprovalCard({
           <Text variant="small" tone="muted" style={styles.waitingText}>
             {`${choice ? 'Vai ser feita' : 'Não vai ser feita'} · responda as outras para seguir.`}
           </Text>
-          <Button title="Mudar" variant="link" size="sm" onPress={() => onChoose(!choice)} />
+          <Button title="Mudar" variant="neutral" size="sm" onPress={() => onChoose(!choice)} />
         </View>
       )}
       {asking && choice !== undefined && sending && (
@@ -153,7 +154,7 @@ export function ApprovalCard({
         </View>
       )}
       <Ending approval={approval} />
-    </View>
+    </Block>
   );
 }
 
@@ -164,7 +165,7 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
     const href = safeHref(result?.href);
     return (
       <View style={styles.done}>
-        <Icon name="check-circle" size={16} color={colors.success} style={styles.headIcon} />
+        <Icon name="check-circle" size="small" color={colors.success} style={styles.headIcon} />
         <Text variant="medium" tone="success">
           Feito
         </Text>
@@ -185,7 +186,7 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
   if (state === 'failed')
     return (
       <View style={styles.note}>
-        <Icon name="exclamation-circle" size={14} color={colors.danger} style={styles.noteIcon} />
+        <Icon name="exclamation-circle" size="small" color={colors.danger} style={styles.noteIcon} />
         <Text variant="small" tone="danger" style={styles.fill}>
           {!error || isTechnical(error)
             ? 'Não deu certo. Peça de novo ao Assistente.'
@@ -195,7 +196,7 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
     );
   return (
     <View style={styles.note}>
-      <Icon name="times-circle" size={14} color={colors.muted} style={styles.noteIcon} />
+      <Icon name="times-circle" size="small" color={colors.muted} style={styles.noteIcon} />
       <Text variant="small" tone="muted" style={styles.fill}>
         {ENDINGS[state]}
       </Text>
@@ -205,16 +206,8 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  card: {
-    gap: space.sm,
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    backgroundColor: colors.background,
-  },
-  dangerous: { borderColor: alpha(colors.danger, 0.4) },
+  card: { gap: space.sm },
+  dangerous: { backgroundColor: colors.dangerSoft },
   head: { flexDirection: 'row', gap: space.sm - 2 },
   headIcon: { marginTop: 2 },
   note: { flexDirection: 'row', gap: space.sm - 2 },

@@ -1,11 +1,10 @@
 import { Fragment, memo, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
-import { Icon } from '@/components/Icon';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { time } from '@/lib/format';
-import { colors, radius, size, space } from '@/theme';
+import { space } from '@/theme';
 import { ActivityCard } from './ActivityCard';
 import { ApprovalCard } from './ApprovalCard';
 import { cleanAssistantText } from './cleanText';
@@ -30,6 +29,7 @@ import { messageSources, splitSources } from './sources';
 import { SourcesSheet } from './SourcesSheet';
 import { RunningStep, SHOW_TIME_FROM, Steps, useSeconds } from './StepList';
 import { toSteps } from './steps';
+import { SuggestionList } from './SuggestionList';
 import { Thinking } from './Thinking';
 import type { Decision, Message } from './types';
 
@@ -174,8 +174,8 @@ export const Answer = memo(function Answer({
               <IconButton
                 icon="share-alt"
                 label="Compartilhar resposta"
-                color={colors.muted}
-                iconSize={18}
+                variant="plain"
+                small
                 onPress={() => void Share.share({ message: plainAnswer() }).catch(() => undefined)}
               />
             </>
@@ -184,8 +184,8 @@ export const Answer = memo(function Answer({
             <IconButton
               icon="sync-alt"
               label="Refazer a resposta"
-              color={colors.muted}
-              iconSize={18}
+              variant="plain"
+              small
               onPress={regenerate}
             />
           )}
@@ -197,19 +197,7 @@ export const Answer = memo(function Answer({
             Sugestões
           </Text>
           <Text>Quer continuar com alguma dessas sugestões?</Text>
-          {suggestions.map((suggestion) => (
-            <Pressable
-              key={suggestion}
-              accessibilityRole="button"
-              onPress={() => onAsk?.(suggestion)}
-              style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.pressed }]}
-            >
-              <Text style={styles.suggestionText}>{suggestion}</Text>
-              <View style={styles.arrow}>
-                <Icon name="arrow-up" size={16} color={colors.primaryPressed} />
-              </View>
-            </Pressable>
-          ))}
+          <SuggestionList labels={suggestions} onChoose={(index) => onAsk?.(suggestions[index])} />
         </View>
       )}
     </View>
@@ -253,27 +241,7 @@ const styles = StyleSheet.create({
   answer: { gap: space.md },
   text: { gap: space.xs },
   sources: { alignSelf: 'flex-start' },
-  actions: { flexDirection: 'row', gap: space.sm },
+  // Encostados à esquerda pelo desenho, e não pela área de toque.
+  actions: { flexDirection: 'row', gap: space.xs, marginLeft: -space.sm + 2 },
   suggestions: { gap: space.sm, paddingTop: space.sm },
-  suggestion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    minHeight: size.touch + 8,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-  },
-  suggestionText: { flex: 1 },
-  arrow: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.chip,
-    backgroundColor: colors.primarySoft,
-  },
 });

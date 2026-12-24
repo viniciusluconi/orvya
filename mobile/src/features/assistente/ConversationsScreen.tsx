@@ -1,18 +1,19 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ActionRow } from '@/components/ActionRow';
 import { useToday } from '@/components/Calendar';
 import { SearchField } from '@/components/Field';
 import { HeaderIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { SkeletonRows } from '@/components/Loading';
+import type { MenuContent } from '@/components/Menu';
 import { RowMeta } from '@/components/Row';
 import { GroupedList, GroupTitle, ListHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { ActionRow } from '@/components/ActionRow';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { goBack } from '@/lib/navigation';
 import { colors, space } from '@/theme';
 import { CHATS_LIMIT, useChats } from './api';
@@ -40,29 +41,34 @@ export function ConversationsScreen() {
   };
   // Quem veio de uma conversa ainda em branco volta para ela, em vez de empilhar outra.
   const startNew = () => (atual ? openAssistant() : goBack());
-  const menu = (chat: Chat) =>
-    showMenu(
-      [
-        { label: 'Abrir', onPress: () => open(chat) },
-        {
-          label: chat.pinned ? 'Desafixar' : 'Fixar',
-          hidden: readOnly,
-          onPress: () => actions.togglePin(chat),
-        },
-        { label: 'Renomear', hidden: readOnly, onPress: () => setRenaming(chat) },
-        { label: 'Excluir', hidden: readOnly, destructive: true, onPress: () => void actions.remove(chat) },
-      ],
-      { title: chat.title },
-    );
+  const menuOf = (chat: Chat): MenuContent => ({
+    actions: [
+      { label: 'Abrir', icon: 'message-dots', onPress: () => open(chat) },
+      {
+        label: chat.pinned ? 'Desafixar' : 'Fixar',
+        icon: 'pin',
+        hidden: readOnly,
+        onPress: () => actions.togglePin(chat),
+      },
+      { label: 'Renomear', icon: 'edit', hidden: readOnly, onPress: () => setRenaming(chat) },
+      {
+        label: 'Excluir',
+        icon: 'trash-alt',
+        hidden: readOnly,
+        destructive: true,
+        onPress: () => void actions.remove(chat),
+      },
+    ],
+  });
 
   return (
-    <View style={styles.screen}>
+    <Page>
       <Stack.Screen
         options={{
           title: 'Conversas',
           headerRight: () => (
             <HeaderIcons
-              items={[{ icon: 'pen-to-square', label: 'Nova conversa', hidden: readOnly, onPress: startNew }]}
+              items={[{ icon: 'comment-plus', label: 'Nova conversa', hidden: readOnly, onPress: startNew }]}
             />
           ),
         }}
@@ -75,7 +81,7 @@ export function ConversationsScreen() {
         onRefresh={query.refetch}
         header={
           <ListHeader>
-            <SearchField value={search} onSearch={setSearch} placeholder="Pesquise no seu histórico" />
+            <SearchField value={search} onSearch={setSearch} label="Pesquisar no histórico" />
           </ListHeader>
         }
         skeleton={<SkeletonRows rows={5} />}
@@ -91,7 +97,7 @@ export function ConversationsScreen() {
           <ActionRow
             name={chat.title}
             onPress={() => open(chat)}
-            onMenu={() => menu(chat)}
+            menu={menuOf(chat)}
             quick={
               readOnly
                 ? []
@@ -127,7 +133,7 @@ export function ConversationsScreen() {
               >
                 {chat.title}
               </Text>
-              {chat.pinned && <Icon name="pin" size={14} color={colors.muted} />}
+              {chat.pinned && <Icon name="pin" size="small" color={colors.muted} />}
             </View>
             <RowMeta>{chatWhen(chat, today)}</RowMeta>
           </ActionRow>
@@ -141,12 +147,11 @@ export function ConversationsScreen() {
         }
       />
       <RenameSheet chat={renaming} onClose={() => setRenaming(null)} onSave={actions.rename} />
-    </View>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   title: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   titleText: { flexShrink: 1 },
   limit: { padding: space.lg },

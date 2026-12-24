@@ -6,16 +6,17 @@ import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TextInputRef } from '@/components/Field';
 import { Skeleton } from '@/components/Loading';
+import type { MenuAction } from '@/components/Menu';
 import { Banner, EmptyState, ErrorState } from '@/components/States';
-import { Text } from '@/components/Text';
+import { Page } from '@/components/Surface';
+import { WRITING_BOX_HEIGHT } from '@/components/WritingBox';
 import { useToast } from '@/components/Toast';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
-import { colors, size, space } from '@/theme';
+import { alpha, colors, size, space } from '@/theme';
 import { useChatConfig } from './api';
 import { useChatActions } from './chatActions';
 import { Composer } from './Composer';
-import { ConversationBar } from './ConversationBar';
+import { ConversationBar, useSteadyMenu } from './ConversationBar';
 import { creditsLeft, creditsRunningOut } from './credits';
 import { mainFile, useDocumentFiles } from './documents';
 import { addMention, EMPTY, isBlank } from './draft';
@@ -51,7 +52,7 @@ const mentionOf = (subject: Subject | null): Mention | null =>
     ? { type: subject.type, id: subject.id, label: subject.label }
     : null;
 
-/** Uma conversa, nova ou guardada: as mensagens ou a saudação e, embaixo, a caixa. */
+/** Uma conversa, nova ou guardada: as mensagens ou a saudação, que rolam por trás da caixa de vidro. */
 export function ConversationView({
   id,
   subject,
@@ -137,53 +138,42 @@ export function ConversationView({
       if (file) void files.open(file);
     }
   };
-  const documents = documentsOf(messages);
-  const openDocuments = () =>
-    documents.length === 1
-      ? openDocument(documents[0])
-      : showMenu(
-          documents.map((document) => ({ label: document.title, onPress: () => openDocument(document) })),
-          { title: 'Documentos desta conversa' },
-        );
   const { chat: current } = chat;
-  const more = () =>
-    showMenu(
-      [
-        { label: 'Conversas', onPress: openList },
-        {
-          label:
-            documents.length > 1
-              ? `Documentos desta conversa (${documents.length})`
-              : 'Documento desta conversa',
-          hidden: !documents.length,
-          onPress: openDocuments,
-        },
-        {
-          label: current?.pinned ? 'Desafixar' : 'Fixar',
-          hidden: !current || perms.readOnly,
-          onPress: () => current && actions.togglePin(current),
-        },
-        {
-          label: 'Renomear',
-          hidden: !current || perms.readOnly,
-          onPress: () => setRenaming(current),
-        },
-        {
-          label: 'Excluir',
-          destructive: true,
-          hidden: !current || perms.readOnly,
-          onPress: () => current && void actions.remove(current),
-        },
-      ],
-      { message: assistant.credits ? creditsLeft(assistant.credits) : undefined },
-    );
-
-  const latest = useRef({ openList, more });
-  useEffect(() => {
-    latest.current = { openList, more };
+  const locked = !current || perms.readOnly;
+  const menu = useSteadyMenu({
+    title: assistant.credits ? creditsLeft(assistant.credits) : undefined,
+    actions: [
+      { label: 'Conversas', icon: 'history', onPress: openList },
+      ...documentsOf(messages).map((document, index): MenuAction => ({
+        label: document.title,
+        description: 'Documento desta conversa',
+        icon: 'file-alt',
+        divided: index === 0,
+        onPress: () => openDocument(document),
+      })),
+      {
+        label: current?.pinned ? 'Desafixar' : 'Fixar',
+        icon: 'pin',
+        divided: true,
+        hidden: locked,
+        onPress: () => current && actions.togglePin(current),
+      },
+      { label: 'Renomear', icon: 'edit', hidden: locked, onPress: () => setRenaming(current) },
+      {
+        label: 'Excluir',
+        icon: 'trash-alt',
+        destructive: true,
+        hidden: locked,
+        onPress: () => current && void actions.remove(current),
+      },
+    ],
   });
-  const openListNow = useCallback(() => latest.current.openList(), []);
-  const moreNow = useCallback(() => latest.current.more(), []);
+
+  const latest = useRef(openList);
+  useEffect(() => {
+    latest.current = openList;
+  });
+  const openListNow = useCallback(() => latest.current(), []);
 
   const notice =
     answering && !online
@@ -195,14 +185,15 @@ export function ConversationView({
   // Os avisos do app ficam acima da caixa, que ocupa o fim da tela.
   const toast = useToast();
   const focused = useIsFocused();
-  const [dock, setDock] = useState(0);
+  /** Altura da caixa com a margem: a conversa já abre com o lugar dela, sem um salto quando a medida chega. */
+  const [dock, setDock] = useState(space.sm + WRITING_BOX_HEIGHT + dockSpace);
   useEffect(
-    () => (focused && dock ? toast.raise(dock - insets.bottom - TOAST_GAP) : undefined),
+    () => (focused ? toast.raise(dock - insets.bottom - TOAST_GAP) : undefined),
     [focused, dock, insets.bottom, toast],
   );
 
   return (
-    <View style={styles.screen}>
+    <Page tab={tab}>
       <ConversationBar
         title={isNew ? 'Assistente' : (current?.title ?? 'Assistente')}
         isNew={isNew}
@@ -210,7 +201,7 @@ export function ConversationView({
         tab={tab}
         onList={openListNow}
         onNew={onNew}
-        onMore={moreNow}
+        menu={menu}
       />
       {blocked && (
         <View style={styles.banner}>
@@ -229,68 +220,77 @@ export function ConversationView({
           </Banner>
         </View>
       )}
-      {chat.missing ? (
-        <EmptyState
-          illustration="not-found"
-          title="Conversa não encontrada"
-          description="Ela pode ter sido excluída. As conversas com o Assistente são só de quem as começou."
-          action={{ label: 'Começar uma conversa', onPress: onNew }}
-        />
-      ) : chat.loading ? (
-        <ThreadSkeleton />
-      ) : chat.error ? (
-        <ErrorState
-          error={chat.error}
-          title="Não foi possível abrir a conversa."
-          onRetry={() => void chat.reload()}
-        />
-      ) : isNew ? (
-        <Start
-          suggestions={blocked || started || !config.data ? [] : suggestionsFor(subject, skills, perms)}
-          note={assistant.credits && !blocked ? creditsLeft(assistant.credits) : null}
-          onChoose={suggest}
-        />
-      ) : (
-        <Thread
-          messages={messages}
-          keyOf={chat.keyOf}
-          chatId={chat.id}
-          skills={skills}
-          resuming={chat.resuming}
-          notice={notice}
-          offline={!online}
-          onDecide={assistant.canDecide ? chat.decide : undefined}
-          onRegenerate={free ? chat.regenerate : undefined}
-          onAsk={free ? (question) => chat.send({ ...EMPTY, content: question }) : undefined}
-        />
-      )}
-      {!chat.missing && !chat.error && (
-        <KeyboardStickyView offset={{ closed: 0, opened: keyboardGap }}>
-          <View
-            onLayout={({ nativeEvent }) => setDock(nativeEvent.layout.height)}
-            style={[styles.dock, { paddingBottom: dockSpace }]}
+      <View style={styles.fill}>
+        {chat.missing ? (
+          <EmptyState
+            illustration="not-found"
+            title="Conversa não encontrada"
+            description="Ela pode ter sido excluída. As conversas com o Assistente são só de quem as começou."
+            action={{ label: 'Começar uma conversa', onPress: onNew }}
+          />
+        ) : chat.loading ? (
+          <ThreadSkeleton />
+        ) : chat.error ? (
+          <ErrorState
+            error={chat.error}
+            title="Não foi possível abrir a conversa."
+            onRetry={() => void chat.reload()}
+          />
+        ) : isNew ? (
+          <Start
+            suggestions={blocked || started || !config.data ? [] : suggestionsFor(subject, skills, perms)}
+            note={assistant.credits && !blocked ? creditsLeft(assistant.credits) : null}
+            onChoose={suggest}
+            bottom={dock}
+          />
+        ) : (
+          <Thread
+            messages={messages}
+            keyOf={chat.keyOf}
+            chatId={chat.id}
+            skills={skills}
+            resuming={chat.resuming}
+            notice={notice}
+            offline={!online}
+            onDecide={assistant.canDecide ? chat.decide : undefined}
+            onRegenerate={free ? chat.regenerate : undefined}
+            onAsk={free ? (question) => chat.send({ ...EMPTY, content: question }) : undefined}
+            bottom={dock}
+          />
+        )}
+        {!chat.missing && !chat.error && (
+          <KeyboardStickyView
+            offset={{ closed: 0, opened: keyboardGap }}
+            pointerEvents="box-none"
+            style={styles.over}
           >
-            <Composer
-              draft={draft}
-              onChange={setDraft}
-              inputRef={input}
-              mentionTypes={mentionTypes}
-              blocked={!usable}
-              offline={!online}
-              loading={chat.loading}
-              answering={answering}
-              onSend={chat.send}
-              onStop={chat.stop}
-              onCite={cite}
-              onApplySkill={applySkill}
-              onSkillTyped={citeFor}
-            />
-            <Text variant="tiny" tone="muted" align="center" style={styles.caution}>
-              O Assistente pode cometer erros. Confira prazos e informações importantes.
-            </Text>
-          </View>
-        </KeyboardStickyView>
-      )}
+            <View
+              onLayout={({ nativeEvent }) => setDock(nativeEvent.layout.height)}
+              pointerEvents="box-none"
+              style={[styles.dock, { paddingBottom: dockSpace }]}
+            >
+              <View pointerEvents="none" style={styles.fade} />
+              <View pointerEvents="box-none" style={styles.box}>
+                <Composer
+                  draft={draft}
+                  onChange={setDraft}
+                  inputRef={input}
+                  mentionTypes={mentionTypes}
+                  blocked={!usable}
+                  offline={!online}
+                  loading={chat.loading}
+                  answering={answering}
+                  onSend={chat.send}
+                  onStop={chat.stop}
+                  onCite={cite}
+                  onApplySkill={applySkill}
+                  onSkillTyped={citeFor}
+                />
+              </View>
+            </View>
+          </KeyboardStickyView>
+        )}
+      </View>
       <MentionSheet
         open={citing.open}
         type={citing.type}
@@ -302,7 +302,7 @@ export function ConversationView({
       />
       <RenameSheet chat={renaming} onClose={() => setRenaming(null)} onSave={actions.rename} />
       <DraftSheet draft={reading} onClose={() => setReading(null)} />
-    </View>
+    </Page>
   );
 }
 
@@ -328,7 +328,7 @@ function ThreadSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  fill: { flex: 1 },
   banner: {
     width: '100%',
     maxWidth: size.content,
@@ -336,15 +336,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.md,
   },
-  dock: {
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
-    paddingHorizontal: space.lg,
-    paddingTop: space.sm,
-    backgroundColor: colors.background,
+  over: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  dock: { paddingTop: space.sm },
+  // A conversa some aos poucos atrás da caixa, e não passa por baixo dela até o fim da tela.
+  fade: {
+    ...StyleSheet.absoluteFill,
+    backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${colors.background} 70%)`,
   },
-  caution: { paddingTop: space.sm },
+  box: { width: '100%', maxWidth: size.content, alignSelf: 'center', paddingHorizontal: space.lg },
   skeleton: { flex: 1, gap: 36, padding: space.lg },
   pair: { gap: space.md },
   right: { alignSelf: 'flex-end' },

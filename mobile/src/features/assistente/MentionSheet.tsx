@@ -50,7 +50,7 @@ export function MentionSheet({
       <SearchField
         value={term}
         onSearch={setTerm}
-        placeholder="Nome, número ou assunto"
+        label="Pesquisar um item do Orvya"
         autoFocus
         style={styles.search}
       />
@@ -79,15 +79,10 @@ export function MentionSheet({
             )),
         ])}
         {!groups.length && <PickerMessage>{error ? assistantError(error) : message}</PickerMessage>}
-        {!groups.length && error && (
-          <Button title="Tentar novamente" variant="neutral" onPress={retry} style={styles.retry} />
-        )}
+        {!groups.length && error && <Button title="Tentar novamente" variant="neutral" hug onPress={retry} />}
       </ScrollView>
     </Sheet>
   );
 }
 
-const styles = StyleSheet.create({
-  search: { marginHorizontal: space.lg, marginBottom: space.xs },
-  retry: { alignSelf: 'center' },
-});
+const styles = StyleSheet.create({ search: { marginHorizontal: space.lg, marginBottom: space.xs } });

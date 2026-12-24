@@ -1,14 +1,14 @@
 import { useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { Keyboard, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { IconButton } from '@/components/Button';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { SOURCES, type Source } from '@/components/Attachments';
 import type { TextInputRef } from '@/components/Field';
-import { GlassPressable } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
+import type { MenuContent } from '@/components/Menu';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
-import { showMenu } from '@/lib/dialogs';
+import { RoundAction, WritingBox } from '@/components/WritingBox';
 import { pickDocuments, pickPhotos, takePhoto, type PickedFile } from '@/lib/files';
-import { colors, fonts, radius, space, typography } from '@/theme';
+import { colors, space } from '@/theme';
 import { AttachedFiles } from './AttachedFiles';
 import { ACCEPT, checkFiles, isPhoto, MAX_FILES, roomFor } from './attachments';
 import type { Question } from './conversationState';
@@ -20,10 +20,6 @@ import { TriggerPanel } from './TriggerPanel';
 import { DEEP, triggerAt, withoutTrigger } from './triggers';
 import type { MentionType, Skill } from './types';
 
-/** O mesmo limite do `Text` do app. */
-const FONT_SCALE_MAX = 1.4;
-
-type Source = 'camera' | 'photos' | 'files';
 const PICK = {
   camera: () => takePhoto(),
   photos: () => pickPhotos(),
@@ -52,8 +48,8 @@ export interface ComposerProps {
 }
 
 /**
- * Caixa de mensagem: o texto, os registros citados com @, a habilidade, os anexos e a análise profunda. "@" e "/"
- * digitados abrem a lista logo acima dela; o "+" e a maleta fazem o mesmo para quem não conhece os atalhos.
+ * Caixa de mensagem: o "+", o texto e o enviar. O "+" reúne os anexos, os registros, as habilidades e a análise profunda, e o que
+ * for escolhido aparece como selo. Para quem conhece os atalhos, "@" e "/" abrem a lista logo acima dela.
  */
 export function Composer({
   draft,
@@ -71,7 +67,6 @@ export function Composer({
   onSkillTyped,
 }: ComposerProps) {
   const toast = useToast();
-  const { height, fontScale } = useWindowDimensions();
   const [boxHeight, setBoxHeight] = useState(0);
   const [focused, setFocused] = useState(false);
   const [caret, setCaret] = useState(draft.content.length);
@@ -116,23 +111,31 @@ export function Composer({
     }
   };
 
-  const more = () => {
-    const noRoom = files.length >= MAX_FILES;
-    showMenu([
-      { label: 'Tirar foto', disabled: noRoom, onPress: () => void attach('camera') },
-      { label: 'Escolher da galeria', disabled: noRoom, onPress: () => void attach('photos') },
-      { label: 'Escolher arquivo', disabled: noRoom, onPress: () => void attach('files') },
+  const more: MenuContent = {
+    actions: [
+      ...SOURCES.map(({ source, ...look }) => ({
+        ...look,
+        disabled: files.length >= MAX_FILES,
+        onPress: () => void attach(source),
+      })),
       {
-        label: 'Escolher processo ou cliente',
+        icon: 'folder',
+        label: 'Processo ou cliente',
         hidden: !mentionTypes.length,
         disabled: full,
         onPress: () => onCite(null),
       },
       {
-        label: deep ? 'Desligar a análise profunda' : DEEP.label,
-        onPress: () => change({ deep: !deep }),
+        icon: 'briefcase',
+        label: 'Habilidades',
+        divided: true,
+        onPress: () => {
+          Keyboard.dismiss();
+          setChoosingSkill(true);
+        },
       },
-    ]);
+      { icon: 'layer-group', label: DEEP.label, selected: deep, onPress: () => change({ deep: !deep }) },
+    ],
   };
 
   const ready = !blocked && !offline && !loading && !attaching && canSend(draft);
@@ -161,115 +164,79 @@ export function Composer({
           onClose={() => setDismissed(trigger.start)}
         />
       )}
-      <View
+      <WritingBox
+        inputRef={inputRef}
+        testID="caixa"
+        accessibilityLabel="Mensagem para o Assistente"
+        placeholder={blocked ? 'Indisponível agora' : (skill?.placeholder ?? 'Pergunte ao Assistente')}
+        maxLength={MAX_LENGTH}
+        editable={!blocked}
+        value={content}
+        onChangeText={write}
+        onSelectionChange={({ nativeEvent: { selection } }) => setCaret(selection.end)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onLayout={({ nativeEvent }) => setBoxHeight(nativeEvent.layout.height)}
-        style={[styles.box, focused && styles.focused, blocked && styles.blocked]}
-      >
-        <AttachedFiles
-          files={files}
-          onRemove={(file) => change({ files: files.filter((other) => other !== file) })}
-        />
-        {(!!skill || mentions.length > 0) && (
-          <View style={styles.chips}>
-            {skill && (
-              <RecordChip
-                highlighted
-                icon={skillIcon(skill.id)}
-                label={`/${skill.label}`}
-                removeLabel={`Tirar a habilidade ${skill.label}`}
-                onRemove={() => change({ skill: null })}
+        above={
+          (files.length > 0 || !!skill || mentions.length > 0) && (
+            <>
+              <AttachedFiles
+                files={files}
+                onRemove={(file) => change({ files: files.filter((other) => other !== file) })}
               />
-            )}
-            {mentions.map((mention) => {
-              const label = mention.label || MENTIONS[mention.type].label;
-              return (
-                <RecordChip
-                  key={`${mention.type}:${mention.id}`}
-                  icon={MENTIONS[mention.type].icon}
-                  label={label}
-                  removeLabel={`Tirar ${label}`}
-                  onRemove={() => change({ mentions: mentions.filter((other) => other !== mention) })}
-                />
-              );
-            })}
-          </View>
-        )}
-        <TextInput
-          ref={inputRef}
-          testID="caixa"
-          multiline
-          accessibilityLabel="Mensagem para o Assistente"
-          placeholder={
-            blocked
-              ? 'O Assistente não está disponível agora.'
-              : (skill?.placeholder ?? 'Digite sua mensagem ou use / para habilidades')
-          }
-          placeholderTextColor={colors.muted}
-          selectionColor={colors.primary}
-          maxFontSizeMultiplier={FONT_SCALE_MAX}
-          maxLength={MAX_LENGTH}
-          editable={!blocked}
-          value={content}
-          onChangeText={write}
-          onSelectionChange={({ nativeEvent: { selection } }) => setCaret(selection.end)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          style={[
-            styles.input,
-            // Duas linhas, as da dica, para a caixa não encolher na primeira letra; cresce até umas seis, e depois rola.
-            {
-              minHeight: typography.input.lineHeight * 2 * Math.min(fontScale, FONT_SCALE_MAX) + space.lg,
-              maxHeight: Math.min(150, height * 0.2) * Math.min(fontScale, FONT_SCALE_MAX),
-            },
-          ]}
-        />
-        <View style={styles.tools}>
-          <IconButton
-            icon="plus"
-            label="Mais opções"
-            size={36}
-            iconSize={20}
-            loading={attaching}
-            disabled={blocked}
-            onPress={more}
-          />
-          <IconButton
-            icon="briefcase"
-            label="Habilidades"
-            size={36}
-            iconSize={18}
-            disabled={blocked || !!skill}
-            onPress={() => {
-              Keyboard.dismiss();
-              setChoosingSkill(true);
-            }}
-          />
-          {deep && (
-            <GlassPressable
-              height={32}
-              selected
-              accessibilityRole="button"
-              accessibilityLabel="Desligar a análise profunda"
-              hitSlop={8}
-              onPress={() => change({ deep: false })}
-              style={styles.shrink}
-              contentStyle={styles.deep}
-            >
-              <Icon name="layer-group" size={14} color={colors.primaryPressed} />
-              <Text variant="small" numberOfLines={1} style={styles.deepText}>
-                {DEEP.label}
-              </Text>
-              <Icon name="times" size={12} color={colors.primaryPressed} />
-            </GlassPressable>
-          )}
-          <View style={styles.space} />
-          {answering ? (
-            <SendButton label="Parar a resposta" onPress={onStop}>
+              {(!!skill || mentions.length > 0) && (
+                <View style={styles.chips}>
+                  {skill && (
+                    <RecordChip
+                      highlighted
+                      icon={skillIcon(skill.id)}
+                      label={skill.label}
+                      removeLabel={`Tirar a habilidade ${skill.label}`}
+                      onRemove={() => change({ skill: null })}
+                    />
+                  )}
+                  {mentions.map((mention) => {
+                    const label = mention.label || MENTIONS[mention.type].label;
+                    return (
+                      <RecordChip
+                        key={`${mention.type}:${mention.id}`}
+                        icon={MENTIONS[mention.type].icon}
+                        label={label}
+                        removeLabel={`Tirar ${label}`}
+                        onRemove={() => change({ mentions: mentions.filter((other) => other !== mention) })}
+                      />
+                    );
+                  })}
+                </View>
+              )}
+            </>
+          )
+        }
+        start={
+          <RoundAction label="Adicionar à mensagem" menu={more} disabled={blocked} loading={attaching}>
+            <Icon name="plus" size="button" />
+          </RoundAction>
+        }
+        middle={
+          deep && (
+            <RecordChip
+              highlighted
+              icon="layer-group"
+              label={DEEP.label}
+              removeLabel="Desligar a análise profunda"
+              onRemove={() => change({ deep: false })}
+            />
+          )
+        }
+        end={
+          answering ? (
+            <RoundAction label="Parar a resposta" strong onPress={onStop}>
               <View style={styles.stop} />
-            </SendButton>
+            </RoundAction>
           ) : (
-            <SendButton
+            <RoundAction
               label="Enviar"
+              strong={ready}
               disabled={!ready}
               onPress={() => {
                 // A resposta precisa da tela toda.
@@ -277,66 +244,22 @@ export function Composer({
                 onSend(draft);
               }}
             >
-              <Icon name="arrow-up" size={20} color={colors.inverse} strokeWidth={2} />
-            </SendButton>
-          )}
-        </View>
-      </View>
+              <Icon name="arrow-up" size="button" color={ready ? colors.inverse : colors.subtle} />
+            </RoundAction>
+          )
+        }
+      />
       {offline && canSend(draft) && (
         <Text variant="small" tone="muted" align="center" style={styles.offline}>
           Sem conexão. Sua mensagem fica aqui até a internet voltar.
         </Text>
       )}
-      <SkillsSheet
-        open={choosingSkill}
-        deep={deep}
-        onChoose={onApplySkill}
-        onDeep={() => change({ deep: !deep })}
-        onClose={() => setChoosingSkill(false)}
-      />
+      <SkillsSheet open={choosingSkill} onChoose={onApplySkill} onClose={() => setChoosingSkill(false)} />
     </View>
   );
 }
 
-/** Enviar e parar, no mesmo lugar da caixa. */
-function SendButton({
-  label,
-  disabled,
-  onPress,
-  children,
-}: {
-  label: string;
-  disabled?: boolean;
-  onPress: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <GlassPressable
-      tone="primary"
-      height={36}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      hitSlop={6}
-      onPress={onPress}
-      style={styles.send}
-    >
-      {children}
-    </GlassPressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  box: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.panel,
-    borderCurve: 'continuous',
-    backgroundColor: colors.background,
-  },
-  focused: { borderColor: colors.primary },
-  blocked: { backgroundColor: colors.field },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -344,28 +267,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingTop: space.md,
   },
-  input: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.md,
-    paddingBottom: space.xs,
-    ...fonts.regular,
-    fontSize: typography.input.fontSize,
-    lineHeight: typography.input.lineHeight,
-    color: colors.text,
-  },
-  tools: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    paddingLeft: space.xs + 2,
-    paddingRight: space.sm,
-    paddingBottom: space.sm - 2,
-  },
-  shrink: { flexShrink: 1 },
-  deep: { flexDirection: 'row', gap: space.sm - 2, paddingHorizontal: space.md },
-  deepText: { flexShrink: 1, color: colors.primaryPressed },
-  space: { flex: 1 },
-  send: { width: 36 },
   stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.inverse },
   offline: { paddingTop: space.sm },
 });

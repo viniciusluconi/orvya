@@ -4,7 +4,6 @@ import { AccessibilityInfo } from 'react-native';
 import { IconButton } from '@/components/Button';
 import { useToast } from '@/components/Toast';
 import { haptics } from '@/lib/haptics';
-import { colors } from '@/theme';
 
 const DONE_MS = 1600;
 
@@ -45,8 +44,9 @@ export function CopyButton({
     <IconButton
       icon={done ? 'copy-check' : 'copy'}
       label={label}
-      color={done ? colors.success : colors.muted}
-      iconSize={18}
+      variant="plain"
+      small
+      done={done}
       onPress={() =>
         void copy(text(), message).then((copied) => {
           setDone(copied);

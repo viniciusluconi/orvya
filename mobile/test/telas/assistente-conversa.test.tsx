@@ -1,4 +1,3 @@
-import { ActionSheetIOS } from 'react-native';
 import {
   answer,
   approval,
@@ -21,7 +20,7 @@ import {
   tool,
   type,
 } from '../dados/assistente';
-import { chooseFromMenus } from '../dados/processos';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, person, Refusal, screen, server, waitFor, within } from '../telas';
 
 afterEach(async () => {
@@ -50,7 +49,7 @@ describe('conversa guardada', () => {
       { [SEND]: () => new LiveAnswer().stream },
     );
     expect(await screen.findByText('Resuma')).toBeTruthy();
-    expect(screen.getByText('/Resumir processo')).toBeTruthy();
+    expect(screen.getByLabelText('Resumir processo')).toBeTruthy();
     expect(screen.getByLabelText(/^Arquivo anexado: recibo\.pdf, PDF/)).toBeTruthy();
     expect(screen.getByText('Buscou processos · 1 resultado')).toBeTruthy();
     expect(screen.getByText('Ativou habilidade: Resumir processo')).toBeTruthy();
@@ -157,7 +156,7 @@ describe('conversa guardada', () => {
   });
 
   test('o menu renomeia, fixa e exclui a conversa', async () => {
-    const menus = chooseFromMenus('Renomear', 'Fixar', 'Excluir');
+    chooseFromMenus('Renomear', 'Fixar', 'Excluir');
     let saved = chat();
     await openSaved([ASKED, READ], {
       'GET /captain/chats/c1': () => ({ chat: saved, messages: [ASKED, READ] }),
@@ -167,7 +166,7 @@ describe('conversa guardada', () => {
     });
     await screen.findByText('Quais prazos vencem?');
     await press('Opções da conversa');
-    expect(menus[0]).toEqual(['Conversas', 'Fixar', 'Renomear', 'Excluir']);
+    expect(openedMenus[0].options).toEqual(['Conversas', 'Fixar', 'Renomear', 'Excluir']);
     await fireEvent.changeText(await screen.findByLabelText('Nome da conversa'), 'Prazos de dezembro ');
     await fireEvent.press(screen.getByText('Salvar'));
     await waitFor(() => expect(lastBody('PATCH /captain/chats/c1')).toEqual({ title: 'Prazos de dezembro' }));
@@ -240,8 +239,8 @@ describe('quando não dá para usar', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/comprar|contratar|plano/i)).toBeNull();
     expect(messageBox().props.editable).toBe(false);
-    expect(messageBox().props.placeholder).toBe('O Assistente não está disponível agora.');
-    expect(screen.getByLabelText('Habilidades')).toBeDisabled();
+    expect(messageBox().props.placeholder).toBe('Indisponível agora');
+    expect(screen.getByLabelText('Adicionar à mensagem')).toBeDisabled();
     expect(screen.queryByLabelText('Refazer a resposta')).toBeNull();
     await press('Pode fazer: Criar tarefa');
     await waitFor(() => expect(server.sent('POST /captain/chat/messages/r1/decide')).toHaveLength(1));
@@ -261,7 +260,7 @@ describe('quando não dá para usar', () => {
   });
 
   test('escritório só para consulta: lê, copia e nada mais', async () => {
-    const menus = chooseFromMenus('Cancelar');
+    chooseFromMenus('Notificação extrajudicial');
     await openSaved(
       [ASKED, answer('Pronto.', { proposals: [NOTICE, DEADLINE] })],
       {},
@@ -276,8 +275,7 @@ describe('quando não dá para usar', () => {
     for (const gone of ['Nova conversa', 'Refazer a resposta'])
       expect(screen.queryByLabelText(gone)).toBeNull();
     await press('Opções da conversa');
-    expect(menus[0]).toEqual(['Conversas', 'Documento desta conversa']);
-    expect(ActionSheetIOS.showActionSheetWithOptions).toHaveBeenCalledTimes(1);
+    expect(openedMenus.map(({ options }) => options)).toEqual([['Conversas', 'Notificação extrajudicial']]);
   });
 
   test('sem internet, os cartões esperam', async () => {
