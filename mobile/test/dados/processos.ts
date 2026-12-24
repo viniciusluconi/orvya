@@ -1,4 +1,4 @@
-import { ActionSheetIOS, Alert } from 'react-native';
+import { Alert } from 'react-native';
 import type {
   Demands,
   MatterDetail,
@@ -198,16 +198,3 @@ export const answerAlert = (label: string) =>
     if (!button) throw new Error(`O alerta não tem o botão "${label}"`);
     button.onPress?.();
   });
-
-/** Escolhe `labels`, um por menu aberto, na ordem. Devolve os itens de cada menu, sem o "Cancelar". */
-export function chooseFromMenus(...labels: string[]) {
-  const menus: string[][] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(({ options }, callback) => {
-    const wanted = labels[menus.length] ?? 'Cancelar';
-    menus.push(options.slice(0, -1));
-    const index = options.indexOf(wanted);
-    if (index < 0) throw new Error(`O menu não tem "${wanted}": ${options.join(', ')}`);
-    callback(index);
-  });
-  return menus;
-}

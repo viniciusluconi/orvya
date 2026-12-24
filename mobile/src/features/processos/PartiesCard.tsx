@@ -48,7 +48,7 @@ export function PartiesCard({ matter, canEdit }: { matter: MatterDetail; canEdit
           {truncated && (
             <Button
               title={showAll ? 'Mostrar menos partes' : `Ver todas as partes (${matter.parties.length})`}
-              variant="link"
+              variant="neutral"
               size="sm"
               style={styles.more}
               onPress={() => setShowAll(!showAll)}

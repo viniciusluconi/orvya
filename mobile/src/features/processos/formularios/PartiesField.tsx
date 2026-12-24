@@ -7,10 +7,11 @@ import { Button } from '@/components/Button';
 import { Checkbox, Field } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import type { LookupItem } from '@/components/Select';
+import { Block, RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import type { Suggestion } from '@/features/comum/lookups';
 import { api } from '@/lib/api';
-import { colors, hairline, radius, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import {
   changeParty,
   fillOppositeRole,
@@ -93,15 +94,15 @@ export function PartiesField({
             <Text variant="strong" accessibilityRole="header">
               {POLE_LABEL[pole]}
             </Text>
-            <View style={styles.card}>
+            <Block>
               {parties
                 .filter((party) => party.pole === pole)
-                .map((party) => (
+                .map((party, index, { length }) => (
                   <PartyRow
                     key={party.key}
                     party={party}
                     main={clients > 1 && party.key === mainKey}
-                    last={pole === 'THIRD'}
+                    last={index === length - 1}
                     errors={errors}
                     onPress={() => setOpen({ key: party.key, isNew: false })}
                     onClient={(checked) => onChange(setClient(parties, party.key, checked))}
@@ -111,12 +112,13 @@ export function PartiesField({
                 <Button
                   title={`Adicionar ao ${POLE_LABEL[pole].toLowerCase()}`}
                   icon="plus"
-                  variant="link"
+                  variant="neutral"
+                  size="sm"
                   onPress={() => add(pole)}
                   style={styles.add}
                 />
               )}
-            </View>
+            </Block>
           </View>
         ))}
       </View>
@@ -167,9 +169,9 @@ function PartyRow({
   );
   const { fontScale } = useWindowDimensions();
   // A caixa de marcar ocupa o que sobra: sem uma largura, o texto dela sumiria.
-  const width = 104 * Math.min(fontScale, 1.4);
+  const width = 116 * Math.min(fontScale, 1.4);
   return (
-    <View style={[styles.row, !last && styles.divided]}>
+    <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
@@ -198,7 +200,7 @@ function PartyRow({
             </Text>
           ))}
         </View>
-        <Icon name="angle-right" size={16} color={colors.subtle} />
+        <Icon name="angle-right" size="small" color={colors.subtle} />
       </Pressable>
       <View style={[styles.client, { width }]}>
         <Checkbox
@@ -208,6 +210,7 @@ function PartyRow({
           onChange={onClient}
         />
       </View>
+      {!last && <RowLine />}
     </View>
   );
 }
@@ -215,15 +218,7 @@ function PartyRow({
 const styles = StyleSheet.create({
   poles: { gap: space.lg },
   pole: { gap: space.sm },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
   row: { flexDirection: 'row', alignItems: 'stretch' },
-  divided: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   party: {
     flex: 1,
     flexDirection: 'row',
@@ -235,12 +230,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm + 2,
   },
   partyText: { flex: 1, gap: 2 },
-  client: {
-    justifyContent: 'center',
-    paddingHorizontal: space.md,
-    borderLeftWidth: hairline,
-    borderLeftColor: colors.border,
-  },
-  add: { alignSelf: 'flex-start', margin: space.md },
+  client: { justifyContent: 'center', paddingLeft: space.sm, paddingRight: space.lg },
+  add: { alignSelf: 'flex-start', marginHorizontal: space.lg, marginVertical: space.md },
   pressed: { backgroundColor: colors.pressed },
 });

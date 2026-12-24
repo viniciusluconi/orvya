@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { IconButton } from '@/components/Button';
+import type { MenuContent } from '@/components/Menu';
 import { Row } from '@/components/Row';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
@@ -12,10 +13,9 @@ import { contextOf } from '@/features/processos/links';
 import { useMatterOverview } from '@/features/processos/queries';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { htmlToLines } from '@/lib/html';
 import { useCursorList, type CursorPage } from '@/lib/lists';
-import { colors, size, space } from '@/theme';
+import { size, space } from '@/theme';
 import { useCanSeePublications } from './access';
 import { originNote, publicationDate, publicationHref, publicationName, publicationsCount } from './rules';
 
@@ -85,7 +85,8 @@ function MatterPublicationRow({ item, context }: { item: MatterPublication; cont
     { ...context, publication: id ? { id, label: publicationName(origin) } : null },
     { descricao: originNote(origin) },
   );
-  const openMenu = () => showMenu(create, { title: 'Criar atividade a partir da publicação' });
+  // Com um item só, o título ainda diz o que vai ser criado.
+  const menu: MenuContent = { title: 'Criar atividade a partir da publicação', actions: create };
   const folds = !id && body.length > LONG;
   return (
     <View>
@@ -96,8 +97,8 @@ function MatterPublicationRow({ item, context }: { item: MatterPublication; cont
         accessibilityLabel={[`Publicação de ${publicationDate(origin)}`, journal, body]
           .filter(Boolean)
           .join(', ')}
-        accessibilityActions={create.length ? [{ name: 'criar', label: 'Criar atividade' }] : undefined}
-        onAccessibilityAction={openMenu}
+        menu={create.length ? menu : undefined}
+        trailing={create.length > 0 && <View style={styles.space} />}
       >
         <View style={styles.line}>
           <Text>{publicationDate(origin)}</Text>
@@ -116,8 +117,8 @@ function MatterPublicationRow({ item, context }: { item: MatterPublication; cont
         <IconButton
           icon="list-plus"
           label="Criar atividade a partir da publicação"
-          color={colors.muted}
-          onPress={openMenu}
+          small
+          menu={menu}
           style={styles.create}
         />
       )}
@@ -126,6 +127,8 @@ function MatterPublicationRow({ item, context }: { item: MatterPublication; cont
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, paddingRight: size.control },
-  create: { position: 'absolute', top: space.xs, right: space.sm },
+  line: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm },
+  // O botão fica por cima deste espaço, e não dentro da linha, para o VoiceOver alcançar os dois.
+  space: { width: size.small },
+  create: { position: 'absolute', top: space.sm - 2, right: space.lg },
 });

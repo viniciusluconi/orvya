@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { answerMenu } from '../dados/publicacoes';
+import { openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server } from '../telas';
 import { MatterPublicationsPanel } from '@/features/publicacoes/MatterPublicationsPanel';
 import type { Me } from '@/lib/me';
@@ -59,7 +60,7 @@ test('cria atividade ligada ao processo e à publicação', async () => {
   await screen.findByText('2 publicações');
   const shown = answerMenu('Prazo');
   await fireEvent.press(screen.getAllByRole('button', { name: 'Criar atividade a partir da publicação' })[0]);
-  expect(shown[0]).toEqual(['Prazo', 'Audiência', 'Tarefa', 'Cancelar']);
+  expect(shown[0]).toEqual(['Prazo', 'Audiência', 'Tarefa']);
   expect(screen).toHavePathname('/atividades/nova');
   expect(screen).toHaveSearchParams({
     tipo: 'DEADLINE',
@@ -81,7 +82,8 @@ test('quem não vê Publicações lê o texto ali mesmo e só cria tarefa', asyn
   // Com um item só, o menu ainda diz o que vai ser criado; a publicação não entra no vínculo.
   const shown = answerMenu('Tarefa');
   await fireEvent.press(screen.getAllByRole('button', { name: 'Criar atividade a partir da publicação' })[0]);
-  expect(shown[0]).toEqual(['Tarefa', 'Cancelar']);
+  expect(shown[0]).toEqual(['Tarefa']);
+  expect(openedMenus[0].title).toBe('Criar atividade a partir da publicação');
   expect(screen).toHaveSearchParams({
     tipo: 'TASK',
     processo: 'p1',

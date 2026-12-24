@@ -4,12 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { Button, IconButton } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { Row } from '@/components/Row';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
-import { showMenu } from '@/lib/dialogs';
-import { colors, space } from '@/theme';
-import { CardRow } from './cards';
-import { addInstance, openMatter } from './links';
+import { space } from '@/theme';
+import { instanceActions, openMatter } from './links';
 import { instanceName } from './rules';
 import type { MatterInstance, MatterLink, MatterOverview } from './types';
 import type { MatterCommands } from './useMatterCommands';
@@ -42,19 +41,15 @@ export function RelatedCard({
     <Card
       title={total ? `Processos relacionados (${total})` : 'Processos relacionados'}
       flush
+      style={styles.list}
       action={
         canEdit &&
         matter.type === 'LAWSUIT' && (
           <IconButton
             icon="plus"
             label="Adicionar processo relacionado"
-            color={colors.primary}
-            onPress={() =>
-              showMenu([
-                { label: 'Recurso', onPress: () => addInstance(matter.id, 'APPEAL') },
-                { label: 'Desdobramento', onPress: () => addInstance(matter.id, 'INCIDENT') },
-              ])
-            }
+            small
+            menu={{ actions: instanceActions(matter.id) }}
           />
         )
       }
@@ -82,7 +77,7 @@ export function RelatedCard({
 function LinkRow({ kind, link, last }: { kind: string; link: MatterLink; last: boolean }) {
   const active = link.status === 'ACTIVE';
   return (
-    <CardRow
+    <Row
       last={last}
       onPress={() => openMatter(link.id)}
       accessibilityLabel={`${kind}, ${link.title}, ${active ? 'Ativo' : 'Encerrado'}`}
@@ -92,7 +87,7 @@ function LinkRow({ kind, link, last }: { kind: string; link: MatterLink; last: b
         {kind}
       </Text>
       <Text tone="primary">{link.title}</Text>
-    </CardRow>
+    </Row>
   );
 }
 
@@ -116,26 +111,32 @@ function InstanceRow({
     setSaving(false);
   };
   return (
-    <CardRow last={last} accessibilityLabel={`${instanceName(instance)}, ${detail}, ${followed}`}>
+    <Row last={last} accessibilityLabel={`${instanceName(instance)}, ${detail}, ${followed}`}>
       <Text>{instanceName(instance)}</Text>
       <Text tone="muted">{detail}</Text>
       <View style={styles.status}>
-        <Badge tone={instance.status === 'ACTIVE' ? 'neutral' : 'warning'}>{followed}</Badge>
+        <Badge tone={instance.status === 'ACTIVE' ? 'neutral' : 'warning'} style={styles.badge}>
+          {followed}
+        </Badge>
         {onToggle && (
           <Button
             title={instance.isMonitored ? 'Desativar' : 'Ativar'}
             accessibilityLabel={instance.isMonitored ? 'Desativar acompanhamento' : 'Ativar acompanhamento'}
-            variant="link"
+            variant="neutral"
             size="sm"
             loading={saving}
             onPress={() => void toggle()}
           />
         )}
       </View>
-    </CardRow>
+    </Row>
   );
 }
 
 const styles = StyleSheet.create({
-  status: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  // A última linha já traz o próprio respiro.
+  list: { paddingBottom: space.xs },
+  status: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  // Na altura do botão ao lado.
+  badge: { alignSelf: 'center' },
 });

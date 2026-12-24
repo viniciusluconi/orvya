@@ -6,19 +6,21 @@ import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
 import { HeaderIcons } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
+import type { MenuAction } from '@/components/Menu';
 import { Row, RowText } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, EmptyState, QueryView } from '@/components/States';
+import { Block, Page } from '@/components/Surface';
+import { SwipeRow } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useMembers } from '@/features/comum/lookups';
-import { SwipeRow } from '@/components/SwipeRow';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm, inform, showMenu, type MenuAction } from '@/lib/dialogs';
+import { confirm, inform } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, hairline, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { PublicationsGate } from './access';
 import { SEARCHES, useSearches } from './queries';
 import { searchStatus } from './rules';
@@ -27,12 +29,12 @@ import type { PublicationSearch, PublicationSearches } from './types';
 /** Nomes que o escritório acompanha nos diários oficiais: é por eles que as publicações chegam. */
 export function NamesScreen() {
   return (
-    <View style={styles.screen}>
+    <Page grouped>
       <Stack.Screen options={{ title: 'Configurar publicações' }} />
       <PublicationsGate>
         <Names />
       </PublicationsGate>
-    </View>
+    </Page>
   );
 }
 
@@ -70,10 +72,14 @@ function Names() {
           ),
         }}
       />
-      <ScrollScreen flush gap={0} onRefresh={query.refetch}>
+      <ScrollScreen onRefresh={query.refetch}>
         <QueryView
           query={query}
-          loading={<SkeletonRows rows={4} />}
+          loading={
+            <Block>
+              <SkeletonRows rows={4} />
+            </Block>
+          }
           isEmpty={({ items }) => !items.length}
           empty={
             <>
@@ -94,19 +100,24 @@ function Names() {
   );
 }
 
-const NoNames = () => (
-  <View style={styles.notice}>
-    <Banner>Seu escritório não tem nomes disponíveis para acompanhar.</Banner>
-  </View>
-);
+const NoNames = () => <Banner>Seu escritório não tem nomes disponíveis para acompanhar.</Banner>;
 
 function NameList({ searches, now }: { searches: PublicationSearches; now: number }) {
   const { items, used, limit } = searches;
   const failures = items.filter(({ isActive, lastError }) => isActive && lastError).length;
   return (
     <>
-      <View style={styles.header}>
-        <Text tone="muted">
+      {limit === 0 && <NoNames />}
+      {failures > 0 && (
+        <Banner
+          tone="warning"
+          title={`A última busca de publicações falhou para ${failures === 1 ? '1 nome' : `${failures} nomes`}`}
+        >
+          O diário oficial não respondeu. A próxima busca relê o período, sem perder publicações.
+        </Banner>
+      )}
+      <View style={styles.names}>
+        <Text tone="muted" style={styles.usage}>
           <Text variant="strong" tone="muted">
             {String(used)}
           </Text>
@@ -116,19 +127,12 @@ function NameList({ searches, now }: { searches: PublicationSearches; now: numbe
           </Text>
           {limit === 1 ? ' nome em uso.' : ' nomes em uso.'}
         </Text>
-        {limit === 0 && <Banner>Seu escritório não tem nomes disponíveis para acompanhar.</Banner>}
-        {failures > 0 && (
-          <Banner
-            tone="warning"
-            title={`A última busca de publicações falhou para ${failures === 1 ? '1 nome' : `${failures} nomes`}`}
-          >
-            O diário oficial não respondeu. A próxima busca relê o período, sem perder publicações.
-          </Banner>
-        )}
+        <Block>
+          {items.map((search, index) => (
+            <NameRow key={search.id} search={search} now={now} last={index === items.length - 1} />
+          ))}
+        </Block>
       </View>
-      {items.map((search, index) => (
-        <NameRow key={search.id} search={search} now={now} last={index === items.length - 1} />
-      ))}
     </>
   );
 }
@@ -178,10 +182,10 @@ function NameRow({ search, now, last }: { search: PublicationSearch; now: number
   const actions: MenuAction[] = perms.readOnly
     ? []
     : [
-        { label: 'Editar', onPress: () => openName(search.id) },
-        { label: 'Excluir', destructive: true, onPress: () => void remove() },
+        { label: 'Editar', icon: 'edit', onPress: () => openName(search.id) },
+        { label: 'Excluir', icon: 'trash-alt', destructive: true, onPress: () => void remove() },
       ];
-  const openMenu = actions.length ? () => showMenu(actions, { title: search.name }) : undefined;
+  const menu = actions.length ? { actions } : undefined;
 
   return (
     <SwipeRow
@@ -195,12 +199,10 @@ function NameRow({ search, now, last }: { search: PublicationSearch; now: number
         <Row
           last={last}
           onPress={actions[0]?.onPress}
-          onLongPress={openMenu}
+          menu={menu}
           accessibilityLabel={[search.name, status.label, kind, place, recipients].join(', ')}
-          accessibilityHint={actions.length ? 'Abre para editar' : undefined}
-          accessibilityActions={actions.map(({ label }) => ({ name: label, label }))}
-          onAccessibilityAction={(name) => actions.find(({ label }) => label === name)?.onPress()}
-          style={openMenu && styles.withMenu}
+          accessibilityHint={menu && 'Abre para editar'}
+          trailing={menu && <View style={styles.space} />}
         >
           <View style={styles.name}>
             <Text variant="strong" style={styles.nameText}>
@@ -217,13 +219,12 @@ function NameRow({ search, now, last }: { search: PublicationSearch; now: number
           </RowText>
           {!!failed && <RowText muted lines={2}>{`Última tentativa em ${dateTime(failed)}`}</RowText>}
         </Row>
-        {openMenu && (
+        {menu && (
           <IconButton
             icon="ellipsis-h"
             label={`Ações de ${search.name}`}
-            color={colors.muted}
-            size={MENU}
-            onPress={openMenu}
+            small
+            menu={menu}
             style={styles.menu}
           />
         )}
@@ -232,20 +233,13 @@ function NameRow({ search, now, last }: { search: PublicationSearch; now: number
   );
 }
 
-/** Largura do botão "…", ao lado do texto. */
-const MENU = 34;
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  notice: { padding: space.lg, paddingBottom: 0 },
-  header: {
-    gap: space.md,
-    padding: space.lg,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-  },
+  names: { gap: space.sm },
+  // Alinhado com o texto das linhas do bloco.
+  usage: { paddingHorizontal: space.lg },
   name: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm, rowGap: 2 },
   nameText: { flexShrink: 1 },
-  withMenu: { paddingRight: space.lg + MENU + space.md },
+  // O "…" fica por cima deste espaço, e não dentro da linha, para o VoiceOver alcançar os dois.
+  space: { width: size.small },
   menu: { position: 'absolute', top: space.sm + 2, right: space.lg },
 });

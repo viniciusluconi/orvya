@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import type { IconName } from '@/components/Icon';
 import { Tabs } from '@/components/Tabs';
 import { api } from '@/lib/api';
 
@@ -9,7 +8,6 @@ export type ViewModule = 'CONTACTS' | 'MATTERS' | 'CONSULTATIONS' | 'TASKS' | 'C
 export interface ViewChoice {
   id: string;
   name: string;
-  icon?: IconName;
   /** Filtros da visão, com os mesmos nomes e valores do web. Abrir uma visão troca todos os filtros da lista. */
   params: Record<string, string>;
 }
@@ -22,14 +20,7 @@ interface SavedView {
   config: { params: Record<string, string> };
 }
 
-/** O ícone diz quem vê a visão: só a pessoa, a equipe ou o escritório. */
-const ICONS: Record<SavedView['visibility'], IconName> = {
-  PERSONAL: 'filter',
-  TEAM: 'users',
-  OFFICE: 'building',
-};
-
-/** O mesmo que o ícone, em palavras, para o VoiceOver. */
+/** Quem mais vê a visão, para o VoiceOver: a equipe ou o escritório. */
 const audienceOf = ({ visibility, teamName }: SavedView) =>
   visibility === 'OFFICE' ? 'escritório' : visibility === 'TEAM' ? `equipe ${teamName ?? ''}` : undefined;
 
@@ -57,7 +48,6 @@ export function ViewTabs({
     ...saved.map((view) => ({
       id: view.id,
       name: view.name,
-      icon: ICONS[view.visibility],
       audience: audienceOf(view),
       params: view.config.params,
     })),
@@ -70,10 +60,9 @@ export function ViewTabs({
   };
   return (
     <Tabs
-      items={views.map(({ id, name, icon, audience }) => ({
+      items={views.map(({ id, name, audience }) => ({
         value: id,
         label: name,
-        icon,
         description: audience,
       }))}
       value={current?.id ?? ''}

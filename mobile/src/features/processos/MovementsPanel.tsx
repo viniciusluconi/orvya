@@ -16,7 +16,7 @@ import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { plural } from '@/lib/format';
 import { useCursorList, type CursorPage } from '@/lib/lists';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { useCourtDocuments } from './CourtDocuments';
 import { contextOf, openMovementForm } from './links';
 import { MovementRow } from './MovementRow';
@@ -173,7 +173,7 @@ export function MovementsPanel({ matter }: { matter: MatterDetail }) {
               <SearchToolbar
                 term={term}
                 onSearch={search}
-                placeholder="Pesquisar andamentos"
+                searchLabel="Pesquisar andamentos"
                 filterCount={applied.length}
                 onFilter={() => setFiltering(true)}
                 applied={applied}
@@ -188,9 +188,7 @@ export function MovementsPanel({ matter }: { matter: MatterDetail }) {
                   <IconButton
                     icon="sync-alt"
                     label="Atualizar com o tribunal"
-                    color={colors.primary}
-                    size={36}
-                    iconSize={18}
+                    small
                     loading={court.sending}
                     onPress={() => void court.sync()}
                   />

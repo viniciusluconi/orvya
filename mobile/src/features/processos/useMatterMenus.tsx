@@ -1,14 +1,14 @@
 import { INSTANCE_LABEL, INSTANCES } from '@orvya/shared';
 import { useState } from 'react';
+import type { MenuAction } from '@/components/Menu';
 import { OptionSheet } from '@/components/Select';
 import { useAskAssistant } from '@/features/assistente/open';
 import { useFollow } from '@/features/comentarios/useFollow';
 import { addActions } from '@/features/comum/addActions';
 import { TagsSheet } from '@/features/etiquetas/Tags';
 import { usePerms } from '@/lib/auth';
-import type { MenuAction } from '@/lib/dialogs';
 import { AttachSheet } from './AttachSheet';
-import { addInstance, contextOf, editMatter, openHistory, openMovementForm } from './links';
+import { contextOf, editMatter, instanceActions, openHistory, openMovementForm } from './links';
 import { isFollowedInCourt } from './rules';
 import type { MatterDetail } from './types';
 import { useMatterCommands } from './useMatterCommands';
@@ -38,10 +38,14 @@ export function useMatterMenus(matter: MatterDetail, onRemoved: () => void) {
   const add: MenuAction[] = [
     // Prazos e audiências primeiro: são o que mais se lança a partir de um processo.
     ...addActions(perms, ['DEADLINE', 'HEARING', 'TASK', 'EVENT'], context),
-    { label: 'Andamento', onPress: () => openMovementForm(matter.id), hidden: perms.readOnly },
+    {
+      label: 'Andamento',
+      icon: 'history',
+      onPress: () => openMovementForm(matter.id),
+      hidden: perms.readOnly,
+    },
     ...addActions(perms, ['CONSULTATION', 'DOCUMENT'], context),
-    { label: 'Recurso', onPress: () => addInstance(matter.id, 'APPEAL'), hidden: !canEditLawsuit },
-    { label: 'Desdobramento', onPress: () => addInstance(matter.id, 'INCIDENT'), hidden: !canEditLawsuit },
+    ...(canEditLawsuit ? instanceActions(matter.id) : []),
   ];
 
   const more: MenuAction[] = [
@@ -52,20 +56,28 @@ export function useMatterMenus(matter: MatterDetail, onRemoved: () => void) {
     },
     {
       label: matter.isImportant ? 'Desmarcar como importante' : 'Marcar como importante',
+      icon: 'star',
       onPress: () => void commands.toggleImportant(matter),
       hidden: !canEdit,
     },
-    { label: follow.label, onPress: follow.toggle, hidden: !follow.available },
-    { label: 'Etiquetas', onPress: () => setSheet('tags'), hidden: perms.readOnly },
-    { label: 'Editar', onPress: () => editMatter(matter.id, 'process'), hidden: !canEdit },
-    { label: 'Histórico de alterações', onPress: () => openHistory(matter) },
+    {
+      label: follow.label,
+      icon: follow.following ? 'bell-slash' : 'bell',
+      onPress: follow.toggle,
+      hidden: !follow.available,
+    },
+    { label: 'Etiquetas', icon: 'tag', onPress: () => setSheet('tags'), hidden: perms.readOnly },
+    { label: 'Editar', icon: 'edit', onPress: () => editMatter(matter.id, 'process'), hidden: !canEdit },
+    { label: 'Histórico de alterações', icon: 'history', onPress: () => openHistory(matter) },
     {
       label: matter.status === 'ACTIVE' ? 'Encerrar' : 'Ativar',
+      icon: matter.status === 'ACTIVE' ? 'archive' : 'undo',
       onPress: () => void commands.changeStatus(matter),
       hidden: !canEdit,
     },
     {
       label: matter.isMonitored ? 'Tentar vincular novamente' : 'Vincular ao tribunal',
+      icon: matter.isMonitored ? 'sync-alt' : 'landmark',
       onPress: () => void commands.linkCourt(matter),
       hidden:
         !canEditLawsuit ||
@@ -75,23 +87,37 @@ export function useMatterMenus(matter: MatterDetail, onRemoved: () => void) {
     },
     {
       label: 'Desvincular do tribunal',
+      icon: 'ban',
       onPress: () => void commands.unlinkCourt(matter),
       hidden: !canEditLawsuit || !isFollowedInCourt(matter),
     },
-    { label: 'Alterar instância atual', onPress: () => setSheet('instance'), hidden: !canEditLawsuit },
-    { label: 'Apensar outro processo a este', onPress: () => openAttach('child'), hidden: !canEdit },
+    {
+      label: 'Alterar instância atual',
+      icon: 'exchange',
+      onPress: () => setSheet('instance'),
+      hidden: !canEditLawsuit,
+    },
+    {
+      label: 'Apensar outro processo a este',
+      icon: 'link',
+      onPress: () => openAttach('child'),
+      hidden: !canEdit,
+    },
     {
       label: 'Apensar este processo a outro',
+      icon: 'code-merge',
       onPress: () => openAttach('parent'),
       hidden: !canEdit || !!matter.parentMatter,
     },
     {
       label: 'Desapensar este processo',
+      icon: 'times-circle',
       onPress: () => void commands.detach(matter.id),
       hidden: !canEdit || !matter.parentMatter,
     },
     {
       label: 'Excluir',
+      icon: 'trash-alt',
       destructive: true,
       onPress: () => void commands.remove(matter, onRemoved),
       hidden: !matter.permissions.canDelete || perms.readOnly,

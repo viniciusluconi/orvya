@@ -73,7 +73,7 @@ export function TreatmentFooter({
   return (
     <Footer style={styles.treated}>
       <View style={styles.message} accessible>
-        <Icon name="check-circle" size={16} color={colors.success} style={styles.icon} />
+        <Icon name="check-circle" color={colors.success} />
         <Text style={styles.fill}>{TREATED[status]}</Text>
       </View>
       <View style={styles.buttons}>
@@ -110,6 +110,5 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1 },
   treated: { flexDirection: 'column', gap: space.md },
   message: { flexDirection: 'row', gap: space.sm },
-  icon: { marginTop: 2 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

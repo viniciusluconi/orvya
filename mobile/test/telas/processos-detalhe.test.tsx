@@ -4,7 +4,8 @@ import type { ComponentType } from 'react';
 import { MatterScreen } from '@/features/processos/MatterScreen';
 import type { MatterDetail, MatterOverview } from '@/features/processos/types';
 import { addDaysIso, todayIso } from '@/lib/format';
-import { answerAlert, chooseFromMenus, CNJ_MASKED, demands, overview, party } from '../dados/processos';
+import { answerAlert, CNJ_MASKED, demands, overview, party } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import {
   act,
   fireEvent,
@@ -82,7 +83,7 @@ const ready = () => screen.findByText('Dados processuais');
 async function menu(button: 'Mais ações' | 'Adicionar ao processo', choose?: string) {
   const menus = chooseFromMenus(...(choose ? [choose] : []));
   await fireEvent.press(screen.getByLabelText(button));
-  return menus[0];
+  return menus.at(-1)?.options;
 }
 
 afterEach(() => jest.restoreAllMocks());
@@ -608,7 +609,7 @@ describe('seções e estados', () => {
   test('financeiro: quem não edita só consulta', async () => {
     await open(overview(NO_EDIT), { url: '/processos/p1?secao=financeiro' });
     const row = await screen.findByLabelText(/^Danos morais, Valor corrigido/);
-    expect(row.props.accessibilityActions).toEqual([]);
+    expect(row.props.accessibilityActions).toBeUndefined();
     expect(screen.queryByText('Atualizar valores')).toBeNull();
     expect(screen.queryByLabelText('Adicionar valor')).toBeNull();
     expect(within(row).getByText('Danos morais')).toBeTruthy();

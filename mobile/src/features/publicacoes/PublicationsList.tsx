@@ -6,14 +6,13 @@ import { Button, IconButton } from '@/components/Button';
 import { Field, RadioGroup } from '@/components/Field';
 import { SkeletonCards } from '@/components/Loading';
 import { Footer, ListHeader, PagedList } from '@/components/Screen';
-import { OptionSheet } from '@/components/Select';
+import { optionsMenu } from '@/components/Select';
 import { Banner, EmptyState } from '@/components/States';
 import { useHiddenTabBar } from '@/components/TabBar';
 import { useToast } from '@/components/Toast';
 import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { errorMessage } from '@/lib/errors';
 import { useCursorList } from '@/lib/lists';
 import { space } from '@/theme';
@@ -59,7 +58,6 @@ export function PublicationsList({
   const { treat, treatMany } = useTreatment();
   const searches = useSearches();
   const [filtering, setFiltering] = useState(false);
-  const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const list = useCursorList<Publication, PublicationsPage>({
     queryKey: [...LISTS, filters.kind, filters.status, filters.q, filters.period],
@@ -127,6 +125,7 @@ export function PublicationsList({
   return (
     <>
       <PagedList
+        blocks
         list={list}
         testID="publicacoes"
         onRefresh={onRefresh}
@@ -142,7 +141,7 @@ export function PublicationsList({
             <SearchToolbar
               term={filters.q}
               onSearch={(q) => onFilters({ q })}
-              placeholder="Pesquisar publicações"
+              searchLabel="Pesquisar publicações"
               filterCount={period ? 1 : 0}
               onFilter={() => setFiltering(true)}
               applied={
@@ -160,8 +159,16 @@ export function PublicationsList({
                 title={statusLabel}
                 accessibilityLabel={`Situação: ${statusLabel}`}
                 variant="neutral"
-                menu
-                onPress={() => setChoosing(true)}
+                size="sm"
+                arrow
+                menu={optionsMenu({
+                  options: STATUSES.map(({ value, label }) => ({
+                    value,
+                    label: counts ? `${label} (${counts[value].toLocaleString('pt-BR')})` : label,
+                  })),
+                  value: filters.status,
+                  onSelect: (status) => status && onFilters({ status }),
+                })}
               />
               {selectable && items.length > 0 && (
                 <SelectionLink
@@ -238,17 +245,6 @@ export function PublicationsList({
           onTreat={(action) => void treatSelected(action)}
         />
       )}
-      <OptionSheet
-        open={choosing}
-        onClose={() => setChoosing(false)}
-        title="Situação"
-        options={STATUSES.map(({ value, label }) => ({
-          value,
-          label: counts ? `${label} (${counts[value].toLocaleString('pt-BR')})` : label,
-        }))}
-        value={filters.status}
-        onSelect={(status) => status && onFilters({ status })}
-      />
       <FilterSheet
         open={filtering}
         onClose={() => setFiltering(false)}
@@ -289,14 +285,18 @@ function SelectionLink({
   onAll: () => void;
   onClear: () => void;
 }) {
-  if (selected === undefined) return <Button title="Selecionar" variant="link" onPress={onStart} />;
+  if (selected === undefined)
+    return <Button title="Selecionar" variant="neutral" size="sm" onPress={onStart} />;
   if (selected >= total)
-    return <Button title="Limpar seleção" variant="link" disabled={disabled} onPress={onClear} />;
+    return (
+      <Button title="Limpar seleção" variant="neutral" size="sm" disabled={disabled} onPress={onClear} />
+    );
   return (
     <Button
       title={total === 1 ? 'Selecionar o resultado' : `Selecionar todas (${total.toLocaleString('pt-BR')})`}
       accessibilityLabel={`Selecionar todas as ${publicationsCount(total)}`}
-      variant="link"
+      variant="neutral"
+      size="sm"
       disabled={disabled}
       onPress={onAll}
     />
@@ -360,17 +360,17 @@ function SelectionBar({
         <IconButton
           icon="ellipsis-h"
           label="Mais ações das selecionadas"
-          size={48}
           disabled={disabled}
-          onPress={() =>
-            showMenu([
+          menu={{
+            actions: [
               {
                 label: 'Não é do escritório (excluir)',
+                icon: 'trash-alt',
                 destructive: true,
                 onPress: () => onTreat('exclude'),
               },
-            ])
-          }
+            ],
+          }}
         />
       </Footer>
     </View>
@@ -390,5 +390,5 @@ const styles = StyleSheet.create({
   // Com a letra muito grande, um botão desce para outra linha em vez de perder o fim do nome. Em pontos, como no rodapé da
   // publicação: em porcentagem, o iPad erra a conta.
   action: { flexGrow: 1, minWidth: 124 },
-  actions: { flexWrap: 'wrap' },
+  actions: { flexWrap: 'wrap', alignItems: 'center' },
 });

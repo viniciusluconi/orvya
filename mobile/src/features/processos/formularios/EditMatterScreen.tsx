@@ -168,9 +168,7 @@ function EditMatterForm({
         return form.submit(() => check().errors, save);
       }}
     >
-      <Text variant="support" tone="muted">
-        {matter.title}
-      </Text>
+      <Text tone="muted">{matter.title}</Text>
       {incomplete && (
         <>
           <Banner tone="warning" title="Complete as partes do processo">

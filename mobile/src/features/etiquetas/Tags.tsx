@@ -76,12 +76,13 @@ export function TagsFilterField({
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, maxWidth: '100%' },
+  // A mesma forma de `Badge`, que costuma vir ao lado.
   chip: {
     justifyContent: 'center',
-    minHeight: 20,
+    minHeight: 22,
     maxWidth: 160,
     paddingHorizontal: space.sm,
-    paddingVertical: 2,
-    borderRadius: radius.chip,
+    paddingVertical: 3,
+    borderRadius: radius.badge,
   },
 });

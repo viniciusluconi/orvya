@@ -40,7 +40,7 @@ describe('edição do processo', () => {
       `/processos/m1/editar?grupo=${group}`,
       { 'processos/[id]/editar': EditMatterScreen },
       { 'GET /matters/m1': saved, 'PUT /matters/m1': saved, 'GET /suggest': [], ...answers },
-      { others: ['inicio'], ...options },
+      { others: ['agenda'], ...options },
     );
   const put = () => server.sent('PUT /matters/m1')[0];
 
@@ -52,7 +52,7 @@ describe('edição do processo', () => {
       expect(screen.queryByLabelText(label)).toBeNull();
     await type('Valor da condenação', '2500,50');
     await press('Salvar alterações');
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(put().headers['If-Match']).toBe('3');
     expect(put().body).toMatchObject({
       convictionValue: '2500.50',
@@ -224,7 +224,7 @@ describe('recurso e desdobramento', () => {
         'GET /suggest': [{ id: 't1', label: 'TJSP', sublabel: 'Tribunal de Justiça - SP' }],
         ...answers,
       },
-      { others: ['inicio'], me: { ...person({}), plan } },
+      { others: ['agenda'], me: { ...person({}), plan } },
     );
   const sent = () => server.sent('POST /matters/m1/instances')[0].body;
 
@@ -361,7 +361,7 @@ describe('valor do processo', () => {
       `/processos/m1/valor${search}`,
       { 'processos/[id]/valor': DemandFormScreen },
       { 'GET /reference/demand-types': OPTIONS, ...answers },
-      { others: ['inicio'] },
+      { others: ['agenda'] },
     );
 
   test('adiciona com índice, juros e risco', async () => {

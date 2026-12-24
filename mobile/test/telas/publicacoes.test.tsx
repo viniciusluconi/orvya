@@ -102,6 +102,18 @@ describe('lista', () => {
     expect(server.missing).toEqual([]);
   });
 
+  test('o "…" fica fora da área que abre a publicação: o menu do iPhone não segura o toque de quem está em volta', async () => {
+    await open();
+    await screen.findByText('21/12/2026');
+    const opens = (name: string | RegExp) => {
+      let around = screen.getAllByRole('button', { name })[0].parent;
+      while (around && !around.props.onClick) around = around.parent;
+      return !!around;
+    };
+    expect(opens(/^Publicação de 21/)).toBe(true);
+    expect(opens('Mais ações da publicação')).toBe(false);
+  });
+
   test('sem nenhuma publicação no escritório, convida a cadastrar os nomes', async () => {
     await open({ 'GET /publications': page([]), 'GET /publications/counts': counts(0) });
     expect(await screen.findByText('Receba e trate as publicações do seu escritório')).toBeTruthy();
@@ -225,7 +237,7 @@ describe('tratamento', () => {
     without('pub-1');
     await press('Mais ações da publicação');
     expect(await screen.findByText('Publicação excluída do aplicativo com sucesso.')).toBeTruthy();
-    expect(menus).toEqual([['Selecionar', 'Não é do escritório', 'Cancelar']]);
+    expect(menus).toEqual([['Selecionar', 'Não é do escritório']]);
     expect(asked[0]).toContain('não voltará nas próximas buscas. Esta ação não pode ser desfeita.');
     expect(server.sent('POST /publications/pub-1/exclude')).toHaveLength(1);
   });

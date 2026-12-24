@@ -1,6 +1,7 @@
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '@/components/Button';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
@@ -103,16 +104,15 @@ export function CourtDocuments({ movement, list }: { movement: Movement; list: C
     );
   const problem = retry.error && courtError(retry.error);
   return (
-    <View>
+    <View style={styles.retry}>
       {!!problem && <Text tone="muted">{typeof problem === 'string' ? problem : errorMessage(problem)}</Text>}
-      <Text
-        tone="primary"
-        accessibilityRole="button"
-        style={styles.retry}
+      <Button
+        title={asked ? 'Tentar de novo' : 'Buscar documentos do tribunal'}
+        variant="neutral"
+        size="sm"
         onPress={() => (asked ? void retry.refetch() : setAsked(true))}
-      >
-        {asked ? 'Tentar de novo' : 'Buscar documentos do tribunal'}
-      </Text>
+        style={styles.button}
+      />
     </View>
   );
 }
@@ -161,5 +161,6 @@ const styles = StyleSheet.create({
   document: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 36 },
   name: { flex: 1 },
   pressed: { opacity: 0.6 },
-  retry: { alignSelf: 'flex-start', paddingVertical: space.sm },
+  retry: { gap: space.sm, paddingVertical: space.xs },
+  button: { alignSelf: 'flex-start' },
 });

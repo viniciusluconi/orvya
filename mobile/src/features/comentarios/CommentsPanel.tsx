@@ -111,7 +111,7 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
 
   const comments = query.data;
   return (
-    <Animated.View style={[styles.panel, lift]}>
+    <Animated.View style={[styles.fill, lift]}>
       {comments?.length ? (
         <View style={styles.fill}>
           <FlatList
@@ -179,7 +179,6 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
 }
 
 const styles = StyleSheet.create({
-  panel: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   list: {
     flexGrow: 1,

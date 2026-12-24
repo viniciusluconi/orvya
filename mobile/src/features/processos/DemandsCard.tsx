@@ -6,12 +6,13 @@ import { Badge } from '@/components/Badge';
 import { Button, IconButton } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { SkeletonRows } from '@/components/Loading';
+import type { MenuAction } from '@/components/Menu';
 import { Row } from '@/components/Row';
 import { Banner, EmptyState, QueryView } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
-import { confirm, showMenu } from '@/lib/dialogs';
+import { confirm } from '@/lib/dialogs';
 import { date, dateTime } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
 import { colors, space } from '@/theme';
@@ -72,12 +73,7 @@ export function DemandsCard({ matterId, canEdit }: { matterId: string; canEdit: 
       flush
       action={
         canEdit && (
-          <IconButton
-            icon="plus"
-            label="Adicionar valor"
-            color={colors.primary}
-            onPress={() => openDemandForm(matterId)}
-          />
+          <IconButton icon="plus" label="Adicionar valor" small onPress={() => openDemandForm(matterId)} />
         )
       }
     >
@@ -184,9 +180,11 @@ function Demand({
   ]
     .filter(Boolean)
     .join(' · ');
-  const menu = [
-    ...(onEdit ? [{ label: 'Editar valor', onPress: onEdit }] : []),
-    ...(onRemove ? [{ label: 'Excluir valor', onPress: onRemove, destructive: true }] : []),
+  const actions: MenuAction[] = [
+    ...(onEdit ? [{ label: 'Editar valor', icon: 'edit' as const, onPress: onEdit }] : []),
+    ...(onRemove
+      ? [{ label: 'Excluir valor', icon: 'trash-alt' as const, destructive: true, onPress: onRemove }]
+      : []),
   ];
   return (
     <SwipeRow
@@ -196,9 +194,8 @@ function Demand({
     >
       <Row
         last={last}
-        style={styles.row}
         onPress={onEdit}
-        onLongPress={menu.length ? () => showMenu(menu, { title: demand.subject }) : undefined}
+        menu={actions.length ? { actions } : undefined}
         accessibilityLabel={[
           demand.subject,
           `Valor corrigido ${corrected}`,
@@ -210,8 +207,6 @@ function Demand({
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={onEdit && 'Edita o valor'}
-        accessibilityActions={menu.map(({ label }) => ({ name: label, label }))}
-        onAccessibilityAction={(name) => menu.find(({ label }) => label === name)?.onPress()}
       >
         <View style={styles.title}>
           <Text variant="medium" style={styles.fill}>
@@ -241,10 +236,9 @@ function Demand({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   body: { gap: space.md },
-  inset: { gap: space.md, paddingHorizontal: space.xl },
+  inset: { gap: space.md, paddingHorizontal: space.lg },
   totals: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.md },
   total: { gap: 2 },
-  row: { paddingHorizontal: space.xl },
   title: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   foot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
 });

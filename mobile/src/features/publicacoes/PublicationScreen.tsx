@@ -7,13 +7,14 @@ import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
 import { HeaderIcons } from '@/components/Header';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
+import type { MenuAction } from '@/components/Menu';
 import { EmptyState, ErrorState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useAskAssistant } from '@/features/assistente/open';
 import { useAssistant } from '@/features/assistente/status';
 import { ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { useRefresh } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
 import { colors, size, space } from '@/theme';
@@ -51,12 +52,12 @@ const LONG_TEXT = 3000;
 /** Publicação aberta pela lista, por um aviso ou pelo processo: a leitura, o processo, as atividades e o tratamento. */
 export function PublicationScreen() {
   return (
-    <View style={styles.screen}>
+    <Page grouped>
       <Stack.Screen options={{ title: 'Publicação' }} />
       <PublicationsGate>
         <Loader />
       </PublicationsGate>
-    </View>
+    </Page>
   );
 }
 
@@ -162,31 +163,32 @@ function Detail({
     else goBack();
   };
 
-  const openMenu = () =>
-    showMenu([
-      {
-        label: 'Copiar texto',
-        hidden: !text,
-        onPress: () => void copy(text, 'Texto da publicação copiado.'),
-      },
-      {
-        label: 'Compartilhar texto',
-        hidden: !text,
-        onPress: () =>
-          void Share.share({ message: `${publicationName(p)}\n\n${text}` }).catch(() => undefined),
-      },
-      {
-        ...askAssistant({ type: 'publication', id: p.id, label: publicationName(p) }),
-        ...(secret && { hidden: true }),
-      },
-      {
-        label: 'Não é do escritório',
-        destructive: true,
-        hidden: !canExclude,
-        disabled: !!busy,
-        onPress: () => void run('exclude'),
-      },
-    ]);
+  const actions: MenuAction[] = [
+    {
+      label: 'Copiar texto',
+      icon: 'copy',
+      hidden: !text,
+      onPress: () => void copy(text, 'Texto da publicação copiado.'),
+    },
+    {
+      label: 'Compartilhar texto',
+      icon: 'share-alt',
+      hidden: !text,
+      onPress: () => void Share.share({ message: `${publicationName(p)}\n\n${text}` }).catch(() => undefined),
+    },
+    {
+      ...askAssistant({ type: 'publication', id: p.id, label: publicationName(p) }),
+      ...(secret && { hidden: true }),
+    },
+    {
+      label: 'Não é do escritório',
+      icon: 'trash-alt',
+      destructive: true,
+      hidden: !canExclude,
+      disabled: !!busy,
+      onPress: () => void run('exclude'),
+    },
+  ];
 
   return (
     <>
@@ -197,19 +199,17 @@ function Detail({
               items={[
                 {
                   icon: 'angle-up',
-                  iconSize: 26,
                   label: 'Publicação anterior',
                   disabled: !previousId,
                   onPress: () => previousId && go(previousId),
                 },
                 {
                   icon: 'angle-down',
-                  iconSize: 26,
                   label: 'Próxima publicação',
                   disabled: !nextId,
                   onPress: () => nextId && go(nextId),
                 },
-                { icon: 'ellipsis-h', label: 'Mais ações', onPress: openMenu },
+                { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions } },
               ]}
             />
           ),
@@ -305,9 +305,7 @@ function Summary({ publication: p }: { publication: PublicationDetail }) {
             <IconButton
               icon="copy"
               label="Copiar número do processo"
-              color={colors.muted}
-              size={28}
-              iconSize={16}
+              small
               onPress={() => void copy(number, 'Número do processo copiado.')}
             />
           )}
@@ -323,7 +321,6 @@ function Summary({ publication: p }: { publication: PublicationDetail }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   loading: { gap: space.lg, padding: space.lg },
   content: {

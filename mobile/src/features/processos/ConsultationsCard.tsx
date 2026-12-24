@@ -3,13 +3,13 @@ import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Skeleton } from '@/components/Loading';
+import { Row } from '@/components/Row';
 import { EmptyState, QueryView } from '@/components/States';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useCursorList, type CursorPage } from '@/lib/lists';
 import { space } from '@/theme';
-import { CardRow } from './cards';
 import { openConsultation } from './links';
 
 interface MatterConsultation {
@@ -31,7 +31,7 @@ export function ConsultationsCard({ matterId }: { matterId: string }) {
       ),
   });
   return (
-    <Card title="Atendimentos" flush>
+    <Card title="Atendimentos" flush style={styles.list}>
       <QueryView
         query={query}
         compact
@@ -52,7 +52,7 @@ export function ConsultationsCard({ matterId }: { matterId: string }) {
                 : 'Sem registros';
               const closed = item.status === 'CLOSED';
               return (
-                <CardRow
+                <Row
                   key={item.id}
                   last={index === items.length - 1}
                   onPress={() => openConsultation(item.id)}
@@ -63,13 +63,13 @@ export function ConsultationsCard({ matterId }: { matterId: string }) {
                   <Text variant="small" tone="muted">
                     {last}
                   </Text>
-                </CardRow>
+                </Row>
               );
             })}
             {query.hasNextPage && (
               <Button
                 title="Mostrar mais atendimentos"
-                variant="link"
+                variant="neutral"
                 size="sm"
                 loading={query.isFetchingNextPage}
                 onPress={query.isFetchNextPageError ? () => void query.fetchNextPage() : loadMore}
@@ -84,6 +84,8 @@ export function ConsultationsCard({ matterId }: { matterId: string }) {
 }
 
 const styles = StyleSheet.create({
-  loading: { gap: space.md, paddingHorizontal: space.xl },
-  more: { alignSelf: 'flex-start', marginLeft: space.md },
+  // A última linha já traz o próprio respiro.
+  list: { paddingBottom: space.xs },
+  loading: { gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.md },
+  more: { alignSelf: 'flex-start', marginLeft: space.lg, marginVertical: space.sm },
 });

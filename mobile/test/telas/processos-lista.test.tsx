@@ -3,7 +3,8 @@ import { router, type Href } from 'expo-router';
 import { addDaysIso, todayIso } from '@/lib/format';
 import { ContactMattersPanel } from '@/features/processos/ContactMattersPanel';
 import { MattersScreen } from '@/features/processos/MattersScreen';
-import { answerAlert, chooseFromMenus, CNJ_MASKED, matterItem, mattersPage } from '../dados/processos';
+import { answerAlert, CNJ_MASKED, matterItem, mattersPage } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import {
   act,
   fireEvent,
@@ -56,7 +57,7 @@ const open = (answers: Record<string, unknown> = {}, options = {}, url = '/proce
     url,
     { processos: MattersScreen },
     { ...ANSWERS, ...answers },
-    { others: ['processos/novo', 'processos/[id]', 'inicio'], ...options },
+    { others: ['processos/novo', 'processos/[id]', 'agenda'], ...options },
   );
 
 const searches = () =>
@@ -122,17 +123,17 @@ describe('lista de processos', () => {
     await screen.findByText(CNJ_MASKED);
     expect(screen.queryByText('3 de 40 processos')).toBeNull();
 
-    await fireEvent.changeText(screen.getByPlaceholderText('Pesquisar processos'), 'aurora');
+    await fireEvent.changeText(screen.getByLabelText('Pesquisar processos'), 'aurora');
     await act(async () => void jest.advanceTimersByTime(400));
     await waitFor(() => expect(lastSearch().q).toBe('aurora'));
     expect(await screen.findByText('3 de 40 processos')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Situação dos processos: Ativos'));
-    await fireEvent.press(screen.getByLabelText('Todos'));
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Todos' }));
     await waitFor(() => expect(lastSearch()).toMatchObject({ q: 'aurora', status: 'ALL' }));
 
     await fireEvent.press(screen.getByLabelText('Ordenar por: Últ. andamento · Decrescente'));
-    await fireEvent.press(screen.getByLabelText('Título · Crescente'));
+    await fireEvent.press(screen.getByRole('menuitem', { name: 'Título · Crescente' }));
     await waitFor(() => expect(lastSearch().sort).toBe('title:asc'));
     jest.useRealTimers();
   });
@@ -253,7 +254,7 @@ describe('ações na linha', () => {
     await screen.findByText(CNJ_MASKED);
     const menus = chooseFromMenus('Copiar número');
     await fireEvent(row('Marina Prates'), 'longPress');
-    expect(menus[0]).toEqual(['Copiar número', 'Etiquetar', 'Marcar como importante', 'Encerrar']);
+    expect(menus[0].options).toEqual(['Copiar número', 'Etiquetar', 'Marcar como importante', 'Encerrar']);
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(CNJ_MASKED);
     expect(await screen.findByText('Número do processo copiado.')).toBeTruthy();
   });
@@ -287,7 +288,7 @@ describe('estados', () => {
   test('sem nenhum processo, convida a cadastrar', async () => {
     await open({ 'POST /matters/search': mattersPage([], { grandTotal: 0 }) });
     expect(await screen.findByText('Gerencie e organize seus processos no Orvya')).toBeTruthy();
-    expect(screen.queryByPlaceholderText('Pesquisar processos')).toBeNull();
+    expect(screen.queryByLabelText('Pesquisar processos')).toBeNull();
     await fireEvent.press(screen.getByText('Adicionar processo'));
     expect(screen).toHavePathname('/processos/novo');
   });

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, radius, space } from '@/theme';
+import { space } from '@/theme';
 import { ReadingText } from './PublicationTextCard';
 import { publicationName } from './rules';
 import { highlightSegments, publicationPreview, publicationText, readingBlocks } from './text';
@@ -14,7 +15,7 @@ export function PublicationExcerpt({ publication: p }: { publication: Publicatio
   const [open, setOpen] = useState(false);
   const preview = publicationPreview(p.content);
   return (
-    <View style={styles.box}>
+    <Block padded style={styles.box}>
       <Text variant="smallStrong" tone="muted">
         {publicationName(p)}
       </Text>
@@ -22,7 +23,7 @@ export function PublicationExcerpt({ publication: p }: { publication: Publicatio
       {!!preview && (
         <Button
           title="Ver texto da publicação"
-          variant="link"
+          variant="neutral"
           size="sm"
           onPress={() => setOpen(true)}
           style={styles.more}
@@ -38,17 +39,12 @@ export function PublicationExcerpt({ publication: p }: { publication: Publicatio
           />
         )}
       </Sheet>
-    </View>
+    </Block>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    gap: space.xs,
-    padding: space.md,
-    borderRadius: radius.card,
-    backgroundColor: colors.field,
-  },
-  more: { alignSelf: 'flex-start' },
+  box: { gap: space.xs },
+  more: { alignSelf: 'flex-start', marginTop: space.xs },
   text: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
 });
