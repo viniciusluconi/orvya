@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { colors } from '@/theme';
 import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
+import { HeaderButton, HeaderIcons, stackHeaderOptions } from './Header';
 
 // Um iPhone com o vidro do iOS 26. Sem ele, o desenho equivalente é o que os outros testes percorrem.
 jest.mock('expo-glass-effect', () => {
@@ -70,6 +71,18 @@ test('dentro de um grupo de vidro ou de um campo, o botão não desenha outro', 
     </>,
   );
   expect(screen.getAllByTestId('vidro')).toHaveLength(1);
+});
+
+test('na barra do iPhone, quem desenha a pílula é o sistema, e o botão de voltar é o dele', async () => {
+  await render(
+    <>
+      <HeaderIcons items={[{ icon: 'plus', label: 'Adicionar', onPress: jest.fn() }]} />
+      <HeaderButton title="Fechar" onPress={jest.fn()} />
+    </>,
+  );
+  expect(screen.getByRole('button', { name: 'Adicionar' })).toBeTruthy();
+  expect(screen.queryByTestId('vidro')).toBeNull();
+  expect(stackHeaderOptions.headerLeft).toBeUndefined();
 });
 
 test('com um menu, o toque é do menu do iPhone, que sai do próprio botão', async () => {
