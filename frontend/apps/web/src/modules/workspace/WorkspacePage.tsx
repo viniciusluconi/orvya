@@ -37,17 +37,6 @@ import { AddButton } from '@/components/AddButton';
 /** Parâmetros da URL que as visões salvas de tarefas guardam: a lista de tarefas e as abas padrão. */
 const TASK_VIEW_KEYS = ['list', 'mine', 'unassigned'];
 
-/** Título da lista abaixo dos indicadores. */
-const listTitle = 'm-0 mb-3 font-heading text-base text-foreground';
-
-/** Nome da lista de tarefas aberta pela URL (`?list=`); enquanto as listas carregam, o nome genérico. */
-function TaskListTitle({ id }: { id: string }) {
-  const lists = useTaskLists();
-  return (
-    <h2 className={listTitle}>{lists.data?.find((list) => list.id === id)?.name ?? 'Lista de tarefas'}</h2>
-  );
-}
-
 export default function WorkspacePage() {
   const [params] = useSearchParams();
   // Uma lista de tarefas ou a lixeira aberta pelo endereço aparece mesmo com o bloco das atividades oculto.
@@ -66,12 +55,14 @@ function WorkspaceActivities() {
   const [params, setParams] = useSearchParams();
   const listId = params.get('list') ?? '';
   const trash = params.get('trash') === '1';
-  // Abas "Meus" e "Sem responsável" das visões salvas.
+  // Abas "Minhas" e "Sem responsável" das visões salvas.
   const mine = params.get('mine') === 'true';
   const unassigned = params.get('unassigned') === 'true';
-  const queue = lists.data?.find((l) => l.id === listId && l.isQueue) ?? null;
+  const list = lists.data?.find((l) => l.id === listId) ?? null;
+  const queue = list?.isQueue ? list : null;
+  // Título ao lado das abas: o nome da lista aberta pela URL (`?list=`) ou as atividades do dia.
+  const title = listId ? (list?.name ?? 'Lista de tarefas') : 'Atividades de hoje';
 
-  const [showToday, setShowToday] = useState(true);
   const [showDone, setShowDone] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
   const [invite, setInvite] = useState(false);
@@ -164,27 +155,19 @@ function WorkspaceActivities() {
           {!trash && (
             <SavedViewTabs
               module="TASKS"
+              title={title}
               keys={TASK_VIEW_KEYS}
               pageKey="activities.page"
               defaults={[
-                { id: 'all', label: 'Todos', params: {} },
-                { id: 'mine', label: 'Meus', params: { mine: 'true' } },
+                { id: 'all', label: 'Todas', params: {} },
+                { id: 'mine', label: 'Minhas', params: { mine: 'true' } },
                 { id: 'unassigned', label: 'Sem responsável', params: { unassigned: 'true' } },
               ]}
             />
           )}
-          {/* Sem atividade nenhuma, o estado vazio já tem o próprio título. */}
-          {trash ? (
-            <h2 className={listTitle}>Lixeira</h2>
-          ) : listId ? (
-            <TaskListTitle id={listId} />
-          ) : (
-            <>
-              {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
-              <QueueShortcuts />
-              {!empty && open.length === 0 && <h2 className={listTitle}>Atividades de hoje</h2>}
-            </>
-          )}
+          {trash && <h2 className="m-0 mb-3 font-heading text-base text-foreground">Lixeira</h2>}
+          {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
+          {!trash && !listId && <QueueShortcuts />}
           {listId && !trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
           {empty && !trash ? (
             <EmptyState
@@ -253,19 +236,7 @@ function WorkspaceActivities() {
                   }
                 />
               )}
-              {open.length > 0 &&
-                (listId ? (
-                  <ActivityList plain embedded adaptive items={open} onOpen={openActivity} />
-                ) : (
-                  <FormSection
-                    collapsible
-                    title={`Atividades de hoje (${open.length})`}
-                    open={showToday}
-                    onOpenChange={setShowToday}
-                  >
-                    <ActivityList plain embedded adaptive items={open} onOpen={openActivity} />
-                  </FormSection>
-                ))}
+              {open.length > 0 && <ActivityList plain embedded adaptive items={open} onOpen={openActivity} />}
               {done.length > 0 && (
                 <FormSection
                   collapsible

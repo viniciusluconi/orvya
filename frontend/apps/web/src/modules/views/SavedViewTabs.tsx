@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Icon, IconButton, RowMenu, useConfirm, useToast, type IconName, type MenuItem } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { savedViewsKey, VISIBILITY_LABEL, type SavedView, type ViewModule, type ViewVisibility } from './api';
@@ -37,6 +38,9 @@ const defaultIcon = (module: ViewModule, id: DefaultView['id']): IconName =>
  * `inline` (na barra da pesquisa): as abas vão para o lugar delas abaixo do cabeçalho (`page-header-views`), a ação
  * principal e o ⋮ da página (`extraActions`) para as ações do cabeçalho (`page-header-actions`), por portal, e na barra fica
  * só o "Colunas", à direita. Sem o cabeçalho na página, tudo fica no lugar.
+ *
+ * `title` (Início, 23/12/2026): o título da lista na mesma linha, à esquerda, com as abas e o "+" à direita; em lugar
+ * estreito, as abas descem para a linha de baixo.
  */
 export function SavedViewTabs({
   module,
@@ -45,6 +49,7 @@ export function SavedViewTabs({
   pageKey,
   columns,
   inline,
+  title,
   extraActions,
   primaryAction,
 }: {
@@ -54,6 +59,8 @@ export function SavedViewTabs({
   extraActions?: ReactNode;
   /** Dentro da barra da pesquisa (`display: contents`): a lista entra depois dos filtros e os botões vão para a direita. */
   inline?: boolean;
+  /** Título da lista, à esquerda das abas; só fora da barra da pesquisa. */
+  title?: string;
   module: ViewModule;
   keys: string[];
   defaults: DefaultView[];
@@ -195,8 +202,8 @@ export function SavedViewTabs({
       views: page.querySelector('[data-slot=page-header-views]'),
     });
   }, [inline]);
-  const tabRow = (
-    <div className="orvya-tab-bar saved-view-tabs" data-saved-views="">
+  const tabs = (
+    <>
       <div role="tablist" aria-label="Visões da lista" className="saved-view-tabs-list">
         {defaults.map((view) =>
           tab(view.id, <Icon name={defaultIcon(module, view.id)} size="sm" aria-hidden />, view.label, () =>
@@ -237,6 +244,21 @@ export function SavedViewTabs({
         <IconButton variant="ghost" size="icon-xs" className="no-fill" label="Nova visão" onClick={() => setModal({})}>
           <Icon name="plus" />
         </IconButton>
+      )}
+    </>
+  );
+  const tabRow = (
+    <div
+      className={cn('orvya-tab-bar saved-view-tabs', title && 'saved-view-tabs-titled')}
+      data-saved-views=""
+    >
+      {title ? (
+        <>
+          <h2 className="saved-view-tabs-title">{title}</h2>
+          <div className="saved-view-tabs-group">{tabs}</div>
+        </>
+      ) : (
+        tabs
       )}
     </div>
   );
