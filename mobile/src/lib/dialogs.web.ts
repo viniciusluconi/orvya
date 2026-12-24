@@ -1,9 +1,5 @@
-import type { MenuAction } from './dialogs';
-
-// Prévia no navegador, só para desenvolvimento: o React Native não desenha alertas nem menus fora do aparelho. O app
-// publicado usa dialogs.ts.
-
-export type { MenuAction };
+// Prévia no navegador, só para desenvolvimento: o React Native não desenha alertas fora do aparelho. O app publicado usa
+// dialogs.ts.
 
 function open(label: string, lines: (string | undefined)[], buttons: { label: string; run: () => void }[]) {
   const layer = document.createElement('div');
@@ -62,16 +58,26 @@ export function inform({ title, message }: { title: string; message?: string }) 
   open(title, [title, message], [{ label: 'Entendi', run: () => undefined }]);
 }
 
-export function showMenu(actions: MenuAction[], options: { title?: string; message?: string } = {}) {
-  const visible = actions.filter((action) => !action.hidden && !action.disabled);
-  if (!visible.length) return;
-  open(
-    options.title ?? 'Menu',
-    [options.title, options.message],
-    [
-      ...visible.map((action) => ({ label: action.label, run: action.onPress })),
-      { label: 'Cancelar', run: () => undefined },
-    ],
+export function ask<T extends string>({
+  title,
+  message,
+  answers,
+  cancelLabel = 'Cancelar',
+}: {
+  title: string;
+  message?: string;
+  answers: { value: T; label: string; destructive?: boolean }[];
+  cancelLabel?: string;
+}): Promise<T | null> {
+  return new Promise((resolve) =>
+    open(
+      title,
+      [title, message],
+      [
+        ...answers.map(({ value, label }) => ({ label, run: () => resolve(value) })),
+        { label: cancelLabel, run: () => resolve(null) },
+      ],
+    ),
   );
 }
 

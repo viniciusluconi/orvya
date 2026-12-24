@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler/jestSetup';
 import { configure } from '@testing-library/react-native';
+import { resetMenus } from './menu';
 import { server } from './servidor';
 
 // Numa máquina ocupada, a primeira tela de cada arquivo demora mais de um segundo para compilar e aparecer.
@@ -23,6 +24,15 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
   SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
+}));
+
+// O menu do iPhone é do sistema: nos testes, as opções aparecem na própria tela (ver test/menu.tsx).
+jest.mock('@react-native-menu/menu', () => jest.requireActual('./menu'));
+
+// A pesquisa do menu cresce até a tela inteira com a passagem do próprio iOS: nos testes, sobra o botão.
+jest.mock('expo-router/build/link/preview/native', () => ({
+  ...jest.requireActual('expo-router/build/link/preview/native'),
+  LinkZoomTransitionSource: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 jest.mock('expo-secure-store', () => {
@@ -56,4 +66,7 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 
-beforeEach(() => server.reset());
+beforeEach(() => {
+  server.reset();
+  resetMenus();
+});

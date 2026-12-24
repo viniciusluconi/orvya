@@ -80,6 +80,7 @@ const config: ExpoConfig = {
     'expo-image',
     'expo-sharing',
     '@react-native-community/datetimepicker',
+    './plugins/icones-dos-menus.js',
     './plugins/sem-cache-em-disco.js',
   ],
   experiments: { typedRoutes: true, reactCompiler: true },

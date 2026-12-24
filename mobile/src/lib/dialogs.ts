@@ -1,4 +1,4 @@
-import { ActionSheetIOS, Alert } from 'react-native';
+import { Alert } from 'react-native';
 import { haptics } from './haptics';
 
 /** Pergunta de confirmação do sistema. Resolve `true` só quando a pessoa confirma. */
@@ -34,32 +34,37 @@ export function inform({ title, message }: { title: string; message?: string }) 
   Alert.alert(title, message, [{ text: 'Entendi' }]);
 }
 
-export interface MenuAction {
-  label: string;
-  onPress: () => void;
-  destructive?: boolean;
-  /** Não aparece no menu. */
-  hidden?: boolean;
-  disabled?: boolean;
-}
-
-/** Menu de ações na folha nativa do iPhone. Itens escondidos saem; sem itens, nada abre. */
-export function showMenu(actions: MenuAction[], options: { title?: string; message?: string } = {}) {
-  const visible = actions.filter((action) => !action.hidden);
-  if (!visible.length) return;
-  haptics.selection();
-  ActionSheetIOS.showActionSheetWithOptions(
-    {
-      title: options.title,
-      message: options.message,
-      options: [...visible.map((action) => action.label), 'Cancelar'],
-      cancelButtonIndex: visible.length,
-      destructiveButtonIndex: visible.flatMap((action, index) => (action.destructive ? [index] : [])),
-      disabledButtonIndices: visible.flatMap((action, index) => (action.disabled ? [index] : [])),
-      userInterfaceStyle: 'light',
-    },
-    (index) => visible[index]?.onPress(),
-  );
+/**
+ * Pergunta com mais de uma resposta (ex.: "Somente esta" ou "Esta e as próximas"). Resolve `null` quando a pessoa desiste.
+ * Lista de ações ou de opções não é pergunta: é um `Menu`, que sai do próprio botão.
+ */
+export function ask<T extends string>({
+  title,
+  message,
+  answers,
+  cancelLabel = 'Cancelar',
+}: {
+  title: string;
+  message?: string;
+  answers: { value: T; label: string; destructive?: boolean }[];
+  cancelLabel?: string;
+}): Promise<T | null> {
+  if (answers.some(({ destructive }) => destructive)) haptics.warning();
+  return new Promise((resolve) => {
+    Alert.alert(
+      title,
+      message,
+      [
+        ...answers.map(({ value, label, destructive }) => ({
+          text: label,
+          style: destructive ? ('destructive' as const) : ('default' as const),
+          onPress: () => resolve(value),
+        })),
+        { text: cancelLabel, style: 'cancel' as const, onPress: () => resolve(null) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(null) },
+    );
+  });
 }
 
 /** Pergunta padrão ao sair de um formulário com alterações, com os textos do web. */
