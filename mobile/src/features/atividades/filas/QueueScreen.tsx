@@ -3,16 +3,13 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { useToday } from '@/components/Calendar';
 import { SkeletonRows } from '@/components/Loading';
 import { GroupedList } from '@/components/Screen';
 import { OptionSheet } from '@/components/Select';
 import { EmptyState, QueryView } from '@/components/States';
+import { Page, RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
-import { ActivityRow } from '@/features/atividades/ActivityRow';
-import { useTaskLists } from '@/features/atividades/queries';
-import type { Activity, TaskList } from '@/features/atividades/types';
 import { useMembers, useTeams } from '@/features/comum/lookups';
 import { api } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
@@ -21,9 +18,12 @@ import { ApiError } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, hairline, space } from '@/theme';
+import { space } from '@/theme';
+import { ActivityRow } from '../ActivityRow';
+import { useTaskLists } from '../queries';
+import type { Activity, TaskList } from '../types';
 import { useActivityGroups } from './ActivityGroups';
-import { useActivities } from './queries';
+import { useListTasks } from './queries';
 import { taskGroups, WAITING } from './rules';
 
 /** Fila da equipe: as tarefas sem responsável, para pegar ou atribuir, e as demais. Abre também uma lista de tarefas. */
@@ -32,7 +32,7 @@ export function QueueScreen() {
   const lists = useTaskLists();
   const list = lists.data?.find((item) => item.id === id);
   return (
-    <>
+    <Page>
       <Stack.Screen options={{ title: list?.name ?? 'Lista de tarefas' }} />
       <QueryView query={lists} loading={<SkeletonRows />}>
         {() =>
@@ -47,18 +47,17 @@ export function QueueScreen() {
           )
         }
       </QueryView>
-    </>
+    </Page>
   );
 }
 
 function QueueTasks({ list }: { list: TaskList }) {
   const me = useMe();
   const perms = usePerms();
-  const today = useToday();
   const lists = useTaskLists();
   const { all: teams } = useTeams();
   const { active } = useMembers();
-  const tasks = useActivities({ list: list.id }, today);
+  const tasks = useListTasks(list.id);
   useRefetchOnFocus(tasks.query);
   const { act, stateOf } = useQueueActions();
   const [assigning, setAssigning] = useState<Activity | null>(null);
@@ -113,7 +112,7 @@ function QueueTasks({ list }: { list: TaskList }) {
         {...sections}
         renderItem={(task, { key }) =>
           key === WAITING && (canClaim || canManage) ? (
-            <View style={styles.task}>
+            <View>
               <ActivityRow activity={task} last stays />
               <View style={styles.actions}>
                 {canClaim && (
@@ -136,6 +135,7 @@ function QueueTasks({ list }: { list: TaskList }) {
                   />
                 )}
               </View>
+              <RowLine />
             </View>
           ) : (
             <ActivityRow activity={task} />
@@ -212,6 +212,5 @@ const TEXT_INSET = space.lg + 24 + space.md;
 const styles = StyleSheet.create({
   header: { gap: space.md, padding: space.lg, paddingBottom: space.sm },
   distribute: { alignSelf: 'flex-start' },
-  task: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   actions: { flexDirection: 'row', gap: space.sm, paddingLeft: TEXT_INSET, paddingBottom: space.md },
 });

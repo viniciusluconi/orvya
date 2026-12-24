@@ -2,6 +2,8 @@ import { useRef, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import { useBottomSpace } from '@/components/BottomSpace';
+import { Menu, spokenActions, visibleActions } from '@/components/Menu';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useMinute } from '@/features/notificacoes/useMinute';
 import { plural, splitDateTime } from '@/lib/format';
@@ -10,6 +12,7 @@ import { useRefresh } from '@/lib/lists';
 import { activityColors, alpha, colors, fonts, hairline, radius, size, space } from '@/theme';
 import { isTimed, timeLabel } from '../rules';
 import type { Activity } from '../types';
+import type { ActivityMenu } from '../useActivityActions';
 import { clockAt, layoutDay } from './rules';
 
 /** Um minuto por ponto: 60 por hora, como no web. */
@@ -28,7 +31,7 @@ export function DayTimeline({
   items,
   isToday,
   onOpen,
-  onMenu,
+  menuOf,
   onMore,
   onCreate,
   onRefresh,
@@ -36,7 +39,7 @@ export function DayTimeline({
   items: Activity[];
   isToday: boolean;
   onOpen: (activity: Activity) => void;
-  onMenu: (activity: Activity) => void;
+  menuOf: ActivityMenu;
   /** Lista do dia, com o que não coube. */
   onMore: () => void;
   /** Toque longo num horário vazio; sem isso, a grade não responde. */
@@ -62,12 +65,13 @@ export function DayTimeline({
           </Text>
           <View style={styles.chips}>
             {allDay.slice(0, ALL_DAY_MAX).map((item) => (
-              <Block key={item.id} item={item} onOpen={onOpen} onMenu={onMenu} style={styles.chip} />
+              <Slot key={item.id} item={item} onOpen={onOpen} menuOf={menuOf} style={styles.chip} />
             ))}
             {allDay.length > ALL_DAY_MAX && (
               <More count={allDay.length - ALL_DAY_MAX} onPress={onMore} style={styles.more} />
             )}
           </View>
+          <RowLine inset={0} />
         </View>
       )}
       <ScrollView
@@ -103,11 +107,11 @@ export function DayTimeline({
           ))}
           <View pointerEvents="box-none" style={styles.lane}>
             {slots.map(({ activity, start, end, column, columns }) => (
-              <Block
+              <Slot
                 key={activity.id}
                 item={activity}
                 onOpen={onOpen}
-                onMenu={onMenu}
+                menuOf={menuOf}
                 height={end - start - 2}
                 style={[
                   styles.slot,
@@ -141,23 +145,24 @@ export function DayTimeline({
 }
 
 /** Atividade na grade: fundo claro na cor do tipo; encerrada, riscada em cinza. */
-function Block({
+function Slot({
   item,
   height,
   onOpen,
-  onMenu,
+  menuOf,
   style,
 }: {
   item: Activity;
   /** Altura na grade das horas; sem ela, é uma linha do "Dia todo". */
   height?: number;
   onOpen: (activity: Activity) => void;
-  onMenu: (activity: Activity) => void;
+  menuOf: ActivityMenu;
   style: React.ComponentProps<typeof View>['style'];
 }) {
   const closed = item.status !== 'OPEN';
   const time = timeLabel(item);
   const roomy = (height ?? 0) >= 44;
+  const menu = menuOf(item);
   const block = (
     <Pressable
       accessibilityRole="button"
@@ -170,9 +175,13 @@ function Block({
       ]
         .filter(Boolean)
         .join(', ')}
-      accessibilityHint="Toque longo mostra as ações"
+      accessibilityActions={spokenActions(menu)}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) =>
+        visibleActions(menu)
+          .find(({ label }) => label === actionName)
+          ?.onPress()
+      }
       onPress={() => onOpen(item)}
-      onLongPress={() => onMenu(item)}
       style={({ pressed }) => [
         styles.block,
         height === undefined && styles.single,
@@ -205,7 +214,9 @@ function Block({
   );
   return (
     <View style={style}>
-      <View style={styles.opaque}>{block}</View>
+      <Menu menu={menu} trigger="hold" style={styles.opaque}>
+        {block}
+      </Menu>
     </View>
   );
 }
@@ -239,9 +250,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingVertical: space.sm,
     paddingRight: space.md,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
   },
   gutterText: { width: GUTTER, paddingHorizontal: space.sm, textAlign: 'center' },
   chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },

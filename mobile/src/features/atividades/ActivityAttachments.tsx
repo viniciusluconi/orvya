@@ -172,7 +172,7 @@ export function ActivityAttachments({
       {canEdit && (
         <ButtonRow style={styles.add}>
           <AddFileButton
-            variant="link"
+            variant="small"
             label="Adicionar anexo"
             loading={busyId === 'upload'}
             disabled={busy}
@@ -180,7 +180,7 @@ export function ActivityAttachments({
           />
           <Button
             title="Escolher dos documentos do Orvya"
-            variant="link"
+            variant="neutral"
             disabled={busy}
             onPress={() => setPicking(true)}
             style={styles.link}

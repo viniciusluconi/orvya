@@ -17,7 +17,7 @@ const isModal = (route: string) => isSheet(route) || isFullScreen(route);
  * Pilha de dentro do app: as abas embaixo e, por cima, os detalhes, com o gesto de voltar do iPhone. As telas da pasta
  * `(folha)` de cada área abrem em folha (formulários e escolhas longas) e as da pasta `(cheia)`, na tela inteira.
  *
- * Trocou o escritório, a pilha recomeça no Início: os detalhes, os filtros e o que estava digitado eram do anterior.
+ * Trocou o escritório, a pilha recomeça na Agenda: os detalhes, os filtros e o que estava digitado eram do anterior.
  */
 export default function AppLayout() {
   const identity = identityOf(useMe());
@@ -25,7 +25,7 @@ export default function AppLayout() {
   useEffect(() => {
     if (opened.current === identity) return;
     opened.current = identity;
-    router.dismissTo('/inicio');
+    router.dismissTo('/agenda');
   }, [identity]);
   return (
     <>

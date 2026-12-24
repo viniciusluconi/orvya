@@ -19,9 +19,9 @@ test.each([
   ],
   ['/app/calendar?view=month&date=ontem', '/agenda?visao=mes'],
   ['/app/calendar', '/agenda'],
-  ['/app', '/inicio'],
-  ['/app/workspace', '/inicio'],
-  ['/app/workspace/lists/l1', '/inicio'],
+  ['/app', '/agenda'],
+  ['/app/workspace', '/agenda'],
+  ['/app/workspace/lists/l1', '/filas/l1'],
   // Processos.
   ['/app/matters', '/processos'],
   ['/app/matters/m1', '/processos/m1'],
@@ -109,7 +109,7 @@ test.each([
 
 test('identificador estranho não vira rota', () => {
   expect(hrefFor('/app/matters/..%2F..%2Fsair')).toBe('/processos');
-  expect(hrefFor('/app/workspace?activity=../x')).toBe('/inicio');
+  expect(hrefFor('/app/workspace?activity=../x')).toBe('/agenda');
   expect(hrefFor('/app/matters/%E0%A4%A')).toBe('/processos');
 });
 

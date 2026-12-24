@@ -1,11 +1,12 @@
 import { router, Tabs } from 'expo-router';
-import { ActionSheetIOS } from 'react-native';
+import { Alert } from 'react-native';
 import { State, type Gesture } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { storage } from '@/lib/storage';
 import { AgendaScreen } from '@/features/atividades/agenda/AgendaScreen';
 import type { Activity } from '@/features/atividades/types';
 import { activity, event, freezeToday, LOOKUPS, MATTER, page } from '../dados/atividades';
+import { chooseFromMenus, openedMenus } from '../menu';
 import {
   act,
   fireEvent,
@@ -50,7 +51,7 @@ const open = (
     url,
     { agenda: AgendaScreen },
     { ...LOOKUPS, 'GET /activities': inRange(ITEMS), ...answers },
-    { others: ['atividades/[id]', 'atividades/nova', 'inicio'], me },
+    { others: ['atividades/[id]', 'atividades/nova', 'filas/[id]', 'prazos'], me },
   );
 
 /** A agenda dentro das abas, para tocar na dela. */
@@ -75,13 +76,10 @@ const swipe = (gesture: string, translationX: number) =>
       { state: State.END, translationX },
     ]),
   );
-function menuAnswers(label: string) {
-  const shown: string[][] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-    shown.push(options.options);
-    callback(options.options.indexOf(label));
-  });
-  return shown;
+/** A tela abre em lista; estes testes são da semana. */
+async function openWeek(...how: Parameters<typeof open>) {
+  await open(...how);
+  await fireEvent.press(await tab('Semana'));
 }
 
 beforeEach(() => {
@@ -93,19 +91,24 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('abre na semana de hoje, com o que não tem horário em cima e os horários na grade', async () => {
-  await open();
+test('a semana abre em hoje, com o que não tem horário em cima e os horários na grade', async () => {
+  await openWeek();
   expect(await button('Prazo: Contestação, Marina Prates x Banco Lagoa Clara')).toBeTruthy();
   expect(await button('Evento: Reunião com cliente, 14:30 – 15:30')).toBeTruthy();
   expect(screen.getByText('20/12 – 26/12/2026')).toBeTruthy();
   expect(await button('terça-feira, 22 de dezembro, 2 atividades, hoje')).toBeSelected();
-  expect(queries()).toEqual([{ view: 'calendar', from: '2026-12-20', to: '2026-12-26', status: 'OPEN' }]);
+  expect(queries().at(-1)).toEqual({
+    view: 'calendar',
+    from: '2026-12-20',
+    to: '2026-12-26',
+    status: 'OPEN',
+  });
   expect(screen.queryByRole('button', { name: 'Hoje' })).toBeNull();
   expect(server.missing).toEqual([]);
 });
 
 test('escolhe outro dia, volta a hoje e abre a atividade', async () => {
-  await open();
+  await openWeek();
   await fireEvent.press(await button('quarta-feira, 23 de dezembro, 1 atividade'));
   await fireEvent.press(await button('Hoje'));
   expect(await button(/^Prazo: Contestação/)).toBeTruthy();
@@ -115,7 +118,7 @@ test('escolhe outro dia, volta a hoje e abre a atividade', async () => {
 });
 
 test('o gesto lateral troca o dia na grade e a semana na faixa dos dias', async () => {
-  await open();
+  await openWeek();
   await button(/^Prazo: Contestação/);
   await swipe('day-swipe', -120);
   expect(await button('quarta-feira, 23 de dezembro, 1 atividade')).toBeSelected();
@@ -125,12 +128,16 @@ test('o gesto lateral troca o dia na grade e a semana na faixa dos dias', async 
 });
 
 test('o toque longo num horário vazio cria o evento naquela hora', async () => {
-  const shown = menuAnswers('Novo evento às 14:15');
-  await open();
+  const offered: unknown[][] = [];
+  jest.spyOn(Alert, 'alert').mockImplementation((title, _message, buttons = []) => {
+    offered.push([title, ...buttons.map(({ text }) => text)]);
+    buttons.find(({ text }) => text === 'Evento')?.onPress?.();
+  });
+  await openWeek();
   await button(/^Prazo: Contestação/);
   const grid = screen.getByTestId('day-grid');
   await fireEvent(grid, 'longPress', { nativeEvent: { locationY: 14 * 60 + 17 } });
-  expect(shown).toEqual([['Novo evento às 14:15', 'Nova audiência às 14:15', 'Cancelar']]);
+  expect(offered).toEqual([['Adicionar às 14:15', 'Evento', 'Audiência', 'Cancelar']]);
   expect(screen).toHavePathname('/atividades/nova');
   expect(testRouter.canGoBack()).toBe(true);
   expect(screen).toHaveSearchParams({ tipo: 'EVENT', data: '2026-12-22', hora: '14:15' });
@@ -140,18 +147,16 @@ test('o que não cabe no dia leva à lista só daquele dia', async () => {
   const many = Array.from({ length: 6 }, (_, index) =>
     activity({ id: `p${index}`, title: `Prazo ${index}` }),
   );
-  await open({ 'GET /activities': inRange(many) });
+  await openWeek({ 'GET /activities': inRange(many) });
   await fireEvent.press(await button('Ver mais 2 atividades'));
   expect(await screen.findByText('Hoje, 22 de dezembro de 2026')).toBeTruthy();
   expect(queries().at(-1)).toMatchObject({ from: '2026-12-22', to: '2026-12-22' });
   expect(await button(/^Prazo: Prazo 5/)).toBeTruthy();
-  // Foi um atalho, e não a escolha da visão: a próxima abertura continua na semana.
-  expect(storage.get(PREFERENCES)).toBeUndefined();
 });
 
-test('a lista abre em hoje, com as atrasadas do mês recolhidas e contadas', async () => {
+test('o app abre na lista, em hoje, com as atrasadas do mês recolhidas e contadas', async () => {
   await open();
-  await fireEvent.press(await tab('Lista'));
+  expect(await tab('Lista')).toBeSelected();
   expect(await screen.findByText('Atrasadas neste mês (1)')).toBeTruthy();
   expect(screen.queryByText('Agravo')).toBeNull();
   expect(screen.getByLabelText('Hoje, 22 Dez 2026, terça-feira')).toBeTruthy();
@@ -160,6 +165,7 @@ test('a lista abre em hoje, com as atrasadas do mês recolhidas e contadas', asy
   expect(queries().at(-1)).toMatchObject({ from: '2026-12-01', to: '2026-12-31' });
   await fireEvent.press(await button('Atrasadas neste mês (1)'));
   expect(await screen.findByText('10/12/2026')).toBeTruthy();
+  expect(server.missing).toEqual([]);
 });
 
 test('sem nada de hoje em diante, os dias anteriores do mês já aparecem abertos', async () => {
@@ -202,22 +208,23 @@ test('o mês marca os dias e mostra embaixo a lista do dia escolhido', async () 
   expect(await screen.findByText('Nenhuma atividade encontrada')).toBeTruthy();
 });
 
-test('guarda a visão e os filtros por pessoa e escritório', async () => {
+test('guarda os filtros por pessoa e escritório, e a visão não', async () => {
   await open();
   await fireEvent.press(await tab('Mês'));
   await fireEvent.press(await button('Remover Situação: A concluir'));
   await waitFor(() => expect(queries().at(-1)).not.toHaveProperty('status'));
-  expect(storage.get(PREFERENCES)).toMatchObject({ view: 'mes', filters: { status: 'ALL' } });
+  expect(storage.get(PREFERENCES)).toEqual({ filters: expect.objectContaining({ status: 'ALL' }) });
 });
 
-test('volta na visão e nos filtros da última vez', async () => {
+test('volta com os filtros da última vez, sempre em lista', async () => {
   storage.set(PREFERENCES, {
+    // Guardado por uma versão anterior do app.
     view: 'mes',
     filters: { people: ['u-carla'], roles: ['RESPONSIBLE'], types: ['DEADLINE'], status: 'DONE' },
   });
   await open();
-  expect(await screen.findByText('Dezembro de 2026')).toBeTruthy();
-  expect(screen.getByText('Pessoas: minhas atribuições')).toBeTruthy();
+  expect(await tab('Lista')).toBeSelected();
+  expect(await screen.findByText('Pessoas: minhas atribuições')).toBeTruthy();
   expect(screen.getByText('Exibir: Prazos')).toBeTruthy();
   expect(screen.getByText('Situação: Concluídas')).toBeTruthy();
   expect(queries()[0]).toMatchObject({
@@ -229,8 +236,9 @@ test('volta na visão e nos filtros da última vez', async () => {
 });
 
 test('filtra por pessoa, atribuição, tipo e situação, só depois de aplicar', async () => {
-  await open();
+  await openWeek();
   await button(/^Prazo: Contestação/);
+  await waitFor(() => expect(queries()).toHaveLength(2));
   await fireEvent.press(await button('Filtrar'));
   // Sem pessoa escolhida a atribuição não muda nada, e não aparece.
   expect(screen.queryByText('Atribuição')).toBeNull();
@@ -238,10 +246,10 @@ test('filtra por pessoa, atribuição, tipo e situação, só depois de aplicar'
   await fireEvent.press(await screen.findByRole('checkbox', { name: 'Quem criou' }));
   await fireEvent.press(await screen.findByRole('checkbox', { name: 'Tarefas' }));
   await fireEvent.press(await screen.findByRole('radio', { name: 'Todas' }));
-  expect(queries()).toHaveLength(1);
+  expect(queries()).toHaveLength(2);
   await fireEvent.press(await button('Aplicar'));
-  await waitFor(() => expect(queries()).toHaveLength(2));
-  expect(queries()[1]).toEqual({
+  await waitFor(() => expect(queries()).toHaveLength(3));
+  expect(queries()[2]).toEqual({
     view: 'calendar',
     from: '2026-12-20',
     to: '2026-12-26',
@@ -267,7 +275,6 @@ test('o atalho das atrasadas mostra todas, de qualquer data, e sai pelo filtro',
 
 describe('com filtros guardados, os atalhos mostram tudo o que o número contou', () => {
   const OWN = {
-    view: 'semana',
     filters: { people: ['u-carla'], roles: ['RESPONSIBLE'], types: ['DEADLINE'], status: 'DONE' },
   };
   beforeEach(() => storage.set(PREFERENCES, OWN));
@@ -298,7 +305,7 @@ describe('com filtros guardados, os atalhos mostram tudo o que o número contou'
     expect(storage.get(PREFERENCES)).toEqual(OWN);
     await fireEvent.press(await tab('Mês'));
     expect(await screen.findByText('Situação: Concluídas')).toBeTruthy();
-    expect(storage.get(PREFERENCES)).toEqual({ ...OWN, view: 'mes' });
+    expect(storage.get(PREFERENCES)).toEqual(OWN);
   });
 
   test('e tocar na aba volta à agenda da pessoa', async () => {
@@ -309,27 +316,56 @@ describe('com filtros guardados, os atalhos mostram tudo o que o número contou'
     );
     expect(await screen.findByText('Atividades atrasadas (4)')).toBeTruthy();
     await fireEvent.press((await screen.findAllByText('Agenda')).at(-1)!);
-    expect(await screen.findByText('20/12 – 26/12/2026')).toBeTruthy();
+    expect(await screen.findByText('Dezembro de 2026')).toBeTruthy();
     expect(screen.getByText('Pessoas: minhas atribuições')).toBeTruthy();
   });
 });
 
-test('"Adicionar" usa o dia à vista e só os tipos que o perfil cria', async () => {
-  const shown = menuAnswers('Tarefa');
-  await open({}, { me: person({ membership: { profile: 'COLLABORATOR', isAdmin: false } as never }) });
+test('"Adicionar" usa o dia à vista e só o que o perfil cria', async () => {
+  chooseFromMenus('Tarefa');
+  await openWeek({}, { me: person({ membership: { profile: 'COLLABORATOR', isAdmin: false } as never }) });
   await fireEvent.press(await button('quarta-feira, 23 de dezembro, 1 atividade'));
-  await fireEvent.press(await button('Adicionar atividade'));
-  expect(shown).toEqual([['Tarefa', 'Evento', 'Cancelar']]);
+  await fireEvent.press(await button('Adicionar'));
+  expect(openedMenus[0].options).toEqual(['Tarefa', 'Evento', 'Processo', 'Atendimento', 'Contato']);
   expect(screen).toHaveSearchParams({ tipo: 'TASK', data: '2026-12-23' });
 });
 
-test('em escritório só para consulta não há como adicionar', async () => {
-  const shown = menuAnswers('Cancelar');
-  await open({}, { me: person({ tenant: { readOnly: true } }) });
+test('escritório só para consulta avisa e não oferece adicionar', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await openWeek({}, { me: person({ tenant: { readOnly: true } }) });
   await button(/^Prazo: Contestação/);
-  expect(screen.queryByRole('button', { name: 'Adicionar atividade' })).toBeNull();
+  expect(screen.getByText('Escritório em modo somente leitura')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Adicionar' })).toBeNull();
   await fireEvent(screen.getByTestId('day-grid'), 'longPress', { nativeEvent: { locationY: 600 } });
-  expect(shown).toEqual([]);
+  expect(alert).not.toHaveBeenCalled();
+});
+
+describe('a lista, que é a tela inicial', () => {
+  test('traz o atalho das filas da equipe, com o que está sem responsável', async () => {
+    await open();
+    await fireEvent.press(await button('Fila Triagem, 1 sem responsável'));
+    expect(screen).toHavePathname('/filas/l-fila');
+  });
+
+  test('o play percorre as de hoje ou as atrasadas; sem nada nelas, só avisa', async () => {
+    await open({
+      'GET /workspace/run': ({ query }: ServerRequest) =>
+        query.get('scope') === 'today'
+          ? { items: [], total: 0 }
+          : { items: [{ id: 'a1', type: 'TASK', title: 'Agravo' }], total: 1 },
+    });
+    await fireEvent.press(await button('Começar as atividades de hoje'));
+    expect(await screen.findByText('Nada para percorrer agora.')).toBeTruthy();
+    await fireEvent.press(await button('Começar as atividades atrasadas'));
+    await waitFor(() => expect(screen).toHavePathnameWithParams('/prazos?escopo=atrasados'));
+  });
+
+  test('com outro filtro ou período, o play sai: ele percorre as do escritório todo', async () => {
+    await open();
+    await button('Começar as atividades de hoje');
+    await fireEvent.press(await button('Remover Situação: A concluir'));
+    await waitFor(() => expect(screen.queryByLabelText('Começar as atividades de hoje')).toBeNull());
+  });
 });
 
 test('escritório sem nenhuma atividade vê a apresentação, que sai com a primeira', async () => {

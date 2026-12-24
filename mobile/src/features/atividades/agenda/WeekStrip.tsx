@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { dayMonthLabel, weekDays, weekdayLabel, weekdayOf, WEEKDAYS_SHORT, capitalize } from '@/lib/calendar';
 import { addDaysIso, plural } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { activityColors, colors, hairline, radius, size, space } from '@/theme';
+import { activityColors, colors, radius, size, space } from '@/theme';
 import type { Activity } from '../types';
 import { swipeGesture } from './swipe';
 
@@ -91,6 +92,7 @@ export function WeekStrip({
             </Pressable>
           );
         })}
+        <RowLine inset={0} />
       </View>
     </GestureDetector>
   );
@@ -100,9 +102,6 @@ const styles = StyleSheet.create({
   strip: {
     flexDirection: 'row',
     paddingHorizontal: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
   },
   day: { flex: 1, alignItems: 'center', gap: 2, minHeight: size.touch, paddingVertical: space.xs },
   circle: {

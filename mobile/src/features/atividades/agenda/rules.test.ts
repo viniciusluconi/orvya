@@ -9,7 +9,7 @@ import {
   queryOf,
   rangeOf,
   requestOf,
-  savedAgenda,
+  savedFilters,
   stepped,
   type AgendaState,
 } from './rules';
@@ -112,14 +112,12 @@ describe('endereço e preferências', () => {
     expect(requestOf({})).toBeNull();
   });
 
-  it('abre na semana e volta ao padrão com um valor estranho guardado', () => {
-    expect(savedAgenda(undefined)).toEqual({ view: 'semana', filters: CLEARED });
-    expect(savedAgenda({ view: 'mes', filters: { types: ['ERRADO'], status: 'DONE', people: [1] } })).toEqual(
-      {
-        view: 'mes',
-        filters: { ...CLEARED, status: 'DONE' },
-      },
-    );
+  it('voltam ao padrão com um valor estranho guardado', () => {
+    expect(savedFilters(undefined)).toEqual(CLEARED);
+    expect(savedFilters({ filters: { types: ['ERRADO'], status: 'DONE', people: [1] } })).toEqual({
+      ...CLEARED,
+      status: 'DONE',
+    });
   });
 });
 

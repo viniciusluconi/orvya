@@ -1,5 +1,6 @@
-import { ActionSheetIOS, Alert } from 'react-native';
+import { Alert } from 'react-native';
 import { activity, detail, event, freezeToday, LOOKUPS, MATTER, page, record } from '../dados/atividades';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { ActivitiesPanel } from '@/features/atividades/ActivitiesPanel';
 import type { Activity } from '@/features/atividades/types';
@@ -18,22 +19,16 @@ const open = (
     { others: ['atividades/[id]', 'atividades/[id]/editar'], ...options },
   );
 
-/** Escolhe um item do próximo menu e guarda o que cada menu mostrou. */
-function menuAnswers(label: string) {
-  const shown: string[][] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-    shown.push(options.options);
-    callback(options.options.indexOf(label));
-  });
-  return shown;
-}
+/** Responde ao próximo alerta e guarda o que cada um perguntou, com as respostas oferecidas. */
 function alertAnswers(label: string) {
   const asked: string[] = [];
+  const offered: (string | undefined)[][] = [];
   jest.spyOn(Alert, 'alert').mockImplementation((title, message, buttons) => {
     asked.push([title, message].filter(Boolean).join(' '));
+    offered.push((buttons ?? []).map((button) => button.text));
     buttons?.find((button) => button.text === label)?.onPress?.();
   });
-  return asked;
+  return { asked, offered };
 }
 const row = (name: RegExp | string) => screen.findByRole('button', { name });
 
@@ -176,7 +171,7 @@ test('se outra pessoa concluiu antes, o resultado escrito não some em silêncio
 });
 
 test('pergunta antes de reabrir', async () => {
-  const asked = alertAnswers('Reabrir');
+  const { asked } = alertAnswers('Reabrir');
   await open([activity({ type: 'TASK', status: 'DONE' })], {
     'POST /activities/a1/reopen': detail(activity({ type: 'TASK', version: 4 })),
   });
@@ -190,25 +185,27 @@ describe('menu do toque longo', () => {
   const longPress = async () => fireEvent(await row(/^Prazo: Contestação/), 'longPress');
 
   test('oferece as ações do coordenador', async () => {
-    const shown = menuAnswers('Editar');
+    chooseFromMenus('Editar');
     await open([activity()]);
     await longPress();
-    expect(shown).toEqual([
-      [
-        'Concluir prazo',
-        'Reagendar',
-        'Alterar responsável',
-        'Editar',
-        'Cancelar prazo',
-        'Excluir',
-        'Cancelar',
-      ],
+    expect(openedMenus).toMatchObject([
+      {
+        options: [
+          'Concluir prazo',
+          'Reagendar',
+          'Alterar responsável',
+          'Editar',
+          'Cancelar prazo',
+          'Excluir',
+        ],
+        destructive: ['Excluir'],
+      },
     ]);
     expect(screen).toHavePathname('/atividades/a1/editar');
   });
 
   test('reagenda para amanhã', async () => {
-    menuAnswers('Reagendar');
+    chooseFromMenus('Reagendar');
     await open([activity()], { 'POST /activities/a1/reschedule': detail(activity({ version: 4 })) });
     await longPress();
     await fireEvent.press(await row('Amanhã'));
@@ -221,7 +218,7 @@ describe('menu do toque longo', () => {
   });
 
   test('a recusa por outro campo diz o que falta e leva à edição', async () => {
-    menuAnswers('Reagendar');
+    chooseFromMenus('Reagendar');
     // Tarefa criada por uma publicação, sem lista: o servidor não aceita nem a data nova.
     await open([activity({ type: 'TASK' })], {
       'POST /activities/a1/reschedule': new Refusal(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
@@ -237,7 +234,7 @@ describe('menu do toque longo', () => {
   });
 
   test('passa para uma equipe', async () => {
-    menuAnswers('Alterar responsável');
+    chooseFromMenus('Alterar responsável');
     await open([activity()], { 'PATCH /activities/a1/quick': detail(activity({ version: 4 })) });
     await longPress();
     // Equipe sem membros não pode responder pela atividade.
@@ -251,7 +248,7 @@ describe('menu do toque longo', () => {
   });
 
   test('cancela com o motivo, num diálogo sem dois "Cancelar"', async () => {
-    menuAnswers('Cancelar prazo');
+    chooseFromMenus('Cancelar prazo');
     await open([activity()], {
       'POST /activities/a1/cancel': detail(
         activity({ status: 'CANCELED', completionResult: 'Acordo homologado.', version: 4 }),
@@ -266,8 +263,8 @@ describe('menu do toque longo', () => {
   });
 
   test('exclui e desfaz', async () => {
-    menuAnswers('Excluir');
-    const asked = alertAnswers('Excluir mesmo assim');
+    chooseFromMenus('Excluir');
+    const { asked } = alertAnswers('Excluir mesmo assim');
     await open([activity()], {
       'DELETE /activities/a1': { deleted: 1 },
       'POST /activities/a1/restore': detail(),
@@ -282,16 +279,13 @@ describe('menu do toque longo', () => {
   });
 
   test('numa série, pergunta se a exclusão vale para as próximas', async () => {
-    const shown: string[][] = [];
-    jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-      shown.push(options.options);
-      callback(options.options.indexOf(shown.length === 1 ? 'Excluir' : 'Excluir esta e as próximas'));
-    });
+    chooseFromMenus('Excluir');
+    const { offered } = alertAnswers('Excluir esta e as próximas');
     await open([activity({ recurrenceParentId: 'a0', recurrenceRule: 'WEEKLY' })], {
       'DELETE /activities/a1': { deleted: 9 },
     });
     await longPress();
-    expect(shown[1]).toEqual(['Excluir somente esta', 'Excluir esta e as próximas', 'Cancelar']);
+    expect(offered).toEqual([['Excluir somente esta', 'Excluir esta e as próximas', 'Cancelar']]);
     expect(await screen.findByText('9 atividades foram excluídas.')).toBeTruthy();
     expect(server.sent('DELETE /activities/a1')[0].query.get('scope')).toBe('following');
     // As demais datas não voltam uma a uma: não há o que desfazer.
@@ -299,12 +293,8 @@ describe('menu do toque longo', () => {
   });
 
   test('encerrar a série na última data também não oferece desfazer', async () => {
-    let menus = 0;
-    jest
-      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-      .mockImplementation((options, callback) =>
-        callback(options.options.indexOf(++menus === 1 ? 'Excluir' : 'Excluir esta e as próximas')),
-      );
+    chooseFromMenus('Excluir');
+    alertAnswers('Excluir esta e as próximas');
     await open([activity({ recurrenceParentId: 'a0', recurrenceRule: 'WEEKLY' })], {
       'DELETE /activities/a1': { deleted: 1 },
     });
@@ -314,19 +304,15 @@ describe('menu do toque longo', () => {
   });
 
   test('avisa que, sem o primeiro evento, a série para de criar datas', async () => {
-    const messages: (string | undefined)[] = [];
-    jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-      messages.push(options.message);
-      if (messages.length === 1) callback(options.options.indexOf('Excluir'));
-    });
+    chooseFromMenus('Excluir');
+    const { asked } = alertAnswers('Cancelar');
     await open([activity({ recurrenceRule: 'WEEKLY' })]);
     await longPress();
-    expect(messages[1]).toContain('Este é o primeiro evento da série');
+    expect(asked[0]).toContain('Este é o primeiro evento da série');
   });
 });
 
 test('quem não pode mexer na atividade só consulta', async () => {
-  const shown = menuAnswers('Excluir');
   await open(
     [activity()],
     {},
@@ -334,8 +320,9 @@ test('quem não pode mexer na atividade só consulta', async () => {
   );
   const line = await row(/^Prazo: Contestação/);
   expect(screen.queryByRole('button', { name: 'Concluir prazo' })).toBeNull();
+  expect(line.props.accessibilityActions ?? []).toEqual([]);
   await fireEvent(line, 'longPress');
-  expect(shown).toEqual([]);
+  expect(openedMenus).toEqual([]);
 });
 
 test('escritório só para consulta não oferece nenhuma ação', async () => {
@@ -346,13 +333,13 @@ test('escritório só para consulta não oferece nenhuma ação', async () => {
 });
 
 test('o registro mostra quem inseriu e não se conclui', async () => {
-  const shown = menuAnswers('Editar');
+  chooseFromMenus('Editar');
   await open([record()]);
   const line = await row(/^Registro: Cliente confirmou os documentos/);
   expect(await screen.findByText('Registrado por Carla Mendes em 01/12/2026 às 09:00')).toBeTruthy();
   expect(screen.getByText('21/12/2026 · 15:20')).toBeTruthy();
   await fireEvent(line, 'longPress');
-  expect(shown).toEqual([['Editar', 'Excluir', 'Cancelar']]);
+  expect(openedMenus[0].options).toEqual(['Editar', 'Excluir']);
 });
 
 test('o VoiceOver tem as mesmas ações do gesto e do toque longo', async () => {

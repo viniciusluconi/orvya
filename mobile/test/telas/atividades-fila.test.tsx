@@ -1,7 +1,7 @@
 import { Alert } from 'react-native';
-import { activity, MEMBERS, page, QUEUE, TASK_LIST, TEAMS } from '../dados/inicio';
+import { activity, MEMBERS, page, QUEUE, TASK_LIST, TEAMS } from '../dados/filas';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
-import { QueueScreen } from '@/features/inicio/QueueScreen';
+import { QueueScreen } from '@/features/atividades/filas/QueueScreen';
 
 const waiting = (id: string) =>
   activity(id, {

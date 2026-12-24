@@ -13,6 +13,8 @@ import { AvatarStack } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { useToday } from '@/components/Calendar';
 import { Icon } from '@/components/Icon';
+import { MARK } from '@/components/Field';
+import { visibleActions } from '@/components/Menu';
 import { Row, RowMeta, RowText } from '@/components/Row';
 import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
@@ -45,7 +47,7 @@ const NEXT_STATUS: Partial<Record<ActivityChange, ActivityStatus>> = {
 
 /**
  * Atividade numa lista: concluir no círculo, abrir ao tocar, e reagendar, trocar responsável, editar e excluir por gesto ou
- * toque longo, conforme as permissões. Usada na Agenda, no Início, nas filas e no processo.
+ * toque longo, conforme as permissões. Usada na Agenda, nas filas e no processo.
  */
 export function ActivityRow({
   activity,
@@ -112,7 +114,7 @@ export function ActivityRow({
   const matter = hideRecord ? null : activity.matter;
   const result = settled ? null : resultOf(activity, nameOf);
   const locked = !!settled || actions.busy;
-  const options = locked ? [] : actions.actionsOf(activity);
+  const menu = locked ? undefined : actions.menuOf(activity);
 
   const toggle: SwipeAction = {
     label: closed ? 'Reabrir' : 'Concluir',
@@ -185,10 +187,8 @@ export function ActivityRow({
           <Row
             last={last}
             onPress={() => router.push(`/atividades/${activity.id}` as Href)}
-            onLongPress={options.length ? () => actions.menu(activity) : undefined}
+            menu={menu && visibleActions(menu).length ? menu : undefined}
             accessibilityLabel={label}
-            accessibilityActions={options.map((option) => ({ name: option.label, label: option.label }))}
-            onAccessibilityAction={(name) => options.find((option) => option.label === name)?.onPress()}
             leading={<View style={styles.circleSpace} />}
           >
             <View style={styles.titleLine}>
@@ -239,7 +239,7 @@ export function ActivityRow({
           </Row>
           {record ? (
             <View style={styles.circleArea} pointerEvents="none">
-              <Icon name={TYPE_ICON.RECORD} size={20} color={colors.muted} />
+              <Icon name={TYPE_ICON.RECORD} color={colors.muted} />
             </View>
           ) : can.canComplete ? (
             <Pressable
@@ -280,8 +280,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  circle: { width: 18, height: 18, borderWidth: 1.5, borderRadius: 9, borderColor: colors.muted },
-  circleClosed: { borderColor: colors.border, backgroundColor: colors.border },
+  circle: {
+    width: MARK,
+    height: MARK,
+    borderWidth: 1.5,
+    borderRadius: MARK / 2,
+    borderColor: colors.control,
+  },
+  circleClosed: { borderColor: colors.inactive, backgroundColor: colors.inactive },
   pressed: { opacity: 0.5 },
   titleLine: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   title: { flexShrink: 1 },

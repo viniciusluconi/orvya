@@ -14,14 +14,14 @@ import { ProgressBar } from '@/components/Card';
 import { HeaderButton } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import { EmptyState, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { useToast } from '@/components/Toast';
-import { ActivityDetailContent } from '@/features/atividades/ActivityDetailContent';
 import { confirmDiscard } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
-import { colors, hairline, space } from '@/theme';
-import { RUN_LABEL, RUN_PARAM, runQuery, type RunItem, type RunScope } from './run';
-import { runDoneText } from './rules';
+import { space } from '@/theme';
+import { ActivityDetailContent } from '../ActivityDetailContent';
+import { RUN_LABEL, RUN_PARAM, runDoneText, runQuery, type RunItem, type RunScope } from './run';
 
 /**
  * Atividades de hoje ou atrasadas, uma a uma. Concluir, cancelar, excluir ou reagendar passa à próxima; as setas e o gesto
@@ -35,7 +35,7 @@ export function DeadlineRunScreen() {
   const query = useQuery({ ...runQuery(scope), enabled: !queue });
   if (!queue && query.data) setQueue(query.data.items);
   return (
-    <>
+    <Page grouped>
       <Stack.Screen
         options={{
           title: RUN_LABEL[scope],
@@ -49,7 +49,7 @@ export function DeadlineRunScreen() {
           {() => <EmptyState illustration="tasks" title="Nada para percorrer agora." />}
         </QueryView>
       )}
-    </>
+    </Page>
   );
 }
 
@@ -99,7 +99,7 @@ function Run({ queue, scope }: { queue: RunItem[]; scope: RunScope }) {
   }, [width]);
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.fill}>
       <Stack.Screen
         options={{
           title: `${index + 1} de ${total} · ${RUN_LABEL[scope]}`,
@@ -165,15 +165,12 @@ function Run({ queue, scope }: { queue: RunItem[]; scope: RunScope }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  screen: { flex: 1, backgroundColor: colors.background },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingHorizontal: space.sm,
+    paddingHorizontal: space.lg,
     paddingVertical: space.xs,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
   // A barra de proporção já vem com um respiro em cima; o mesmo embaixo centraliza.
   progress: { flex: 1, paddingBottom: space.sm },

@@ -1,7 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { ACTIVITY_TYPES } from '@orvya/shared';
 import { Chip } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
 import { MonthCalendar, PeriodNav } from '@/components/Calendar';
@@ -9,14 +8,15 @@ import { HeaderButton } from '@/components/Header';
 import { ScrollScreen, TabHeader } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { Banner, EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Segmented } from '@/components/Tabs';
 import { FilterButton } from '@/components/Toolbar';
-import { addActions } from '@/features/comum/addActions';
+import { addActions, type AddKind } from '@/features/comum/addActions';
+import { PlatformNotice } from '@/features/notificacoes/PlatformNotice';
 import { usePerms } from '@/lib/auth';
 import { monthOf } from '@/lib/calendar';
-import { showMenu } from '@/lib/dialogs';
 import { isOffline } from '@/lib/errors';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import type { Activity } from '../types';
 import { useActivityActions } from '../useActivityActions';
 import { AgendaFilterSheet, filterCount, useAppliedFilters } from './AgendaFilters';
@@ -26,7 +26,14 @@ import { periodLabel, stepped, VIEWS } from './rules';
 import { useAgenda } from './useAgenda';
 import { WeekView } from './WeekView';
 
-/** Aba Agenda: as atividades do escritório em lista, semana ou mês, com os filtros do web. */
+/** O que o "+" da tela inicial cria: as atividades, no dia à vista, e os cadastros do dia a dia. */
+const ACTIVITIES: AddKind[] = ['TASK', 'EVENT', 'DEADLINE', 'HEARING'];
+const RECORDS: AddKind[] = ['MATTER', 'CONSULTATION', 'CONTACT'];
+
+/**
+ * Tela inicial do app: as atividades do escritório em lista, semana ou mês, com os filtros do web. É aqui que a pessoa vê
+ * também o aviso da plataforma e o do escritório em modo de consulta.
+ */
 export function AgendaScreen() {
   const perms = usePerms();
   const agenda = useAgenda();
@@ -36,8 +43,8 @@ export function AgendaScreen() {
   const actions = useActivityActions();
   const [filtering, setFiltering] = useState(false);
   const [jumping, setJumping] = useState(false);
-  const adding = addActions(perms, [...ACTIVITY_TYPES], {}, { data: day });
-  const add = () => showMenu(adding, { title: 'Adicionar atividade' });
+  const activities = addActions(perms, ACTIVITIES, {}, { data: day });
+  const adding = { actions: [...activities, ...addActions(perms, RECORDS)] };
   const away = day !== today || !!range || overdue;
   const count = filterCount(filters);
   // Na tela estreita ou com letra grande, o texto do filtro cortaria os nomes das visões; os filtros seguem nas etiquetas.
@@ -50,28 +57,58 @@ export function AgendaScreen() {
       actions={
         <>
           {away && !unused && <HeaderButton title="Hoje" onPress={() => leave({ day: today })} />}
-          {adding.length > 0 && (
-            <IconButton icon="plus" label="Adicionar atividade" color={colors.text} onPress={add} />
-          )}
+          {adding.actions.length > 0 && <IconButton icon="plus" label="Adicionar" menu={adding} />}
         </>
       }
     />
   );
+  const alerts = (
+    <>
+      <PlatformNotice />
+      {perms.readOnly && (
+        <View style={styles.readOnly}>
+          <Banner tone="gray" title="Escritório em modo somente leitura">
+            No momento só é possível consultar as informações.
+          </Banner>
+        </View>
+      )}
+    </>
+  );
 
   if (unused)
     return (
-      <View style={styles.screen}>
+      <Page tab>
         {header}
+        {alerts}
         <ScrollScreen testID="agenda-vazia" onRefresh={() => query.refetch()}>
           <EmptyState
             illustration="calendar"
             title="Gerencie todas as atividades do seu escritório"
-            action={adding.length > 0 ? { label: 'Adicionar atividade', onPress: add } : undefined}
+            action={
+              activities.length > 0
+                ? { label: 'Adicionar atividade', menu: { actions: activities } }
+                : undefined
+            }
           />
         </ScrollScreen>
-      </View>
+      </Page>
     );
 
+  // Na lista, as etiquetas dos filtros rolam junto, para sobrar tela para as atividades.
+  const chips = applied.length > 0 && (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.chipBar}
+      contentContainerStyle={styles.chips}
+    >
+      {applied.map((filter) => (
+        <Chip key={filter.key} onRemove={filter.onRemove}>
+          {filter.label}
+        </Chip>
+      ))}
+    </ScrollView>
+  );
   const open = (activity: Activity) => router.push(`/atividades/${activity.id}` as Href);
   const truncated = query.data?.truncated === true;
   const offline = !!query.data && isOffline(query.error);
@@ -88,8 +125,9 @@ export function AgendaScreen() {
     ) : null;
 
   return (
-    <View style={styles.screen}>
+    <Page tab>
       {header}
+      {alerts}
       <View style={styles.controls}>
         <View style={styles.row}>
           <Segmented
@@ -117,30 +155,17 @@ export function AgendaScreen() {
           disabled={overdue}
           style={styles.period}
         />
-        {applied.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chipBar}
-            contentContainerStyle={styles.chips}
-          >
-            {applied.map((filter) => (
-              <Chip key={filter.key} onRemove={filter.onRemove}>
-                {filter.label}
-              </Chip>
-            ))}
-          </ScrollView>
-        )}
+        {view !== 'lista' && chips}
       </View>
       {view === 'semana' ? (
         <>
           {notice}
-          <WeekView agenda={agenda} onOpen={open} onMenu={actions.menu} />
+          <WeekView agenda={agenda} onOpen={open} menuOf={actions.menuOf} />
         </>
       ) : view === 'mes' ? (
         <MonthView agenda={agenda} notice={notice} />
       ) : (
-        <ListView agenda={agenda} notice={notice} />
+        <ListView agenda={agenda} chips={chips} notice={notice} />
       )}
       <AgendaFilterSheet
         open={filtering}
@@ -159,7 +184,7 @@ export function AgendaScreen() {
         onSelect={(next) => leave({ day: next })}
       />
       {actions.sheets}
-    </View>
+    </Page>
   );
 }
 
@@ -199,8 +224,8 @@ function JumpSheet({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
+  readOnly: { paddingHorizontal: space.lg, paddingTop: space.sm },
   // No iPad, a mesma largura das listas.
   controls: {
     gap: space.sm + 2,

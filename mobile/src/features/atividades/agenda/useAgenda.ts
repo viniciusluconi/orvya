@@ -12,7 +12,7 @@ import {
   queryOf,
   rangeOf,
   requestOf,
-  savedAgenda,
+  savedFilters,
   type AgendaFilters,
   type AgendaParams,
   type AgendaState,
@@ -28,9 +28,12 @@ interface CalendarPage {
   truncated: boolean;
 }
 
+/** A Agenda é a tela inicial do app, e abre sempre em lista. */
+const HOME_VIEW: AgendaView = 'lista';
+
 /**
- * Situação da agenda. A visão e os filtros ficam guardados no aparelho, por pessoa e escritório; a data começa sempre em
- * hoje. Os atalhos de outras telas chegam pelo endereço (`/agenda?situacao=atrasadas`) e valem sem os filtros da pessoa,
+ * Situação da agenda. Os filtros ficam guardados no aparelho, por pessoa e escritório; a visão escolhida vale até o app
+ * fechar, e a data começa sempre em hoje. Os atalhos de outras telas chegam pelo endereço (`/agenda?situacao=atrasadas`) e valem sem os filtros da pessoa,
  * que voltam quando ela sai dele.
  */
 export function useAgenda() {
@@ -39,8 +42,11 @@ export function useAgenda() {
   const navigation = useNavigation();
   const params = useLocalSearchParams() as AgendaParams;
   const key = `agenda:${me.user.id}:${me.tenant?.id ?? ''}`;
+  /** Visão que a pessoa escolheu desde que abriu o app. */
+  const [chosen, setChosen] = useState(HOME_VIEW);
   const [state, setState] = useState<AgendaState>(() => ({
-    ...savedAgenda(storage.get(key)),
+    view: HOME_VIEW,
+    filters: savedFilters(storage.get(key)),
     day: today,
     range: null,
     overdue: false,
@@ -83,24 +89,27 @@ export function useAgenda() {
   /** Anda pela agenda. A função recebe a situação mais recente: um toque pode escolher o dia e trocar o mês. */
   const go = (patch: Partial<AgendaState> | ((current: AgendaState) => Partial<AgendaState>)) =>
     setState((current) => ({ ...current, ...(typeof patch === 'function' ? patch(current) : patch) }));
-  /** O que a pessoa escolheu da última vez. */
-  const preferred = () => savedAgenda(storage.get(key));
   /** Sai do atalho e do período próprio, de volta aos filtros da pessoa. */
   const leave = (patch: Partial<AgendaState> = {}) =>
-    go({ filters: preferred().filters, range: null, overdue: false, visiting: false, ...patch });
-  /** Escolhe a visão, que vale também na próxima vez. */
+    go({
+      filters: savedFilters(storage.get(key)),
+      range: null,
+      overdue: false,
+      visiting: false,
+      ...patch,
+    });
   const chooseView = (view: AgendaView) => {
-    storage.set(key, { ...preferred(), view });
+    setChosen(view);
     leave({ view });
   };
   /** Aplica os filtros, que valem também na próxima vez, a não ser dentro de um atalho. */
   const applyFilters = (filters: AgendaFilters, patch: Partial<AgendaState> = {}) => {
-    if (!state.visiting) storage.set(key, { ...preferred(), filters });
+    if (!state.visiting) storage.set(key, { filters });
     go({ ...patch, filters });
   };
   // Tocar na aba encerra o atalho: sem isto, ela continuaria só nas atrasadas até a pessoa escolher outra visão.
   const onTabPress = useEffectEvent(() => {
-    if (state.visiting) leave({ view: preferred().view, day: today });
+    if (state.visiting) leave({ view: chosen, day: today });
   });
   useEffect(() => navigation.addListener('tabPress' as never, () => onTabPress()), [navigation]);
 

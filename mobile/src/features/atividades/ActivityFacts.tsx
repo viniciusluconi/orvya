@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   ACTIVITY_STATUS_LABEL,
@@ -10,14 +10,16 @@ import {
   PRIORITY_LEVELS,
 } from '@orvya/shared';
 import { Icon } from '@/components/Icon';
+import { Menu, type MenuContent } from '@/components/Menu';
 import { MenuGroup } from '@/components/Row';
-import { OptionSheet } from '@/components/Select';
+import { optionsMenu } from '@/components/Select';
+import { RowLine } from '@/components/Surface';
 import { Text, type TextTone } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useMembers } from '@/features/comum/lookups';
 import { confirm } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
-import { colors, hairline, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { alertLabel, isOnline, placeLabel, responsibleName, whenLabel } from './rules';
 import type { ActivityDetail, AlertUnit, Modality } from './types';
 
@@ -36,7 +38,10 @@ const HOURS_AND_DAYS: [number, AlertUnit][] = [
   [7, 'DAYS'],
 ];
 
-/** Dados da atividade em "rótulo e valor", na ordem do web. O que a pessoa pode mudar abre a escolha ao tocar. */
+/**
+ * Dados da atividade em "rótulo e valor", na ordem do web. O que a pessoa pode mudar abre a escolha ao tocar: a lista suspensa
+ * do iPhone, quando são poucas opções, ou uma folha.
+ */
 export function ActivityFacts({
   activity,
   canEdit,
@@ -54,12 +59,66 @@ export function ActivityFacts({
 }) {
   const { nameOf } = useMembers();
   const toast = useToast();
-  const [choosing, setChoosing] = useState<'priority' | 'modality' | 'alert' | null>(null);
-  const close = () => setChoosing(null);
   const { matter, consultation, type } = activity;
   const placed = type === 'EVENT' || type === 'HEARING';
   const when = whenLabel(activity) || 'Sem data';
   const responsible = responsibleName(activity, nameOf);
+
+  /** Pelo sistema, e não no navegador do app: o aplicativo da reunião abre quando está instalado. */
+  const openRoom = (url: string) =>
+    Linking.openURL(url).catch(() => toast.error('Não foi possível abrir o link.'));
+
+  const chooseModality = async (modality: Modality | null) => {
+    if (!modality || modality === activity.modality) return;
+    // O servidor guarda o endereço ou o link, nunca os dois: a troca apaga o outro sem avisar.
+    const lost = isOnline(modality)
+      ? activity.location && 'O endereço informado será apagado.'
+      : activity.meetingUrl && 'O link da sala virtual será apagado.';
+    if (
+      lost &&
+      !(await confirm({
+        title: `Mudar para ${MODALITY_LABEL[modality]}?`,
+        message: lost,
+        confirmLabel: 'Mudar',
+      }))
+    )
+      return;
+    onEdit({ modality });
+  };
+  const alerts = type === 'DEADLINE' ? DAYS : HOURS_AND_DAYS;
+  const alertKey = (amount: number | null, unit: AlertUnit | null) => (amount ? `${amount} ${unit}` : 'none');
+
+  const priorityMenu = () =>
+    optionsMenu({
+      value: String(activity.priority),
+      options: PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] })),
+      onSelect: (level) => {
+        if (level !== String(activity.priority)) onQuick({ priority: Number(level) });
+      },
+    });
+  const modalityMenu = () =>
+    optionsMenu({
+      value: activity.modality,
+      options: MODALITIES.map((modality) => ({ value: modality, label: MODALITY_LABEL[modality] })),
+      onSelect: (modality) => void chooseModality(modality),
+    });
+  const alertMenu = () =>
+    optionsMenu({
+      title: 'Avisar com antecedência',
+      value: alertKey(activity.alertAmount, activity.alertUnit),
+      options: [
+        { value: 'none', label: alertLabel(null, null) },
+        ...alerts.map(([amount, unit]) => ({
+          value: alertKey(amount, unit),
+          label: alertLabel(amount, unit),
+        })),
+      ],
+      onSelect: (key) => {
+        if (!key || key === alertKey(activity.alertAmount, activity.alertUnit)) return;
+        const chosen = alerts.find(([amount, unit]) => alertKey(amount, unit) === key);
+        onEdit({ alertAmount: chosen?.[0] ?? null, alertUnit: chosen?.[1] ?? null });
+      },
+    });
 
   const facts: (FactProps | false | null | undefined)[] =
     type === 'RECORD'
@@ -95,7 +154,7 @@ export function ActivityFacts({
           {
             label: 'Prioridade',
             value: PRIORITY_LABEL[activity.priority] ?? PRIORITY_LABEL[0],
-            onPress: canEdit ? () => setChoosing('priority') : undefined,
+            menu: canEdit ? priorityMenu() : undefined,
           },
           activity.participantIds.length > 0 && {
             label: 'Envolvidos',
@@ -105,7 +164,7 @@ export function ActivityFacts({
             (canEdit || !!activity.location || !!activity.modality) && {
               label: 'Local',
               value: placeLabel(activity),
-              onPress: canEdit ? () => setChoosing('modality') : undefined,
+              menu: canEdit ? modalityMenu() : undefined,
             },
           !!activity.meetingUrl && {
             label: 'Sala virtual',
@@ -117,89 +176,23 @@ export function ActivityFacts({
             (canEdit || !!activity.alertAmount) && {
               label: 'Aviso',
               value: alertLabel(activity.alertAmount, activity.alertUnit),
-              onPress: canEdit ? () => setChoosing('alert') : undefined,
+              menu: canEdit ? alertMenu() : undefined,
             },
         ];
   const visible = facts.filter((fact): fact is FactProps => !!fact);
 
-  /** Pelo sistema, e não no navegador do app: o aplicativo da reunião abre quando está instalado. */
-  const openRoom = (url: string) =>
-    Linking.openURL(url).catch(() => toast.error('Não foi possível abrir o link.'));
-
-  const chooseModality = async (modality: Modality | null) => {
-    if (!modality || modality === activity.modality) return;
-    // O servidor guarda o endereço ou o link, nunca os dois: a troca apaga o outro sem avisar.
-    const lost = isOnline(modality)
-      ? activity.location && 'O endereço informado será apagado.'
-      : activity.meetingUrl && 'O link da sala virtual será apagado.';
-    if (
-      lost &&
-      !(await confirm({
-        title: `Mudar para ${MODALITY_LABEL[modality]}?`,
-        message: lost,
-        confirmLabel: 'Mudar',
-      }))
-    )
-      return;
-    onEdit({ modality });
-  };
-  const alerts = type === 'DEADLINE' ? DAYS : HOURS_AND_DAYS;
-  const alertKey = (amount: number | null, unit: AlertUnit | null) => (amount ? `${amount} ${unit}` : 'none');
-
   return (
-    <>
-      <MenuGroup>
-        {visible.map((fact, index) => (
-          <Fact
-            key={fact.label}
-            {...fact}
-            // Largura do maior rótulo de cada lista: "Responsável" ou "Registrado por".
-            labelWidth={type === 'RECORD' ? 104 : 90}
-            last={index === visible.length - 1}
-          />
-        ))}
-      </MenuGroup>
-      {canEdit && (
-        <>
-          <OptionSheet
-            open={choosing === 'priority'}
-            onClose={close}
-            title="Prioridade"
-            value={String(activity.priority)}
-            options={PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] }))}
-            onSelect={(level) => {
-              if (level !== String(activity.priority)) onQuick({ priority: Number(level) });
-            }}
-          />
-          <OptionSheet
-            open={choosing === 'modality'}
-            onClose={close}
-            title="Local"
-            value={activity.modality}
-            options={MODALITIES.map((modality) => ({ value: modality, label: MODALITY_LABEL[modality] }))}
-            onSelect={(modality) => void chooseModality(modality)}
-          />
-          <OptionSheet
-            open={choosing === 'alert'}
-            onClose={close}
-            title="Avisar com antecedência"
-            value={alertKey(activity.alertAmount, activity.alertUnit)}
-            options={[
-              { value: 'none', label: alertLabel(null, null) },
-              ...alerts.map(([amount, unit]) => ({
-                value: alertKey(amount, unit),
-                label: alertLabel(amount, unit),
-              })),
-            ]}
-            onSelect={(key) => {
-              if (!key || key === alertKey(activity.alertAmount, activity.alertUnit)) return;
-              const chosen = alerts.find(([amount, unit]) => alertKey(amount, unit) === key);
-              onEdit({ alertAmount: chosen?.[0] ?? null, alertUnit: chosen?.[1] ?? null });
-            }}
-          />
-        </>
-      )}
-    </>
+    <MenuGroup>
+      {visible.map((fact, index) => (
+        <Fact
+          key={fact.label}
+          {...fact}
+          // Largura do maior rótulo de cada lista: "Responsável" ou "Registrado por".
+          labelWidth={type === 'RECORD' ? 104 : 90}
+          last={index === visible.length - 1}
+        />
+      ))}
+    </MenuGroup>
   );
 }
 
@@ -210,6 +203,8 @@ interface FactProps {
   /** Leva a outro lugar: azul, como os links do web. */
   link?: boolean;
   onPress?: () => void;
+  /** Lista suspensa com as opções. */
+  menu?: MenuContent;
 }
 
 const matterFact = (matter: ActivityDetail['matter']): FactProps | null =>
@@ -228,6 +223,7 @@ function Fact({
   labelWidth,
   last,
   onPress,
+  menu,
 }: FactProps & { labelWidth: number; last: boolean }) {
   // Acompanha o tamanho de letra do iPhone até o limite do app.
   const width = labelWidth * Math.min(useWindowDimensions().fontScale, 1.4);
@@ -236,19 +232,27 @@ function Fact({
       <Text tone="muted" style={{ width }}>
         {label}
       </Text>
-      <Text tone={link ? 'primary' : tone} selectable={!onPress} style={styles.value}>
+      <Text tone={link ? 'primary' : tone} selectable={!onPress && !menu} style={styles.value}>
         {value}
       </Text>
-      {onPress && !link && <Icon name="angle-down" size={16} color={colors.muted} style={styles.arrow} />}
+      {(menu || onPress) && !link && <Icon name="angle-down" size="small" style={styles.arrow} />}
+      {!last && <RowLine end={space.lg} />}
     </>
   );
+  if (menu)
+    return (
+      <Menu
+        menu={menu}
+        accessibilityLabel={`${label}: ${value}`}
+        accessibilityHint="Alterar"
+        style={styles.fact}
+      >
+        {content}
+      </Menu>
+    );
   if (!onPress)
     return (
-      <View
-        accessible
-        accessibilityLabel={`${label}: ${value}`}
-        style={[styles.fact, !last && styles.divided]}
-      >
+      <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.fact}>
         {content}
       </View>
     );
@@ -258,11 +262,7 @@ function Fact({
       accessibilityLabel={`${label}: ${value}`}
       accessibilityHint={link ? undefined : 'Alterar'}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.fact,
-        !last && styles.divided,
-        pressed && { backgroundColor: colors.pressed },
-      ]}
+      style={({ pressed }) => [styles.fact, pressed && { backgroundColor: colors.pressed }]}
     >
       {content}
     </Pressable>
@@ -278,7 +278,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
   },
-  divided: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   value: { flex: 1 },
   arrow: { marginTop: 2 },
 });

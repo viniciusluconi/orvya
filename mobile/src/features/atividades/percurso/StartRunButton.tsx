@@ -1,13 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
 import { IconButton } from '@/components/Button';
 import { useToast } from '@/components/Toast';
-import { colors } from '@/theme';
 import { RUN_PARAM, runQuery, type RunScope } from './run';
 
-/** Play que percorre as atividades do cartão uma a uma. */
+/** Play que percorre, uma a uma, as atividades de hoje ou as atrasadas. */
 export function StartRunButton({ scope }: { scope: RunScope }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -28,14 +26,9 @@ export function StartRunButton({ scope }: { scope: RunScope }) {
     <IconButton
       icon="play"
       label={scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas'}
-      color={colors.primary}
-      size={34}
-      iconSize={14}
-      style={styles.button}
+      small
       loading={busy}
       onPress={() => void start()}
     />
   );
 }
-
-const styles = StyleSheet.create({ button: { alignSelf: 'center' } });

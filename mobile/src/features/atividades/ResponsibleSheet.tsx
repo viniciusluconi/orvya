@@ -68,9 +68,7 @@ export function ResponsibleSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title={title} tall={searchable}>
-      {searchable && (
-        <SearchField value={term} onSearch={setTerm} placeholder="Pesquisar" style={styles.search} />
-      )}
+      {searchable && <SearchField value={term} onSearch={setTerm} style={styles.search} />}
       <SectionList<(typeof sections)[number]['data'][number]>
         sections={sections}
         keyExtractor={(option) => option.id}

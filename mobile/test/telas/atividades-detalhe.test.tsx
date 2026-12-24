@@ -1,10 +1,11 @@
 import { router, Stack } from 'expo-router';
-import { ActionSheetIOS, Alert, Linking, Share } from 'react-native';
+import { Alert, Linking, Share } from 'react-native';
 import { openFile, pickDocuments } from '@/lib/files';
 import { ActivityDetailContent } from '@/features/atividades/ActivityDetailContent';
 import { ActivityScreen } from '@/features/atividades/ActivityScreen';
 import type { ActivityDetail } from '@/features/atividades/types';
 import { activity, detail, event, freezeToday, LOOKUPS, MATTER, record } from '../dados/atividades';
+import { chooseFromMenus, openedMenus } from '../menu';
 import {
   act,
   fireEvent,
@@ -42,14 +43,8 @@ const open = async (
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const press = async (name: string | RegExp) => fireEvent.press(await button(name));
 const sent = (route: string) => server.sent(route).at(-1) as ServerRequest;
-function menuAnswers(label: string) {
-  const shown: string[][] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-    shown.push(options.options);
-    callback(options.options.indexOf(label));
-  });
-  return shown;
-}
+/** Escolhe uma opção da lista suspensa aberta. */
+const choose = async (name: string) => fireEvent.press(await screen.findByRole('menuitem', { name }));
 function alertAnswers(label: string) {
   const asked: string[] = [];
   jest.spyOn(Alert, 'alert').mockImplementation((title, message, buttons) => {
@@ -124,7 +119,7 @@ test('excluída por outra pessoa com a tela aberta, não continua oferecendo aç
   });
   await press('Prioridade: Sem prioridade');
   server.on({ 'GET /activities/a1': new Refusal(404, 'NOT_FOUND', 'Atividade não encontrada.') });
-  await press('Alta');
+  await choose('Alta');
   expect(await screen.findByText('Ela pode ter sido excluída ou você não tem acesso a ela.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Concluir' })).toBeNull();
 });
@@ -149,7 +144,7 @@ test('muda a prioridade na hora', async () => {
   });
   await press('Prioridade: Sem prioridade');
   server.on({ 'GET /activities/a1': detail(activity({ priority: 3, version: 4 })) });
-  await press('Alta');
+  await choose('Alta');
   expect(await screen.findByLabelText('Prioridade: Alta')).toBeTruthy();
   expect(sent('PATCH /activities/a1/quick').body).toEqual({ priority: 3 });
 });
@@ -157,7 +152,7 @@ test('muda a prioridade na hora', async () => {
 test('muda o aviso com a versão que está na tela', async () => {
   await open(detail(), { 'PUT /activities/a1': detail(activity({ alertAmount: 5, version: 4 })) });
   await press('Aviso: 2 dias antes');
-  await press('5 dias antes');
+  await choose('5 dias antes');
   await waitFor(() => expect(server.sent('PUT /activities/a1')).toHaveLength(1));
   const request = sent('PUT /activities/a1');
   expect(request.body).toEqual({ alertAmount: 5, alertUnit: 'DAYS' });
@@ -171,7 +166,7 @@ test('avisa que a sala virtual apaga o endereço', async () => {
     'PUT /activities/a1': detail(event({ id: 'a1', modality: 'VIRTUAL', version: 4 })),
   });
   await press('Local: Fórum, sala 512 · Presencial');
-  await press('Virtual');
+  await choose('Virtual');
   await waitFor(() => expect(sent('PUT /activities/a1')?.body).toEqual({ modality: 'VIRTUAL' }));
   expect(asked).toEqual(['Mudar para Virtual? O endereço informado será apagado.']);
 });
@@ -184,7 +179,7 @@ test('uma alteração feita por outra pessoa vira aviso, e a tela se atualiza', 
   });
   await press('Prioridade: Sem prioridade');
   server.on({ 'GET /activities/a1': detail(activity({ priority: 1, version: 9 })) });
-  await press('Média');
+  await choose('Média');
   expect(
     await screen.findByText(
       'Esta atividade foi alterada por outra pessoa. Confira a versão atual e tente de novo.',
@@ -324,10 +319,10 @@ test('compartilha o lembrete pela folha do iPhone', async () => {
 });
 
 test('o menu edita, cancela e exclui conforme a permissão', async () => {
-  const shown = menuAnswers('Editar');
+  chooseFromMenus('Editar');
   await open(detail(activity(), { permissions: { canEdit: true, canDelete: false, canComplete: false } }));
   await press('Mais ações');
-  expect(shown).toEqual([['Editar', 'Cancelar']]);
+  expect(openedMenus[0].options).toEqual(['Editar']);
   expect(screen).toHavePathname('/atividades/a1/editar');
 });
 
@@ -389,7 +384,7 @@ describe('anexos', () => {
   };
 
   test('envia na hora e mostra o que o servidor guardou', async () => {
-    menuAnswers('Arquivos');
+    chooseFromMenus('Arquivos');
     jest
       .mocked(pickDocuments)
       .mockResolvedValue([
@@ -464,7 +459,7 @@ test('na fila de prazos, avisa quem a usa para passar à próxima', async () => 
 });
 
 test('na fila de prazos, a excluída continua à vista só enquanto a fila passa à próxima', async () => {
-  menuAnswers('Excluir');
+  chooseFromMenus('Excluir');
   alertAnswers('Excluir mesmo assim');
   const onAdvance = jest.fn();
   await openScreen(

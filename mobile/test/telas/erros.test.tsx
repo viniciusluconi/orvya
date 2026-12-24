@@ -8,19 +8,19 @@ test('uma tela que falha mostra a saída e deixa tentar de novo', async () => {
     '/falha',
     { falha: () => <ScreenError error={new Error('detalhe técnico')} retry={retry} /> },
     {},
-    { others: ['inicio'] },
+    { others: ['agenda'] },
   );
   expect(await screen.findByText('Algo deu errado nesta tela')).toBeTruthy();
   expect(screen.queryByText(/detalhe técnico/)).toBeNull();
   await fireEvent.press(screen.getByText('Tentar novamente'));
   expect(retry).toHaveBeenCalled();
-  await fireEvent.press(screen.getByText('Ir para o Início'));
-  expect(screen).toHavePathname('/inicio');
+  await fireEvent.press(screen.getByText('Ir para a Agenda'));
+  expect(screen).toHavePathname('/agenda');
 });
 
-test('endereço desconhecido leva ao início', async () => {
-  await openScreen('/nao/existe', { '+not-found': NotFoundScreen }, {}, { others: ['inicio'] });
+test('endereço desconhecido leva de volta ao começo, que é a Agenda', async () => {
+  await openScreen('/nao/existe', { '+not-found': NotFoundScreen }, {}, { others: ['agenda'] });
   expect(await screen.findByText('Página não encontrada')).toBeTruthy();
-  await fireEvent.press(screen.getByText('Ir para o Início'));
-  expect(screen).toHavePathname('/inicio');
+  await fireEvent.press(screen.getByText('Voltar ao começo'));
+  expect(screen).toHavePathname('/agenda');
 });

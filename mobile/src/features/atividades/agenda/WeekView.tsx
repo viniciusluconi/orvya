@@ -4,10 +4,11 @@ import { SkeletonRows } from '@/components/Loading';
 import { ErrorState } from '@/components/States';
 import { openForm } from '@/features/comum/context';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
+import { ask } from '@/lib/dialogs';
 import { addDaysIso } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import type { Activity } from '../types';
+import type { ActivityMenu } from '../useActivityActions';
 import { DayTimeline } from './DayTimeline';
 import { swipeGesture } from './swipe';
 import type { Agenda } from './useAgenda';
@@ -19,11 +20,12 @@ const NONE: Activity[] = [];
 export function WeekView({
   agenda,
   onOpen,
-  onMenu,
+  menuOf,
 }: {
   agenda: Agenda;
   onOpen: (activity: Activity) => void;
-  onMenu: (activity: Activity) => void;
+  /** Ações de uma atividade, no toque longo. */
+  menuOf: ActivityMenu;
 }) {
   const perms = usePerms();
   const { state, go, today, days, query } = agenda;
@@ -32,17 +34,18 @@ export function WeekView({
     haptics.selection();
     go({ day: addDaysIso(day, direction) });
   });
-  const create = (time: string) => {
-    const add = (tipo: 'EVENT' | 'HEARING') =>
-      openForm('/atividades/nova', {}, { tipo, data: day, hora: time });
-    showMenu([
-      { label: `Novo evento às ${time}`, onPress: () => add('EVENT') },
-      {
-        label: `Nova audiência às ${time}`,
-        hidden: !perms.canCreateActivity('HEARING'),
-        onPress: () => add('HEARING'),
-      },
-    ]);
+  const create = async (time: string) => {
+    // O horário vem do ponto da grade em que o dedo está, e não de um botão: é uma pergunta, e não um menu.
+    const tipo = perms.canCreateActivity('HEARING')
+      ? await ask({
+          title: `Adicionar às ${time}`,
+          answers: [
+            { value: 'EVENT' as const, label: 'Evento' },
+            { value: 'HEARING' as const, label: 'Audiência' },
+          ],
+        })
+      : 'EVENT';
+    if (tipo) openForm('/atividades/nova', {}, { tipo, data: day, hora: time });
   };
   return (
     <View style={styles.week}>
@@ -61,9 +64,9 @@ export function WeekView({
               items={days.get(day) ?? NONE}
               isToday={day === today}
               onOpen={onOpen}
-              onMenu={onMenu}
+              menuOf={menuOf}
               onMore={() => go({ view: 'lista', range: { from: day, to: day } })}
-              onCreate={perms.readOnly ? undefined : create}
+              onCreate={perms.readOnly ? undefined : (time) => void create(time)}
               onRefresh={() => query.refetch()}
             />
           </View>

@@ -66,13 +66,13 @@ export interface AgendaState {
   view: AgendaView;
   /** Dia escolhido: a semana e o mês à vista são os dele. */
   day: string;
-  /** Período próprio da lista: um dia só, ou o que veio de um atalho do Início. */
+  /** Período próprio da lista: um dia só, ou o que veio de um atalho. */
   range: { from: string; to: string } | null;
   /** Todas as atrasadas, de qualquer data. */
   overdue: boolean;
   filters: AgendaFilters;
   /**
-   * Aberta por um atalho (um número do Início, um aviso): mostra o escritório todo, como o número contou, e o que muda
+   * Aberta por um atalho (um link do web, um aviso): mostra o escritório todo, como o número contou, e o que muda
    * aqui não vira preferência.
    */
   visiting: boolean;
@@ -81,19 +81,16 @@ export interface AgendaState {
 const isListOf = (value: unknown, allowed: readonly string[]) =>
   Array.isArray(value) && value.length > 0 && value.every((item) => allowed.includes(item as string));
 
-/** Visão e filtros guardados no aparelho. O que não for reconhecido volta ao padrão: semana, todos e a concluir. */
-export function savedAgenda(saved: unknown): Pick<AgendaState, 'view' | 'filters'> {
-  const { view, filters } = (saved ?? {}) as { view?: unknown; filters?: Partial<AgendaFilters> };
+/** Filtros guardados no aparelho. O que não for reconhecido volta ao padrão: todos e a concluir. */
+export function savedFilters(saved: unknown): AgendaFilters {
+  const { filters } = (saved ?? {}) as { filters?: Partial<AgendaFilters> };
   return {
-    view: VIEWS.find((option) => option.value === view)?.value ?? 'semana',
-    filters: {
-      people: Array.isArray(filters?.people)
-        ? filters.people.filter((id) => typeof id === 'string')
-        : CLEARED.people,
-      roles: isListOf(filters?.roles, CLEARED.roles) ? filters!.roles! : CLEARED.roles,
-      types: isListOf(filters?.types, CLEARED.types) ? filters!.types! : CLEARED.types,
-      status: STATUSES.find((option) => option.value === filters?.status)?.value ?? CLEARED.status,
-    },
+    people: Array.isArray(filters?.people)
+      ? filters.people.filter((id) => typeof id === 'string')
+      : CLEARED.people,
+    roles: isListOf(filters?.roles, CLEARED.roles) ? filters!.roles! : CLEARED.roles,
+    types: isListOf(filters?.types, CLEARED.types) ? filters!.types! : CLEARED.types,
+    status: STATUSES.find((option) => option.value === filters?.status)?.value ?? CLEARED.status,
   };
 }
 

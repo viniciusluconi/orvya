@@ -4,7 +4,7 @@ import type { Member, Team } from '@/features/comum/lookups';
 import type { Analysis, Comparison, Overview, Personal, Strategic } from '@/features/paineis/types';
 import { todayIso } from '@/lib/format';
 
-/** Dados fictícios do Início, das filas da equipe e dos painéis. */
+/** Dados fictícios das filas da equipe, do percurso um a um e dos painéis. */
 
 export const SUMMARY: WorkspaceSummary = {
   commitments: { today: 12, overdue: 3, next7Days: 1240 },

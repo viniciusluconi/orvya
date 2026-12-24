@@ -3,11 +3,12 @@ import { Pressable, StyleSheet } from 'react-native';
 import { Chevron } from '@/components/Chevron';
 import { GroupedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
+import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { useCursorList, type CursorPage } from '@/lib/lists';
-import { colors, hairline, size, space } from '@/theme';
+import { size, space } from '@/theme';
 import { ActivityRow } from './ActivityRow';
 import type { Activity, ActivityStatus } from './types';
 
@@ -21,6 +22,7 @@ const GROUPS: { status: ActivityStatus; title: string }[] = [
  * Atividades de um processo, nos grupos "Em aberto", "Concluídas" e "Canceladas". Ocupa a área que recebe e rola sozinho.
  */
 export function ActivitiesPanel({ matterId }: { matterId: string }) {
+  const backdrop = useBackdrop();
   const [open, setOpen] = useState<ActivityStatus[]>(['OPEN']);
   const list = useCursorList<Activity>({
     queryKey: ['activities', 'matter', matterId],
@@ -63,12 +65,12 @@ export function ActivitiesPanel({ matterId }: { matterId: string }) {
               haptics.selection();
               setOpen(expanded ? open.filter((other) => other !== status) : [...open, status]);
             }}
-            style={({ pressed }) => [styles.header, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.header, { backgroundColor: backdrop }, pressed && styles.pressed]}
           >
-            <Text variant="heading" style={styles.title}>
+            <Text variant="strong" style={styles.title}>
               {title}
             </Text>
-            <Chevron open={expanded} size={18} />
+            <Chevron open={expanded} />
           </Pressable>
         );
       }}
@@ -87,11 +89,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: size.touch + 6,
-    paddingHorizontal: space.lg,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
+    // Alinhado com o texto das linhas do bloco.
+    paddingHorizontal: space.lg * 2,
   },
   title: { flex: 1 },
-  pressed: { backgroundColor: colors.neutral },
+  pressed: { opacity: 0.5 },
 });

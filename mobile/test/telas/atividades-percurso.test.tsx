@@ -1,9 +1,10 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
-import { ActionSheetIOS, Alert } from 'react-native';
-import { activityDetail, MEMBERS } from '../dados/inicio';
+import { Alert } from 'react-native';
+import { activityDetail, MEMBERS } from '../dados/filas';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, testRouter, waitFor } from '../telas';
-import { DeadlineRunScreen } from '@/features/inicio/DeadlineRunScreen';
+import { DeadlineRunScreen } from '@/features/atividades/percurso/DeadlineRunScreen';
 import { goBack } from '@/lib/navigation';
 
 const RUN = {
@@ -33,7 +34,7 @@ const open = async (
       'GET /lookups/members': MEMBERS,
       ...answers,
     },
-    { me, others: ['inicio', 'atividades/[id]/editar', 'processos/[id]/index'] },
+    { me, others: ['agenda', 'atividades/[id]/editar', 'processos/[id]/index'] },
   );
 };
 
@@ -105,7 +106,7 @@ test('concluir passa à próxima, e a última encerra a fila com o aviso', async
   await screen.findByText('Atividade a2');
   await complete();
   expect(await screen.findByText('Pronto: você passou pelas 2 atividades atrasadas.')).toBeTruthy();
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
   expect(server.requests.filter(({ method }) => method === 'POST').map(({ path }) => path)).toEqual([
     '/activities/a1/complete',
     '/activities/a2/complete',
@@ -113,20 +114,20 @@ test('concluir passa à próxima, e a última encerra a fila com o aviso', async
 });
 
 test('as ações da barra são sempre as da atividade à vista', async () => {
-  const titles: (string | undefined)[] = [];
-  const menu = jest
-    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-    .mockImplementation(({ title }) => void titles.push(title));
-  await open();
+  const editable = (id: string) => ({ canEdit: id === 'a1', canDelete: true, canComplete: true });
+  await open({
+    'GET /activities/:id': (_request: unknown, [id]: string[]) =>
+      activityDetail(id, { title: `Atividade ${id}`, permissions: editable(id) }),
+  });
   await measure();
   await screen.findByText('Atividade a1');
+  chooseFromMenus();
   await fireEvent.press(await screen.findByLabelText('Mais ações'));
   await fireEvent.press(screen.getByLabelText('Próxima'));
   await scrollTo(1);
   await screen.findByText('Atividade a2');
   await fireEvent.press(await screen.findByLabelText('Mais ações'));
-  expect(titles).toEqual(['Atividade a1', 'Atividade a2']);
-  menu.mockRestore();
+  expect(openedMenus.map(({ options }) => options.includes('Editar'))).toEqual([true, false]);
 });
 
 test('com observações por salvar, sair da página pergunta antes, e o gesto espera', async () => {
@@ -160,7 +161,7 @@ test('de volta a uma atividade já concluída, fechar pergunta antes de perder o
   jest.spyOn(Alert, 'alert').mockImplementation((title) => void asked.push(title ?? ''));
   await open(
     { 'POST /activities/a1/complete': activityDetail('a1', { status: 'DONE' }) },
-    { url: '/inicio' },
+    { url: '/agenda' },
   );
   await testRouter.push('/prazos?escopo=atrasados');
   await measure();
@@ -177,12 +178,12 @@ test('de volta a uma atividade já concluída, fechar pergunta antes de perder o
   jest.restoreAllMocks();
 });
 
-test('fechar sai do modo e volta ao Início', async () => {
+test('fechar sai do modo e volta à Agenda', async () => {
   await open({}, { url: '/prazos?escopo=hoje' });
   await findTitle('1 de 3 · Hoje');
   expect(server.sent('GET /workspace/run')[0].query.get('scope')).toBe('today');
   await fireEvent.press(screen.getByText('Fechar'));
-  expect(screen).toHavePathname('/inicio');
+  expect(screen).toHavePathname('/agenda');
 });
 
 test('quem não pode concluir percorre a fila sem as ações', async () => {

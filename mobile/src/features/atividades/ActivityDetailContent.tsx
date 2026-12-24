@@ -4,18 +4,19 @@ import { Share, StyleSheet, View } from 'react-native';
 import { RECURRENCE_LABEL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
-import { SectionTitle } from '@/components/Card';
+import { Card } from '@/components/Card';
 import { HeaderIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Skeleton, SkeletonRows } from '@/components/Loading';
 import { RichTextView } from '@/components/RichText';
 import { ScrollScreen } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/States';
+import { Block, Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useAskAssistant } from '@/features/assistente/open';
 import { useMembers } from '@/features/comum/lookups';
 import { usePerms } from '@/lib/auth';
-import { confirmDiscard, showMenu } from '@/lib/dialogs';
+import { confirmDiscard } from '@/lib/dialogs';
 import { isNotFound } from '@/lib/errors';
 import { date } from '@/lib/format';
 import { colors, space } from '@/theme';
@@ -84,14 +85,18 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
   const missing = isNotFound(query.error) && !removed;
   if (!activity || missing) {
     if (!query.error) return <DetailSkeleton />;
-    return missing ? (
-      <EmptyState
-        illustration="not-found"
-        title="Atividade não encontrada"
-        description="Ela pode ter sido excluída ou você não tem acesso a ela."
-      />
-    ) : (
-      <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+    return (
+      <Page grouped>
+        {missing ? (
+          <EmptyState
+            illustration="not-found"
+            title="Atividade não encontrada"
+            description="Ela pode ter sido excluída ou você não tem acesso a ela."
+          />
+        ) : (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        )}
+      </Page>
     );
   }
 
@@ -111,29 +116,30 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
     if (await notes.save()) actions.changeResponsible(activity);
   };
   const ask = askAssistant({ type: 'activity', id: activity.id, label: activity.title });
-  const more = () =>
-    showMenu(
-      [
-        { ...ask, onPress: () => void leaving(ask.onPress)() },
-        {
-          label: 'Editar',
-          hidden: !can.canEdit,
-          onPress: () => void leaving(() => actions.edit(activity))(),
-        },
-        {
-          label: `Cancelar ${nounOf(activity.type)}`,
-          hidden: !can.canComplete || activity.status === 'CANCELED',
-          onPress: () => void leaving(() => actions.cancel(activity))(),
-        },
-        {
-          label: 'Excluir',
-          hidden: !can.canDelete,
-          destructive: true,
-          onPress: () => void leaving(() => void actions.remove(activity))(),
-        },
-      ],
-      { title: activity.title },
-    );
+  const more = {
+    actions: [
+      { ...ask, onPress: () => void leaving(ask.onPress)() },
+      {
+        label: 'Editar',
+        icon: 'edit' as const,
+        hidden: !can.canEdit,
+        onPress: () => void leaving(() => actions.edit(activity))(),
+      },
+      {
+        label: `Cancelar ${nounOf(activity.type)}`,
+        icon: 'times-circle' as const,
+        hidden: !can.canComplete || activity.status === 'CANCELED',
+        onPress: () => void leaving(() => actions.cancel(activity))(),
+      },
+      {
+        label: 'Excluir',
+        icon: 'trash-alt' as const,
+        hidden: !can.canDelete,
+        destructive: true,
+        onPress: () => void leaving(() => void actions.remove(activity))(),
+      },
+    ],
+  };
 
   return (
     <>
@@ -154,7 +160,7 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
                     icon: 'ellipsis-h',
                     label: 'Mais ações',
                     hidden: ask.hidden && !can.canEdit && !can.canComplete && !can.canDelete,
-                    onPress: more,
+                    menu: more,
                   },
                 ]}
               />
@@ -163,6 +169,7 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
         />
       )}
       <ScrollScreen
+        grouped
         gap={space.xl}
         onRefresh={() => query.refetch()}
         footer={
@@ -170,7 +177,7 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
             can.canEdit && (
               <Button
                 title="Editar"
-                icon="pen-to-square"
+                icon="edit"
                 size="lg"
                 style={styles.fill}
                 onPress={() => actions.edit(activity)}
@@ -226,7 +233,9 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
           onEdit={(body) => void actions.update(activity, body)}
         />
         {record ? (
-          <RichTextView html={activity.description} selectable />
+          <Block padded>
+            <RichTextView html={activity.description} selectable />
+          </Block>
         ) : (
           <ActivityNotes
             notes={notes}
@@ -236,10 +245,9 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
         )}
         {result && <TextBlock label={result.label} text={result.text} signature={result.by} />}
         {(can.canEdit || activity.attachments.length > 0 || activity.documents.length > 0) && (
-          <View>
-            <SectionTitle title="Anexos" />
+          <Card title="Anexos">
             <ActivityAttachments activity={activity} canEdit={can.canEdit} />
-          </View>
+          </Card>
         )}
       </ScrollScreen>
       {actions.sheets}
@@ -253,7 +261,7 @@ function Heading({ activity }: { activity: ActivityDetail }) {
   return (
     <View style={styles.heading}>
       <Text
-        variant="record"
+        variant="title"
         accessibilityRole="header"
         // O título do registro é o começo do próprio texto, que aparece inteiro embaixo.
         numberOfLines={activity.type === 'RECORD' ? 2 : undefined}
@@ -268,7 +276,7 @@ function Heading({ activity }: { activity: ActivityDetail }) {
       )}
       {recurrenceRule && (
         <View style={styles.recurrence}>
-          <Icon name="repeat" size={14} color={colors.muted} style={styles.recurrenceIcon} />
+          <Icon name="repeat" size="small" color={colors.muted} style={styles.recurrenceIcon} />
           <Text tone="muted" style={styles.fill}>
             {`${RECURRENCE_LABEL[recurrenceRule]}${recurrenceUntil ? ` até ${date(recurrenceUntil)}` : ''}. As próximas datas aparecem até 90 dias à frente.`}
           </Text>
@@ -279,12 +287,12 @@ function Heading({ activity }: { activity: ActivityDetail }) {
 }
 
 const DetailSkeleton = () => (
-  <View style={styles.skeleton}>
-    <View style={styles.skeletonTitle}>
-      <Skeleton width="78%" height={26} />
-    </View>
-    <SkeletonRows rows={6} />
-  </View>
+  <Page grouped style={styles.skeleton}>
+    <Skeleton width="78%" height={26} />
+    <Block>
+      <SkeletonRows rows={6} />
+    </Block>
+  </Page>
 );
 
 const styles = StyleSheet.create({
@@ -295,6 +303,5 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
   recurrence: { flexDirection: 'row', gap: space.sm - 2 },
   recurrenceIcon: { marginTop: 3 },
-  skeleton: { flex: 1, backgroundColor: colors.background },
-  skeletonTitle: { padding: space.lg },
+  skeleton: { gap: space.xl, padding: space.lg },
 });

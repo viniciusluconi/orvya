@@ -7,6 +7,7 @@ import { Field, PickerField, TextField } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { LookupField, SelectField, type LookupItem } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
+import { Block } from '@/components/Surface';
 import { Segmented } from '@/components/Tabs';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
@@ -56,7 +57,7 @@ export function RecordLinkField({
       error={error}
       placeholder={consultations ? 'Encontre um processo ou atendimento' : 'Encontre um processo'}
       leading={(item: LookupItem & { kind?: string }) => (
-        <Icon name={item.kind === 'CONSULTATION' ? 'user-sound' : 'folder'} size={20} color={colors.muted} />
+        <Icon name={item.kind === 'CONSULTATION' ? 'user-sound' : 'folder'} color={colors.muted} />
       )}
       onChange={(item: (LookupItem & { kind?: string }) | null) =>
         onChange(
@@ -150,9 +151,14 @@ export function TaskListField({
         hint={known?.isQueue ? 'Fila da equipe: a tarefa entra sem responsável até alguém pegar.' : undefined}
         extra={
           failed ? (
-            <Button title="Tentar novamente" variant="link" size="sm" onPress={() => void lists.refetch()} />
+            <Button
+              title="Tentar novamente"
+              variant="neutral"
+              size="sm"
+              onPress={() => void lists.refetch()}
+            />
           ) : (
-            <Button title="Criar nova lista" variant="link" size="sm" onPress={() => setCreating(true)} />
+            <Button title="Criar nova lista" variant="neutral" size="sm" onPress={() => setCreating(true)} />
           )
         }
         options={[
@@ -312,16 +318,16 @@ export function PendingAttachments({
         onRemove={(file) => onFiles(files.filter((other) => other !== file))}
       />
       {documents.map((document) => (
-        <AttachmentRow
-          key={document.id}
-          name={document.description}
-          mime={document.mimeType}
-          description={linkedDocumentDetail(document)}
-          onRemove={
-            disabled ? undefined : () => onDocuments(documents.filter((other) => other.id !== document.id))
-          }
-          style={styles.document}
-        />
+        <Block key={document.id} style={styles.document}>
+          <AttachmentRow
+            name={document.description}
+            mime={document.mimeType}
+            description={linkedDocumentDetail(document)}
+            onRemove={
+              disabled ? undefined : () => onDocuments(documents.filter((other) => other.id !== document.id))
+            }
+          />
+        </Block>
       ))}
       <AddFileButton
         label="Adicionar arquivos"
@@ -331,7 +337,7 @@ export function PendingAttachments({
       />
       <Button
         title="Escolher dos documentos do Orvya"
-        variant="link"
+        variant="neutral"
         disabled={disabled}
         onPress={() => setPicking(true)}
         style={styles.pick}
@@ -358,12 +364,6 @@ const styles = StyleSheet.create({
   alert: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
   unit: { flex: 1, minWidth: 208 },
   amount: { width: 116 },
-  document: {
-    paddingLeft: space.md,
-    paddingRight: space.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.control,
-  },
+  document: { paddingLeft: space.md, paddingRight: space.sm, borderRadius: radius.control },
   pick: { alignSelf: 'flex-start' },
 });

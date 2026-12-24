@@ -4,8 +4,8 @@ import { Badge } from '@/components/Badge';
 import { GlassPressable } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
-import type { TaskList } from '@/features/atividades/types';
 import { size, space } from '@/theme';
+import type { TaskList } from '../types';
 
 /** Atalhos das filas da equipe: o que está sem responsável ou, com tudo distribuído, o que está em aberto. */
 export function QueueShortcuts({ queues }: { queues: TaskList[] }) {
@@ -25,7 +25,7 @@ export function QueueShortcuts({ queues }: { queues: TaskList[] }) {
             style={styles.queue}
             contentStyle={styles.content}
           >
-            <Icon name="users" size={16} />
+            <Icon name="users" size="small" />
             <Text variant="medium" numberOfLines={1} style={styles.name}>
               {queue.name}
             </Text>

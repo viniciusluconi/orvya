@@ -1,14 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { TextArea } from '@/components/Field';
 import { useUnsavedGuard } from '@/components/FormScreen';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api, ApiError } from '@/lib/api';
 import { confirm } from '@/lib/dialogs';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, radius, space } from '@/theme';
+import { space } from '@/theme';
 import { activityKey } from './queries';
 import { toastRefusal } from './refusal';
 import type { ActivityDetail } from './types';
@@ -117,29 +118,21 @@ export function ActivityNotes({
   return <TextBlock label="Observações" text={notes.value} signature={signature} />;
 }
 
-/** Texto já escrito num quadro cinza, com quem escreveu embaixo. */
+/** Texto já escrito num bloco, com quem escreveu embaixo. */
 export function TextBlock({ label, text, signature }: { label: string; text: string; signature: string }) {
   return (
-    <View style={styles.block}>
-      <Text variant="medium">{label}</Text>
+    <Block padded style={styles.block}>
+      <Text variant="strong" tone="muted">
+        {label}
+      </Text>
       {!!text && <Text selectable>{text}</Text>}
       {!!signature && (
         <Text variant="small" tone="muted">
           {signature}
         </Text>
       )}
-    </View>
+    </Block>
   );
 }
 
-const styles = StyleSheet.create({
-  block: {
-    gap: space.xs,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.control,
-    backgroundColor: colors.field,
-  },
-});
+const styles = StyleSheet.create({ block: { gap: space.xs } });
