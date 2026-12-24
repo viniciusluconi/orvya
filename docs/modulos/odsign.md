@@ -53,6 +53,7 @@ As credenciais do aplicativo vêm de `ODSIGN_OAUTH_CLIENT_ID`, `ODSIGN_OAUTH_CLI
 - Conta sem plano em dia no ODSign (cobrança vencida ou à espera de um plano) continua `ACTIVE`: só o envio para, e o Configurar envelope diz o motivo pela situação do plano. Nessa hora o ODSign zera os limites da conta, e isso não quer dizer "fora do plano".
 - Com o excedente ligado, os envios seguem depois do limite: `remaining` passa da sobra do plano ou vem nulo, sem teto.
 - O e-mail só é obrigatório para quem recebe por e-mail. Os documentos somam até 29 MB por envelope, incluídos os que já estão no Orvya.
+- PDF que já tem assinatura digital: o Configurar envelope e o cartão do Assistente avisam que ela não vale no documento assinado, e o envio segue. O ODSign guarda o arquivo como veio.
 - Envio recusado não deixa rascunho no ODSign nem no Orvya: as pendências voltam por campo.
 - **Reenviar** manda o convite de novo a quem está na vez, sem trocar o link. O ODSign espera 5 minutos entre um aviso e outro à mesma pessoa.
 - A "Assinatura pelo WhatsApp" só existe no ODSign: a cópia de um envelope com ela usa Documento pessoal.

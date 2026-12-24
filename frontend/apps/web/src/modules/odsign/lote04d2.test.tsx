@@ -356,6 +356,48 @@ describe('Configurar envelope › limite de arquivos', () => {
   });
 });
 
+describe('Configurar envelope › PDF que já tem assinatura digital', () => {
+  const NOTICE = /já tem assinatura digital, que não vale no documento assinado/;
+  // O jsdom não implementa `arrayBuffer` nos arquivos.
+  const add = (body: string, name: string) => {
+    const file = Object.assign(new File([body], name, { type: 'application/pdf' }), {
+      arrayBuffer: async () => new TextEncoder().encode(body).buffer,
+    });
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+  };
+
+  it('avisa na linha do arquivo carregado e deixa enviar', async () => {
+    const upload = uploads();
+    await compose();
+    add('%PDF-1.7 << /Type /Sig /ByteRange [0 840 960 240] >>', 'assinado.pdf');
+    const notice = await screen.findByText(NOTICE);
+    expect(notice.closest('li')!.textContent).toContain('assinado.pdf');
+    // O campo ainda por assinar não conta.
+    add('%PDF-1.7 << /FT /Sig /T (Assinatura) >>', 'em-branco.pdf');
+    await waitFor(() => expect(files()).toContain('em-branco.pdf'));
+    expect(screen.getAllByText(NOTICE)).toHaveLength(1);
+    send();
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  });
+
+  it('o documento do Orvya é conferido pelo servidor', async () => {
+    await compose('?documento=d1', {
+      '/documents/d1': { id: 'd1', description: 'Laudo', fileName: 'laudo.pdf', sizeBytes: 900 },
+      '/odsign/documents/d1/signature': { digitallySigned: true },
+    });
+    expect((await screen.findByText(NOTICE)).closest('li')!.textContent).toContain('laudo.pdf');
+  });
+
+  it('sem conseguir conferir, segue sem o aviso', async () => {
+    await compose('?documento=d1', {
+      '/documents/d1': { id: 'd1', description: 'Laudo', fileName: 'laudo.pdf', sizeBytes: 900 },
+    });
+    expect(files()).toEqual(['laudo.pdf']);
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/odsign/documents/d1/signature'));
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+});
+
 describe('Configurar envelope › envio recusado', () => {
   it('a pendência aparece, o formulário fica e o envio seguinte cria um envelope só', async () => {
     const del = vi.spyOn(api, 'del');

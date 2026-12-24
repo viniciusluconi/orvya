@@ -474,6 +474,7 @@ final class OfficeSignatures
         $documents = [];
         $chatFiles = [];
         $shown = [];
+        $signed = [];
         foreach ($refs as $ref) {
             $doc = $this->documentRef($ref);
             if (isset($doc['erro'])) {
@@ -486,6 +487,9 @@ final class OfficeSignatures
                 $documents[] = $doc['ref'];
             }
             $shown[] = $doc['label'];
+            if ($this->digitallySigned($doc)) {
+                $signed[] = $doc['label'];
+            }
         }
         // Vínculos: os pedidos ("nenhum" desvincula); sem eles, os do envelope copiado e, por fim, o 1º destinatário com contato.
         $contactId = $this->linkArg($in, 'contatoId', $source['contact']['id'] ?? null);
@@ -529,6 +533,7 @@ final class OfficeSignatures
         $warning = array_filter([
             $send ? 'Os destinatários recebem o convite assim que você confirmar, e o envio conta no plano do ODSign.' : null,
             $changed !== [] ? 'A Assinatura pelo WhatsApp só existe no ODSign: na cópia, '.implode(', ', $changed).(count($changed) === 1 ? ' fica' : ' ficam').' com Documento pessoal.' : null,
+            $signed !== [] ? 'Já '.(count($signed) === 1 ? 'tem' : 'têm').' assinatura digital, que não vale no documento assinado: '.implode('; ', $signed).'.' : null,
             $replace ? 'No ODSign, o rascunho anterior continua como está (a API não exclui).' : null,
         ]);
 
@@ -711,6 +716,25 @@ final class OfficeSignatures
         }
 
         return ['chat' => ['key' => $match['key'], 'name' => $match['name'], 'mime' => $match['mime']], 'label' => $match['name'].($match['origin'] === 'anexo' ? ' (anexo)' : ' (desta conversa)')];
+    }
+
+    /**
+     * O documento de {@see self::documentRef} é um PDF que já tem assinatura digital? O arquivo que não dá para ler fica sem o
+     * aviso: o envio diz o motivo.
+     *
+     * @param  array<string, mixed>  $doc
+     */
+    private function digitallySigned(array $doc): bool
+    {
+        try {
+            if (isset($doc['chat'])) {
+                return Str::endsWith(Str::lower($doc['chat']['name']), '.pdf') && OdsignCatalog::digitallySigned(Crypto::decryptBuffer($this->storage->getBuffer($doc['chat']['key'])));
+            }
+
+            return str_starts_with($doc['ref'], 'document:') && $this->envelopes->documentSignature(substr($doc['ref'], 9))['digitallySigned'];
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     // ---------------------------------------------------------------- ações do envelope

@@ -49,6 +49,7 @@ import { attachmentErrors, MOBILE, NumberInput, RecipientCard } from './Recipien
 import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
 import { PlanUsageHint } from './PlanUsageHint';
+import { useSignedDocs } from './useSignedDocs';
 
 /** Tipos aceitos pela API v1 do ODSign; o plano da conta pode restringir (sem a conversão, sem DOC e DOCX). */
 const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'];
@@ -426,6 +427,7 @@ export default function EnvelopeComposePage() {
   const [params] = useSearchParams();
   const connection = useOdsignConnection();
   const [docs, setDocs] = useState<DocItem[]>([]);
+  const signedDocs = useSignedDocs(docs);
   const [pickingDocs, setPickingDocs] = useState(false);
   const [recipients, setRecipients] = useState<RecipientDraft[]>(() => [newRecipient()]);
   const [contactNames, setContactNames] = useState<Record<string, string>>({});
@@ -931,6 +933,12 @@ export default function EnvelopeComposePage() {
                           : 'Documento original do envelope copiado'}
                       {d.size ? ` · ${bytes(d.size)}` : ''}
                     </span>
+                    {signedDocs.has(d.key) && (
+                      <span role="status" className="text-xs text-warning">
+                        Este PDF já tem assinatura digital, que não vale no documento assinado. O arquivo
+                        enviado fica guardado no ODSign como veio.
+                      </span>
+                    )}
                     {errors[`documents.${i}`] && (
                       <span role="alert" className="text-xs text-destructive">
                         {errors[`documents.${i}`]}

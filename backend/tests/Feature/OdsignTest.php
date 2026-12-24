@@ -763,6 +763,21 @@ class OdsignTest extends TestCase
         $this->create($intruder['client'], ['documents' => ['document:'.$docId]] + $payload)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
     }
 
+    public function test_documento_do_orvya_diz_se_ja_tem_assinatura_digital(): void
+    {
+        $o = $this->connected();
+        $document = static fn (string $body, string $name) => $o['client']->upload('/documents', 'files', $body, $name, ['description' => $name])->assertCreated()->json('0.id');
+        $signed = $document("%PDF-1.7\n<< /Type /Sig /ByteRange [0 840 960 240] >>\n%%EOF", 'assinado.pdf');
+        // O campo ainda por assinar não conta.
+        $blank = $document("%PDF-1.7\n<< /FT /Sig /T (Assinatura) >>\n%%EOF", 'em-branco.pdf');
+        $o['client']->get("/odsign/documents/$signed/signature")->assertOk()->assertExactJson(['digitallySigned' => true]);
+        $o['client']->get("/odsign/documents/$blank/signature")->assertOk()->assertExactJson(['digitallySigned' => false]);
+        $this->createTenantWithOwner()['client']->get("/odsign/documents/$signed/signature")->assertStatus(404);
+        // É só um aviso: o envelope segue com o arquivo como veio.
+        $this->create($o['client'], $this->envelopePayload(['documents' => ["document:$signed"]]))->assertCreated();
+        $this->assertSame(['assinado.pdf'], array_column($this->fake->last('POST', '/envelopes')['files'], 'filename'));
+    }
+
     public function test_webhook_confere_token_e_assinatura_e_processa_o_evento(): void
     {
         $o = $this->connected();

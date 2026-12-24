@@ -20,6 +20,7 @@ Route::get('odsign/envelopes', [O::class, 'list']);
 Route::get('odsign/envelopes/counts', [O::class, 'counts']);
 Route::get('odsign/envelopes/export', [O::class, 'export']);
 Route::post('odsign/envelopes', [O::class, 'create']);
+Route::get('odsign/documents/{id}/signature', [O::class, 'documentSignature']);
 Route::post('odsign/sync', [O::class, 'sync']);
 Route::get('odsign/envelopes/{id}', [O::class, 'get']);
 Route::patch('odsign/envelopes/{id}', [O::class, 'link']);

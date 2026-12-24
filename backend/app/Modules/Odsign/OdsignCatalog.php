@@ -141,6 +141,15 @@ final class OdsignCatalog
 
     public const FILES_MAX = 10;
 
+    /**
+     * O PDF já tem assinatura digital? A mesma regra do ODSign: só a feita conta (com os trechos assinados do arquivo), e
+     * não o campo ainda por assinar. No documento assinado pelo ODSign ela deixa de valer.
+     */
+    public static function digitallySigned(string $contents): bool
+    {
+        return str_starts_with($contents, '%PDF-') && preg_match('~/ByteRange\s*\[\s*\d+\s+\d+\s+\d+\s+\d+~', $contents) === 1;
+    }
+
     public const RECIPIENTS_MAX = 50;
 
     /**

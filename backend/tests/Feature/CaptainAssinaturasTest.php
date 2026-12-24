@@ -80,6 +80,15 @@ class CaptainAssinaturasTest extends TestCase
         $this->assertSame('sent', OdsignEnvelope::admin()->where('tenantId', $t['tenant']->id)->sole()->status);
     }
 
+    public function test_cartao_avisa_que_o_pdf_ja_tem_assinatura_digital(): void
+    {
+        $t = $this->signing();
+        $signed = $t['client']->upload('/documents', 'files', "%PDF-1.7\n<< /Type /Sig /ByteRange [0 840 960 240] >>\n%%EOF", 'laudo.pdf', ['description' => 'Laudo assinado'])->assertCreated()->json('0.id');
+        $card = fn (array $documents) => $this->card($t['client'], 'criar_envelope', ['assunto' => 'Contrato', 'documentos' => $documents, 'destinatarios' => [['contatoId' => $t['contact']->id]]])['card'];
+        $this->assertStringContainsString('Já tem assinatura digital, que não vale no documento assinado: Laudo assinado.', $card(['documento:'.$t['document'], "documento:$signed"])['warning']);
+        $this->assertStringNotContainsString('assinatura digital', $card(['documento:'.$t['document']])['warning']);
+    }
+
     public function test_acoes_do_envelope_mostram_a_situacao_e_gravam_o_confirmado(): void
     {
         $t = $this->signing();

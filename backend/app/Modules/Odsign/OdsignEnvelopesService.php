@@ -868,6 +868,29 @@ class OdsignEnvelopesService
         return array_map(static fn ($f) => ['contents' => $f['contents'], 'filename' => $f['filename'], 'mime' => $f['mime']], $files);
     }
 
+    /**
+     * O documento do Orvya é um PDF que já tem assinatura digital? Só orienta quem monta o envelope: o arquivo que não dá para
+     * ler responde que não, e o envio diz o motivo.
+     *
+     * @return array{digitallySigned: bool}
+     */
+    public function documentSignature(string $id): array
+    {
+        $doc = Document::query()->where('id', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->first();
+        if (! $doc) {
+            throw Errors::notFound('Documento não encontrado.');
+        }
+        $isPdf = $doc->mimeType === Http::PDF || self::extension((string) $doc->fileName) === 'pdf';
+        if ($doc->kind === 'LINK' || ! $isPdf || ! Js::truthy($doc->storageKey) || (int) $doc->sizeBytes > OdsignCatalog::FILE_MAX_BYTES) {
+            return ['digitallySigned' => false];
+        }
+        try {
+            return ['digitallySigned' => OdsignCatalog::digitallySigned($this->storage->getBuffer((string) $doc->storageKey))];
+        } catch (Throwable) {
+            return ['digitallySigned' => false];
+        }
+    }
+
     /** @return array{contents: string, filename: string, mime: string, size: int, index: int} */
     private function orvyaDocument(string $id, int $index): array
     {

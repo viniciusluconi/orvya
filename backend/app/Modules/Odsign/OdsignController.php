@@ -137,6 +137,14 @@ class OdsignController extends Controller
         return $this->envelopes->counts();
     }
 
+    /** O documento do Orvya escolhido para o envelope já tem assinatura digital? A tela avisa antes do envio. */
+    public function documentSignature(string $id)
+    {
+        $this->ensureEnabled();
+
+        return $this->envelopes->documentSignature($id);
+    }
+
     /** Conferência com o ODSign sob demanda (botão Atualizar da lista). Só espelha: vale também em modo leitura. */
     #[AllowReadOnly]
     #[HttpCode(200)]
