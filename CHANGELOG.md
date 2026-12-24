@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [2.18.0] — 24/12/2026
+
+- Seleção em lote na Agenda e no Início, com a barra de ações fixa na parte inferior da tela
+- Filtro "Atrasadas" na Agenda
+- Atendimentos no menu lateral
+- Modal da atividade com o lembrete do WhatsApp ao lado do título e campos mais fáceis de alterar
+- Contatos, Processos, Atendimentos, Cobranças e Início sem as abas de visões
+- Soma de tempo com teclado novo e explicação detalhada de como usar
+- Visual renovado dos campos, dos botões dos modais, das ações das listas e do cabeçalho
+
 ## [2.17.3] — 23/12/2026
 
 - Assinatura digital avisa, antes do envio, quando o PDF já tem assinatura digital, que não vale no documento assinado
