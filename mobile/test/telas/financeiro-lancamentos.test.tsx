@@ -2,8 +2,9 @@ import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { Alert } from 'react-native';
 import { chooseFromMenus, openedMenus } from '../menu';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor, within } from '../telas';
+import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor, within } from '../telas';
 import {
+  ACCOUNTS,
   answerAlert,
   CHARGE,
   entry,
@@ -138,6 +139,16 @@ describe('lista do mês', () => {
     await waitFor(() => expect(lastQuery()).toEqual({ ...DECEMBER, accountId: 'a-banco' }));
     expect(await screen.findByText('Honorários de dezembro')).toBeTruthy();
     expect(screen.queryByText(/Caixa do escritório/)).toBeNull();
+  });
+
+  test('se as contas não carregaram, puxar a tela também as busca de novo', async () => {
+    await open({ 'GET /financial/accounts': new Refusal(403, 'FORBIDDEN', 'Sem permissão.') });
+    await screen.findByText('Honorários de dezembro');
+    expect(screen.queryByText(/Caixa do escritório/)).toBeNull();
+    server.on({ 'GET /financial/accounts': ACCOUNTS });
+    const { refreshControl } = screen.getByTestId('lancamentos').props;
+    await act(async () => refreshControl.props.onRefresh());
+    expect((await screen.findAllByText(/Caixa do escritório/)).length).toBeGreaterThan(0);
   });
 
   test('busca a página seguinte ao chegar no fim', async () => {

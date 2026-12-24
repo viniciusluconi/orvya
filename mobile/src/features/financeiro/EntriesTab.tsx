@@ -100,7 +100,8 @@ export function EntriesTab({
         more={list}
         loading={list.query.isPending || (list.total === 0 && any.isPending)}
         error={list.query.data ? null : list.query.error}
-        onRefresh={() => list.query.refetch()}
+        // As contas dão o nome nas linhas e as opções do filtro: se falharam, puxar também as recupera.
+        onRefresh={() => Promise.all([list.query.refetch(), accounts.refetch()])}
         header={
           unused ? undefined : (
             <ListHeader>
