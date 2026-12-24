@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import type { MenuContent } from '@/components/Menu';
+import { optionsMenu } from '@/components/Select';
 import { useToast } from '@/components/Toast';
 import { openForm } from '@/features/comum/context';
 import { api } from '@/lib/api';
-import { confirm, showMenu } from '@/lib/dialogs';
+import { ask, confirm } from '@/lib/dialogs';
 import { useRefreshAreas } from '@/lib/refresh';
 import {
   WAITING_ON_LABEL,
@@ -14,6 +16,15 @@ import {
 } from './types';
 
 type Target = Pick<ConsultationListItem, 'id' | 'subject' | 'status' | 'waitingOn'>;
+
+/** De quem é a vez, nas escolhas; `NONE` é sem espera. */
+type Waiting = WaitingOn | 'NONE';
+const WAITING_CHOICES: { value: Waiting; label: string }[] = [
+  { value: 'CLIENT', label: WAITING_ON_LABEL.CLIENT },
+  { value: 'OFFICE', label: WAITING_ON_LABEL.OFFICE },
+  { value: 'NONE', label: 'Sem espera' },
+];
+const waitingOf = ({ waitingOn }: Target): Waiting => waitingOn ?? 'NONE';
 
 export const consultationKey = (id: string) => ['consultations', id];
 
@@ -62,27 +73,30 @@ export function useConsultationCommands() {
           api.post<ConsultationDetail>(`/consultations/${id}/reopen`),
         );
 
-  const setWaiting = (id: string, waitingOn: WaitingOn | null) =>
-    run('Salvando…', waitingOn ? `Marcado como “${WAITING_ON_LABEL[waitingOn]}”.` : 'Espera retirada.', () =>
-      api.put<ConsultationDetail>(`/consultations/${id}/waiting`, { waitingOn }),
+  const setWaiting = (target: Target, choice: Waiting | null) => {
+    // A situação em vigor também está na lista, com a marca: tocar nela não muda nada.
+    if (!choice || choice === waitingOf(target)) return;
+    const waitingOn = choice === 'NONE' ? null : choice;
+    void run(
+      'Salvando…',
+      waitingOn ? `Marcado como “${WAITING_ON_LABEL[waitingOn]}”.` : 'Espera retirada.',
+      () => api.put<ConsultationDetail>(`/consultations/${target.id}/waiting`, { waitingOn }),
     );
+  };
 
-  /** Menu "De quem é a vez", com a situação atual desligada. */
-  const chooseWaiting = ({ id, waitingOn }: Target) =>
-    showMenu(
-      (
-        [
-          ['CLIENT', WAITING_ON_LABEL.CLIENT],
-          ['OFFICE', WAITING_ON_LABEL.OFFICE],
-          [null, 'Sem espera'],
-        ] as const
-      ).map(([value, label]) => ({
-        label,
-        disabled: (waitingOn ?? null) === value,
-        onPress: () => void setWaiting(id, value),
-      })),
-      { title: 'De quem é a vez' },
-    );
+  /** Lista suspensa "De quem é a vez", com a marca na situação em vigor. */
+  const waitingMenu = (target: Target): MenuContent =>
+    optionsMenu({
+      options: WAITING_CHOICES,
+      value: waitingOf(target),
+      onSelect: (choice) => setWaiting(target, choice),
+    });
+
+  /** A mesma escolha a partir do gesto da linha, onde não há botão de onde a lista saia: é uma pergunta. */
+  const askWaiting = async (target: Target) => {
+    const answers = WAITING_CHOICES.filter(({ value }) => value !== waitingOf(target));
+    setWaiting(target, await ask({ title: 'De quem é a vez', answers }));
+  };
 
   /** Pergunta e exclui. `onRemoved` roda antes da atualização das listas, para a tela do atendimento sair de cena. */
   const remove = async ({ id, subject }: Target, onRemoved?: () => void) => {
@@ -122,7 +136,7 @@ export function useConsultationCommands() {
     if (accepted) openForm('/processos/novo', { consultation: { id, label: subject } });
   };
 
-  return { busy, changeStatus, chooseWaiting, remove, removeNote, convert };
+  return { busy, changeStatus, waitingMenu, askWaiting, remove, removeNote, convert };
 }
 
 export type ConsultationCommands = ReturnType<typeof useConsultationCommands>;

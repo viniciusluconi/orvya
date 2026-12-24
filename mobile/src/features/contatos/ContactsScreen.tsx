@@ -52,9 +52,7 @@ export function ContactsScreen() {
           title: 'Contatos',
           headerRight: () => (
             <HeaderIcons
-              items={[
-                { icon: 'plus', label: 'Adicionar contato', hidden: !add.available, onPress: add.open },
-              ]}
+              items={[{ icon: 'plus', label: 'Adicionar contato', hidden: !add.available, ...add.button }]}
             />
           ),
         }}
@@ -78,7 +76,7 @@ export function ContactsScreen() {
                 <SearchToolbar
                   term={filters.q}
                   onSearch={(q) => setFilters({ ...filters, q })}
-                  placeholder="Pesquisar contatos"
+                  searchLabel="Pesquisar contatos"
                   filterCount={labels.length}
                   onFilter={() => setFiltering(true)}
                   applied={labels.map(({ key, label, without }) => ({
@@ -94,7 +92,7 @@ export function ContactsScreen() {
                         ? 'Pesquisando…'
                         : list.total !== undefined && plural(list.total, 'contato', 'contatos')}
                     </Text>
-                    <Button title="Limpar filtros" variant="link" size="sm" onPress={clear} />
+                    <Button title="Limpar filtros" variant="neutral" size="sm" onPress={clear} />
                   </View>
                 )}
               </ListHeader>
@@ -108,7 +106,7 @@ export function ContactsScreen() {
               illustration="contacts"
               title="Organize seus clientes e contatos"
               description="Cadastre clientes, partes contrárias e parceiros."
-              action={add.available ? { label: 'Adicionar contato', onPress: add.open } : undefined}
+              action={add.available ? { label: 'Adicionar contato', ...add.button } : undefined}
             />
           ) : (
             <EmptyState

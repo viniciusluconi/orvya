@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
-import { ActionSheetIOS } from 'react-native';
 import { consultation, NOTES } from '../dados/atendimentos';
-import { answerAlert, chooseFromMenus } from '../dados/processos';
+import { answerAlert } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import {
   fireEvent,
   openScreen,
@@ -33,7 +33,7 @@ const open = (
     },
     {
       others: [
-        'inicio',
+        'agenda',
         'atendimentos/index',
         'atendimentos/[id]/editar',
         'atendimentos/[id]/registros/novo',
@@ -82,7 +82,7 @@ test('mostra a identificação e os registros por dia, com data e hora do escrit
       tags: [{ id: 't1', name: 'Urgente', color: 'red' }],
     }),
   );
-  expect(await screen.findByText('Clientes:')).toBeTruthy();
+  expect(await screen.findByText('Clientes')).toBeTruthy();
   expect(screen.getByText('Ativo')).toBeTruthy();
   expect(screen.getByText('Rafael Costa')).toBeTruthy();
   expect(screen.getByLabelText('De quem é a vez: Aguardando o escritório')).toBeTruthy();
@@ -96,20 +96,23 @@ test('mostra a identificação e os registros por dia, com data e hora do escrit
   expect(server.missing).toEqual([]);
 });
 
-test('marca de quem é a vez, com a situação atual desligada no menu', async () => {
+test('marca de quem é a vez, com a situação atual marcada na lista', async () => {
   const initial = consultation({ waitingOn: 'OFFICE' });
   await open(
     initial,
     saving(initial, 'PUT /consultations/a1/waiting', (body) => consultation(body as object)),
   );
-  let disabled: string[] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-    disabled = (options.disabledButtonIndices ?? []).map((index) => options.options[index]);
-    callback(options.options.indexOf('Aguardando o cliente'));
-  });
+  const menus = chooseFromMenus('Aguardando o escritório', 'Aguardando o cliente');
+  // Escolher a que já vale não grava nada.
   await fireEvent.press(await screen.findByLabelText(/^De quem é a vez/));
+  expect(menus[0]).toMatchObject({
+    options: ['Aguardando o cliente', 'Aguardando o escritório', 'Sem espera'],
+    selected: 'Aguardando o escritório',
+  });
+  expect(server.sent('PUT /consultations/a1/waiting')).toHaveLength(0);
+  await fireEvent.press(screen.getByLabelText(/^De quem é a vez/));
   expect(await screen.findByText('Marcado como “Aguardando o cliente”.')).toBeTruthy();
-  expect(disabled).toEqual(['Aguardando o escritório']);
+  expect(server.sent('PUT /consultations/a1/waiting')).toHaveLength(1);
   expect(server.sent('PUT /consultations/a1/waiting')[0].body).toEqual({ waitingOn: 'CLIENT' });
   expect(await screen.findByLabelText('De quem é a vez: Aguardando o cliente')).toBeTruthy();
 });
@@ -140,7 +143,7 @@ test('encerra e, encerrado, oferece reabrir e esconde a vez', async () => {
   expect(await screen.findByText('Encerrado')).toBeTruthy();
   expect(screen.getByText('em 22/12/2026')).toBeTruthy();
   expect(screen.queryByLabelText(/^De quem é a vez/)).toBeNull();
-  expect(menus[0]).toEqual([
+  expect(menus[0].options).toEqual([
     'Editar',
     'Seguir',
     'Etiquetas',
@@ -150,7 +153,7 @@ test('encerra e, encerrado, oferece reabrir e esconde a vez', async () => {
     'Excluir',
   ]);
   await openMenu();
-  expect(menus[1]).toContain('Reabrir');
+  expect(menus[1].options).toContain('Reabrir');
 });
 
 test('exclui um registro depois de perguntar', async () => {
@@ -182,7 +185,7 @@ test('exclui o atendimento e volta', async () => {
   chooseFromMenus('Excluir');
   const alert = answerAlert('Excluir');
   await openMenu();
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
   expect(asked(alert)).toBe(
     'Excluir atendimento? O atendimento "Revisão de contrato de aluguel" e seus registros serão excluídos.',
   );
@@ -208,7 +211,7 @@ test('o que se adiciona já vem ligado ao atendimento, ao processo e ao primeiro
   );
   const menus = chooseFromMenus('Tarefa');
   await fireEvent.press(await screen.findByLabelText('Adicionar ao atendimento'));
-  expect(menus[0]).toEqual(['Tarefa', 'Evento', 'Prazo', 'Documento', 'Honorário']);
+  expect(menus[0].options).toEqual(['Tarefa', 'Evento', 'Prazo', 'Documento', 'Honorário']);
   await waitFor(() => expect(screen).toHavePathname('/atividades/nova'));
   expect(screen).toHaveSearchParams({
     processo: 'm1',
@@ -238,10 +241,10 @@ test('quem não pode editar ainda registra e marca a vez, mas não altera o aten
   );
   const menus = chooseFromMenus();
   await openMenu();
-  expect(menus[0]).toEqual(['Seguir', 'Etiquetas', 'Histórico de alterações']);
+  expect(menus[0].options).toEqual(['Seguir', 'Etiquetas', 'Histórico de alterações']);
   await fireEvent.press(screen.getByLabelText('Adicionar ao atendimento'));
   // Prazo e honorário dependem do perfil e do acesso.
-  expect(menus[1]).toEqual(['Tarefa', 'Evento', 'Documento']);
+  expect(menus[1].options).toEqual(['Tarefa', 'Evento', 'Documento']);
   expect(screen.getByLabelText('De quem é a vez')).toBeTruthy();
   await fireEvent.press(screen.getByText('Adicionar registro'));
   expect(screen).toHavePathname('/atendimentos/a1/registros/novo');
@@ -257,7 +260,7 @@ test('escritório só para consulta: lê tudo e não altera nada', async () => {
   expect(screen.queryByText('Adicionar registro')).toBeNull();
   const menus = chooseFromMenus();
   await openMenu({ follow: false });
-  expect(menus[0]).toEqual(['Histórico de alterações']);
+  expect(menus[0].options).toEqual(['Histórico de alterações']);
 });
 
 test('um aviso de comentário abre direto nos comentários', async () => {

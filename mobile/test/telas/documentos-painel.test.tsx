@@ -4,6 +4,7 @@ import { Button } from '@/components/Button';
 import { DocumentPicker, type PickedDocument } from '@/features/documentos/DocumentPicker';
 import { DocumentsPanel } from '@/features/documentos/DocumentsPanel';
 import { documentItem, LINK, MEMBERS, pageOf, STANDARD } from '../dados/documentos';
+import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
 const ANSWERS = {
@@ -30,8 +31,9 @@ describe('documentos de um registro', () => {
     expect(screen.getAllByText('Helena Prates')).toHaveLength(2);
     expect(lastQuery()).toEqual({ matterId: 'p1', limit: '30' });
 
-    await fireEvent.press(screen.getByText('Todos os tipos'));
-    await fireEvent.press(await screen.findByLabelText('Link'));
+    const menus = chooseFromMenus('Link');
+    await fireEvent.press(screen.getByLabelText('Tipo de documento: todos'));
+    expect(menus[0].selected).toBe('Todos os tipos');
     await waitFor(() => expect(lastQuery()).toEqual({ matterId: 'p1', kind: 'LINK', limit: '30' }));
 
     await fireEvent.press(screen.getByLabelText('Adicionar documento'));
@@ -43,7 +45,7 @@ describe('documentos de um registro', () => {
     await openPanel(() => <DocumentsPanel contact={{ id: 'c1', label: 'Helena Prates' }} />);
     expect(await screen.findByText(MATTER.label)).toBeTruthy();
     expect(screen.queryByText('Helena Prates')).toBeNull();
-    const search = screen.getByPlaceholderText('Pesquisar documentos');
+    const search = screen.getByLabelText('Pesquisar documentos');
     await fireEvent.changeText(search, 'laudo');
     await fireEvent(search, 'submitEditing');
     await waitFor(() => expect(lastQuery()).toEqual({ contactId: 'c1', q: 'laudo', limit: '30' }));
@@ -54,7 +56,7 @@ describe('documentos de um registro', () => {
       'GET /documents': pageOf([]),
     });
     expect(await screen.findByText('Nenhum documento encontrado')).toBeTruthy();
-    expect(screen.queryByPlaceholderText('Pesquisar documentos')).toBeNull();
+    expect(screen.queryByLabelText('Pesquisar documentos')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Adicionar documento'));
     expect(screen).toHaveSearchParams({ atendimento: 'a1', atendimentoNome: 'Revisão' });
   });
@@ -104,7 +106,7 @@ describe('documentos do Orvya', () => {
     });
     await fireEvent.press(screen.getByLabelText('Petição inicial, Petição inicial – ação.pdf · 245 KB'));
 
-    const search = screen.getByPlaceholderText('Descrição ou nome do arquivo');
+    const search = screen.getByLabelText('Pesquisar nos documentos do Orvya');
     await fireEvent.changeText(search, 'procuração');
     await fireEvent(search, 'submitEditing');
     await fireEvent.press(
@@ -158,7 +160,7 @@ describe('documentos do Orvya', () => {
     await fireEvent.press(await screen.findByLabelText('Escolher'));
     expect(await screen.findByText('Nenhum documento encontrado')).toBeTruthy();
     server.on({ 'GET /documents': new Refusal(403, 'FORBIDDEN', 'Sem acesso aos documentos.') });
-    const search = screen.getByPlaceholderText('Descrição ou nome do arquivo');
+    const search = screen.getByLabelText('Pesquisar nos documentos do Orvya');
     await fireEvent.changeText(search, 'x');
     await fireEvent(search, 'submitEditing');
     expect(await screen.findByText('Sem acesso aos documentos.')).toBeTruthy();

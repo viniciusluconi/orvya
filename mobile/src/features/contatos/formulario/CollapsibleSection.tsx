@@ -1,11 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Chevron } from '@/components/Chevron';
+import { Divider } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
-import { colors, hairline, space } from '@/theme';
+import { space } from '@/theme';
 
-/** Grupo opcional do formulário: começa fechado e se abre quando um envio aponta erro nele, como no web. */
+/**
+ * Grupo opcional do formulário, com uma linha que o separa do que vem antes: começa fechado e se abre quando um envio aponta
+ * erro nele, como no web.
+ */
 export function CollapsibleSection({
   title,
   summary,
@@ -26,11 +30,12 @@ export function CollapsibleSection({
   }
   return (
     <View style={styles.section}>
+      <Divider />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={summary ? `${title}, ${summary}` : title}
         accessibilityState={{ expanded: open }}
-        hitSlop={{ top: space.md, bottom: space.xs }}
+        hitSlop={space.md}
         onPress={() => {
           haptics.selection();
           setOpen(!open);
@@ -53,15 +58,9 @@ export function CollapsibleSection({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space.lg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingBottom: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-  },
+  // O mesmo respiro do formulário, para a linha ficar no meio do caminho entre dois títulos.
+  section: { gap: space.xl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { flex: 1 },
   pressed: { opacity: 0.6 },
 });

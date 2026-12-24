@@ -3,9 +3,10 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Card } from '@/components/Card';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { Icon } from '@/components/Icon';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { bytes } from '@/lib/format';
-import { colors, hairline, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import type { EnvelopeDetail } from './types';
 import type { EnvelopeActions } from './useEnvelopeActions';
 
@@ -96,9 +97,9 @@ export function EnvelopeFiles({
   }
 
   return (
-    <Card title="Documentos" icon="file-alt" flush compact>
+    <Card title="Documentos" icon="file-alt" flush>
       {entries.map((entry, index) => (
-        <FileLine key={`${index} ${entry.label}`} entry={entry} first={index === 0} />
+        <FileLine key={`${index} ${entry.label}`} entry={entry} last={index === entries.length - 1} />
       ))}
       {note && (
         <Text variant="small" tone="muted" style={styles.note}>
@@ -109,7 +110,7 @@ export function EnvelopeFiles({
   );
 }
 
-function FileLine({ entry, first }: { entry: FileEntry; first: boolean }) {
+function FileLine({ entry, last }: { entry: FileEntry; last: boolean }) {
   const { label, detail, fileName, open, shares } = entry;
   const [busy, setBusy] = useState(false);
   const press = async () => {
@@ -126,13 +127,9 @@ function FileLine({ entry, first }: { entry: FileEntry; first: boolean }) {
       accessibilityState={open ? { busy } : undefined}
       disabled={!open || busy}
       onPress={() => void press()}
-      style={({ pressed }) => [
-        styles.line,
-        !first && styles.divided,
-        pressed && { backgroundColor: colors.pressed },
-      ]}
+      style={({ pressed }) => [styles.line, pressed && { backgroundColor: colors.pressed }]}
     >
-      <FileTypeIcon name={fileName} size={24} />
+      <FileTypeIcon name={fileName} size={ICON} />
       <View style={styles.text}>
         <Text variant="medium" numberOfLines={2}>
           {label}
@@ -146,11 +143,15 @@ function FileLine({ entry, first }: { entry: FileEntry; first: boolean }) {
       {busy ? (
         <ActivityIndicator size="small" color={colors.muted} />
       ) : (
-        open && <Icon name={shares ? 'share-alt' : 'eye'} size={18} color={colors.muted} />
+        open && <Icon name={shares ? 'share-alt' : 'eye'} />
       )}
+      {!last && <RowLine inset={space.lg + ICON + space.md} end={space.lg} />}
     </Pressable>
   );
 }
+
+/** Desenho do arquivo; a linha entre dois deles começa depois, no texto. */
+const ICON = 24;
 
 const styles = StyleSheet.create({
   line: {
@@ -161,13 +162,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
   },
-  divided: { borderTopWidth: hairline, borderTopColor: colors.border },
   text: { flex: 1, gap: 2 },
-  note: {
-    marginTop: space.sm,
-    paddingTop: space.md,
-    paddingHorizontal: space.lg,
-    borderTopWidth: hairline,
-    borderTopColor: colors.border,
-  },
+  note: { marginTop: space.sm, paddingHorizontal: space.lg },
 });

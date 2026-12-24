@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
-import { RowMeta } from '@/components/Row';
+import { RowMeta, RowTitle } from '@/components/Row';
 import { Text } from '@/components/Text';
 import { ActionRow } from '@/components/ActionRow';
 import { dateTime } from '@/lib/format';
@@ -56,7 +56,7 @@ export function EnvelopeRow({
       name={envelope.subject}
       busy={actions.isBusy(envelope)}
       onPress={() => router.push(envelopeHref(envelope.id))}
-      onMenu={() => actions.menu(envelope)}
+      menu={actions.menuOf(envelope)}
       quick={actions.quick(envelope)}
       accessibilityLabel={[
         envelope.subject,
@@ -71,9 +71,7 @@ export function EnvelopeRow({
         .filter(Boolean)
         .join(', ')}
     >
-      <Text variant="medium" numberOfLines={2}>
-        {envelope.subject}
-      </Text>
+      <RowTitle lines={2}>{envelope.subject}</RowTitle>
       <Text variant="small" tone="muted" numberOfLines={1}>
         {recipients ? `Para: ${recipients}` : 'Sem destinatários'}
       </Text>

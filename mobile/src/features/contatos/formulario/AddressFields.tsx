@@ -81,7 +81,7 @@ function AddressEditor({
     return (
       <View style={styles.summary}>
         <Text style={styles.fill}>{addressLabel(address)}</Text>
-        <Button title="Editar" variant="link" size="sm" onPress={() => setOpen(true)} />
+        <Button title="Editar" variant="neutral" size="sm" onPress={() => setOpen(true)} />
         {remove}
       </View>
     );

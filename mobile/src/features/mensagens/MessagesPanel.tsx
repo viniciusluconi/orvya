@@ -101,7 +101,6 @@ function MessageRow({
       leading={
         <Icon
           name={message.channel === 'EMAIL' ? 'envelope' : 'whatsapp'}
-          size={20}
           color={colors.muted}
           style={styles.icon}
         />

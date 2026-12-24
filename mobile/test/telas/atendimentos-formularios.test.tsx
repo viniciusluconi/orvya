@@ -31,7 +31,7 @@ describe('atendimento novo', () => {
       // "Cancelar" fica na barra de navegação da pilha.
       { _layout: Stack, 'atendimentos/novo': NewConsultationScreen },
       { ...SUGGESTIONS, ...answers },
-      { others: ['inicio', 'atendimentos/[id]/index'] },
+      { others: ['agenda', 'atendimentos/[id]/index'] },
     );
 
   test('confere os obrigatórios antes de enviar', async () => {
@@ -72,8 +72,8 @@ describe('atendimento novo', () => {
     await type('Assunto', 'Retorno');
     await type('Primeiro registro', 'Combinado novo encontro.');
     await press('Salvar');
-    // Sem tela anterior no teste, voltar leva ao Início.
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    // Sem tela anterior no teste, voltar leva à Agenda.
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('POST /consultations')[0].body).toMatchObject({ clientIds: ['c1'], matterId: null });
   });
 
@@ -129,7 +129,7 @@ describe('edição do atendimento', () => {
       '/atendimentos/a1/editar',
       { 'atendimentos/[id]/editar': EditConsultationScreen },
       { ...SUGGESTIONS, ...answers },
-      { others: ['inicio'] },
+      { others: ['agenda'] },
     );
 
   test('abre com os dados atuais e grava sem mexer no responsável', async () => {
@@ -145,7 +145,7 @@ describe('edição do atendimento', () => {
     await press('Limpar Processo');
     await type('Assunto', 'Contrato de aluguel');
     await press('Salvar');
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     // Tirar o processo desliga o vínculo.
     expect(server.sent('PUT /consultations/a1')[0].body).toEqual({
       clientIds: ['c1'],
@@ -168,7 +168,7 @@ describe('registros', () => {
     'atendimentos/[id]/registros/novo': NewNoteScreen,
     'atendimentos/[id]/registros/[registro]': EditNoteScreen,
   };
-  const open = (url: string, answers = {}) => openScreen(url, routes, answers, { others: ['inicio'] });
+  const open = (url: string, answers = {}) => openScreen(url, routes, answers, { others: ['agenda'] });
 
   test('sem mexer na data, vale a hora do servidor', async () => {
     await open('/atendimentos/a1/registros/novo', { 'POST /consultations/a1/notes': consultation() });
@@ -177,7 +177,7 @@ describe('registros', () => {
     expect(await screen.findByText('Obrigatório')).toBeTruthy();
     await type('Registro', 'Reunião por vídeo.');
     await press('Salvar');
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('POST /consultations/a1/notes')[0].body).toEqual({
       contentHtml: '<p>Reunião por vídeo.</p>',
     });

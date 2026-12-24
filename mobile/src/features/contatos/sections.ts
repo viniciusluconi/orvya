@@ -29,24 +29,23 @@ export function useSections(counts: ContactSummary['counts'] | undefined): TabIt
   const accounts = useAccounts(financial).data;
   const charges = financial && !!accounts?.some((account) => account.chargeEnabled && account.isActive);
   const items: (TabItem<Section> & { hidden?: boolean })[] = [
-    { value: 'cadastro', label: 'Cadastro', icon: 'id-card' },
-    { value: 'documentos', label: 'Documentos', icon: 'file-alt', count: counts?.documents },
-    { value: 'atendimentos', label: 'Atendimentos', icon: 'user-sound', count: counts?.consultations },
-    { value: 'processos', label: 'Processos', icon: 'folder', count: counts?.matters },
-    { value: 'despesas', label: 'Despesas', icon: 'wallet', count: counts?.expenses ?? 0, hidden: !fees },
+    { value: 'cadastro', label: 'Cadastro' },
+    { value: 'documentos', label: 'Documentos', count: counts?.documents },
+    { value: 'atendimentos', label: 'Atendimentos', count: counts?.consultations },
+    { value: 'processos', label: 'Processos', count: counts?.matters },
+    { value: 'despesas', label: 'Despesas', count: counts?.expenses ?? 0, hidden: !fees },
     {
       value: 'honorarios',
       label: 'Honorários',
-      icon: 'money-bill',
       count: counts?.honoraries ?? 0,
       hidden: !fees,
     },
-    { value: 'cobrancas', label: 'Cobranças', icon: 'hand-holding-usd', hidden: !charges },
-    { value: 'notificacoes', label: 'Notificações', icon: 'bell', count: counts?.notifications },
-    { value: 'mensagens', label: 'Mensagens', icon: 'comments' },
-    { value: 'comentarios', label: 'Comentários', icon: 'comments' },
-    { value: 'assinaturas', label: 'Assinaturas', icon: 'signature', hidden: !perms.feature('odsign') },
-    { value: 'historico', label: 'Histórico', icon: 'history' },
+    { value: 'cobrancas', label: 'Cobranças', hidden: !charges },
+    { value: 'notificacoes', label: 'Notificações', count: counts?.notifications },
+    { value: 'mensagens', label: 'Mensagens' },
+    { value: 'comentarios', label: 'Comentários' },
+    { value: 'assinaturas', label: 'Assinaturas', hidden: !perms.feature('odsign') },
+    { value: 'historico', label: 'Histórico' },
   ];
   return items.filter((item) => !item.hidden);
 }

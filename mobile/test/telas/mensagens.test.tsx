@@ -197,7 +197,7 @@ describe('enviar mensagem', () => {
   });
 
   test('sair com um texto escrito pergunta antes; sem nada escrito, só fecha', async () => {
-    await openForm({}, FORM, { others: ['inicio'] });
+    await openForm({}, FORM, { others: ['agenda'] });
     await screen.findByText('ana.lima@exemplo.com.br');
     await write('Mensagem', 'Bom dia.');
     await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
@@ -205,7 +205,7 @@ describe('enviar mensagem', () => {
     expect(screen.getByDisplayValue('Bom dia.')).toBeTruthy();
     await write('Mensagem', '');
     await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(confirmDiscard).toHaveBeenCalledTimes(1);
   });
 
@@ -335,14 +335,14 @@ describe('enviar mensagem', () => {
         },
       },
       FORM,
-      { others: ['inicio'] },
+      { others: ['agenda'] },
     );
     await screen.findByText('ana.lima@exemplo.com.br');
     await write('Assunto', 'Oi');
     await write('Mensagem', 'Bom dia.');
     await fireEvent.press(screen.getByRole('button', { name: 'Enviar e-mail' }));
     expect(await screen.findByText('E-mail enviado.')).toBeTruthy();
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test.each([

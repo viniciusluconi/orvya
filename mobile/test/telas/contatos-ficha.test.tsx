@@ -3,16 +3,16 @@ import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { Linking } from 'react-native';
 import { ANA, MESSAGES, PADARIA, SUMMARY } from '../dados/contatos';
+import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { ContactScreen } from '@/features/contatos/ContactScreen';
-import { confirm, showMenu, type MenuAction } from '@/lib/dialogs';
+import { confirm } from '@/lib/dialogs';
 import type { Me } from '@/lib/me';
 
 jest.mock('@/lib/dialogs', () => ({
   ...jest.requireActual('@/lib/dialogs'),
   confirm: jest.fn(async () => true),
   confirmDiscard: jest.fn(async () => true),
-  showMenu: jest.fn(),
 }));
 
 const NOTIFICATION = {
@@ -46,20 +46,11 @@ const openContact = (
         'contatos/mensagem',
         'processos/novo',
         'honorarios/novo',
-        'inicio',
+        'agenda',
       ],
     },
   );
 
-const menu = () =>
-  jest
-    .mocked(showMenu)
-    .mock.calls.at(-1)![0]
-    .filter(({ hidden }) => !hidden);
-const choose = (label: string) =>
-  menu()
-    .find((action: MenuAction) => action.label === label)!
-    .onPress();
 const tabs = () => screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel);
 
 beforeEach(() => jest.clearAllMocks());
@@ -144,6 +135,20 @@ test('os dados se copiam com um toque e cada canal abre o próprio aplicativo', 
   });
 });
 
+test('com mais de um número, "Ligar" abre a lista deles no próprio botão', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await openContact();
+  const menus = chooseFromMenus('(11) 91234-5678');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Ligar' }));
+  // O fax não recebe ligação.
+  expect(menus[0].options).toEqual(['(11) 98765-4321', '(11) 91234-5678']);
+  expect(open).toHaveBeenLastCalledWith('tel:11912345678');
+  // O WhatsApp vai direto: quem escolhe o número é o formulário da mensagem.
+  await fireEvent.press(screen.getByRole('button', { name: 'WhatsApp' }));
+  expect(screen).toHavePathname('/contatos/mensagem');
+  expect(menus).toHaveLength(1);
+});
+
 test('as seções do web, com as quantidades, e a seção pedida no endereço', async () => {
   await openContact('/contatos/c-ana?secao=mensagens', {
     'GET /messages': MESSAGES,
@@ -165,9 +170,10 @@ test('as seções do web, com as quantidades, e a seção pedida no endereço', 
     'Assinaturas',
     'Histórico',
   ]);
+  const menus = chooseFromMenus('Cadastro');
   await fireEvent.press(screen.getByRole('button', { name: 'Todas as seções' }));
-  expect(menu().map(({ label }) => label)).toContain('Honorários (4)');
-  await waitFor(() => choose('Cadastro'));
+  expect(menus[0].options).toContain('Honorários (4)');
+  expect(menus[0].selected).toBe('Mensagens');
   expect(await screen.findByText('Identificação')).toBeTruthy();
 });
 
@@ -201,32 +207,27 @@ test('sem o financeiro, os honorários e a assinatura digital, as seções deles
 
 test('adicionar leva o contato para o formulário, conforme as permissões', async () => {
   await openContact();
+  const menus = chooseFromMenus('Processo');
   await fireEvent.press(await screen.findByRole('button', { name: 'Adicionar ao contato' }));
-  expect(menu().map(({ label }) => label)).toEqual([
-    'Processo',
-    'Atendimento',
-    'Documento',
-    'Honorário',
-    'Despesa',
-  ]);
-  await waitFor(() => choose('Processo'));
+  expect(menus[0].options).toEqual(['Processo', 'Atendimento', 'Documento', 'Honorário', 'Despesa']);
   await waitFor(() => expect(screen).toHavePathname('/processos/novo'));
   expect(screen).toHaveSearchParams({ contato: 'c-ana', contatoNome: 'Ana Souza Lima' });
 });
 
 test('exclui e volta para a lista', async () => {
   await openContact('/contatos/c-ana', { 'DELETE /contacts/c-ana': undefined });
+  const menus = chooseFromMenus('Excluir contato');
   await fireEvent.press(await screen.findByRole('button', { name: 'Mais ações' }));
-  expect(menu().map(({ label }) => label)).toEqual(['Etiquetas', 'Excluir contato']);
-  await waitFor(() => choose('Excluir contato'));
+  expect(menus[0].options).toEqual(['Etiquetas', 'Excluir contato']);
   expect(await screen.findByText('O contato foi excluído.')).toBeTruthy();
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
 });
 
 test('sem permissão no contato, não edita nem exclui', async () => {
   await openContact('/contatos/c-ana', { 'GET /contacts/:id': { ...ANA, canEdit: false, canDelete: false } });
+  const menus = chooseFromMenus();
   await fireEvent.press(await screen.findByRole('button', { name: 'Mais ações' }));
-  expect(menu().map(({ label }) => label)).toEqual(['Etiquetas']);
+  expect(menus[0].options).toEqual(['Etiquetas']);
   expect(screen.queryByRole('button', { name: 'Editar contato' })).toBeNull();
 });
 

@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { HeaderIcons } from '@/components/Header';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
+import type { MenuAction } from '@/components/Menu';
 import { EmptyState, ErrorState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Tabs } from '@/components/Tabs';
 import { useAskAssistant } from '@/features/assistente/open';
 import { CommentsPanel } from '@/features/comentarios/CommentsPanel';
@@ -12,11 +14,10 @@ import { addActions } from '@/features/comum/addActions';
 import { openForm, useSection } from '@/features/comum/context';
 import { TagsSheet } from '@/features/etiquetas/Tags';
 import { usePerms } from '@/lib/auth';
-import { showMenu, type MenuAction } from '@/lib/dialogs';
 import { isNotFound } from '@/lib/errors';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { ConsultationSummary } from './ConsultationSummary';
 import { NotesPanel } from './NotesPanel';
 import type { ConsultationDetail } from './types';
@@ -45,7 +46,7 @@ export function ConsultationScreen() {
       />
     );
   return (
-    <View style={styles.screen}>
+    <Page grouped>
       <Stack.Screen options={{ title: 'Atendimento' }} />
       {isNotFound(query.error) ? (
         <EmptyState
@@ -66,7 +67,7 @@ export function ConsultationScreen() {
           <SkeletonCards />
         </View>
       )}
-    </View>
+    </Page>
   );
 }
 
@@ -96,26 +97,40 @@ function Consultation({
   });
   const more: MenuAction[] = [
     askAssistant({ type: 'consultation', id, label: subject }),
-    { label: 'Editar', onPress: () => router.push(`/atendimentos/${id}/editar` as Href), hidden: !canEdit },
-    { label: follow.label, onPress: follow.toggle, hidden: !follow.available },
-    { label: 'Etiquetas', onPress: () => openTags?.(), hidden: !openTags },
+    {
+      label: 'Editar',
+      icon: 'edit',
+      onPress: () => router.push(`/atendimentos/${id}/editar` as Href),
+      hidden: !canEdit,
+    },
+    {
+      label: follow.label,
+      icon: follow.following ? 'bell-slash' : 'bell',
+      onPress: follow.toggle,
+      hidden: !follow.available,
+    },
+    { label: 'Etiquetas', icon: 'tag', onPress: () => openTags?.(), hidden: !openTags },
     {
       label: 'Histórico de alterações',
+      icon: 'history',
       onPress: () => openForm('/historico', {}, { registro: 'CONSULTATION', id, titulo: subject }),
     },
     {
       label: consultation.status === 'ACTIVE' ? 'Encerrar' : 'Reabrir',
+      icon: consultation.status === 'ACTIVE' ? 'archive' : 'undo',
       onPress: () => void commands.changeStatus(consultation),
       hidden: !canEdit,
     },
     {
       // O servidor só vincula o processo novo a um atendimento que a pessoa pode editar.
       label: 'Transformar em processo',
+      icon: 'folder',
       onPress: () => void commands.convert(consultation),
       hidden: !canEdit || !!consultation.matterId,
     },
     {
       label: 'Excluir',
+      icon: 'trash-alt',
       destructive: true,
       onPress: () => void commands.remove(consultation, onRemoved),
       hidden: !permissions.canDelete || perms.readOnly,
@@ -123,7 +138,7 @@ function Consultation({
   ];
 
   return (
-    <View style={styles.screen}>
+    <Page grouped>
       <Stack.Screen
         options={{
           title: subject,
@@ -134,23 +149,23 @@ function Consultation({
                   icon: 'plus',
                   label: 'Adicionar ao atendimento',
                   hidden: !add.length,
-                  onPress: () => showMenu(add, { title: 'Adicionar ao atendimento' }),
+                  menu: { actions: add },
                 },
-                { icon: 'ellipsis-h', label: 'Mais ações', onPress: () => showMenu(more) },
+                { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions: more } },
               ]}
             />
           ),
         }}
       />
       <Tabs
+        fixed
         items={[
           {
             value: 'registros',
             label: 'Registros',
-            icon: 'clipboard-list',
             count: consultation.notes.length,
           },
-          { value: 'comentarios', label: 'Comentários', icon: 'comments' },
+          { value: 'comentarios', label: 'Comentários' },
         ]}
         value={section}
         onChange={setSection}
@@ -179,11 +194,8 @@ function Consultation({
         id={id}
         value={consultation.tags.map((tag) => tag.id)}
       />
-    </View>
+    </Page>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  loading: { gap: space.md, padding: space.lg },
-});
+const styles = StyleSheet.create({ loading: { gap: space.md, padding: space.lg } });

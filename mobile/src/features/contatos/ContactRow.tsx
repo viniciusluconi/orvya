@@ -1,49 +1,76 @@
 import { router, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
-import type { IconName } from '@/components/Icon';
+import type { MenuAction, MenuIcon } from '@/components/Menu';
 import { Row, RowText, RowTitle } from '@/components/Row';
 import { TagChips } from '@/features/etiquetas/Tags';
-import { SwipeRow } from '@/components/SwipeRow';
-import { showMenu } from '@/lib/dialogs';
+import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
+import { ask } from '@/lib/dialogs';
 import { colors, space } from '@/theme';
 import { KindIcon } from './KindIcon';
 import { documentLabel, joined, KIND_LABEL, spoken } from './labels';
 import type { ContactListItem } from './types';
 import { useContactActions } from './useContactActions';
 
-interface RowAction {
-  label: string;
-  icon: IconName;
-  color: string;
-  destructive?: boolean;
-  /** Vazio quando não dá para fazer. */
-  run?: () => unknown;
-}
+/** Espaço que não quebra a linha: no menu, estreito, um número de telefone fica inteiro. */
+const HARD_SPACE = '\u00a0';
 
-const available = (actions: RowAction[]) =>
-  actions.flatMap(({ run, ...action }) => (run ? [{ ...action, onPress: () => void run() }] : []));
+/** Itens do menu da linha: com mais de um número ou endereço, cada um é um item, com o nome dele. */
+const itemsOf = (label: string, icon: MenuIcon, options: MenuAction[]): MenuAction[] =>
+  options.length > 1
+    ? options.map((option) => ({
+        ...option,
+        icon,
+        label: `${label} para ${option.label.replaceAll(' ', HARD_SPACE)}`,
+      }))
+    : options.map(({ onPress }) => ({ label, icon, onPress }));
+
+/** No gesto não há botão de onde a lista saia: com mais de um número, a escolha é uma pergunta. */
+async function callOne(options: MenuAction[]) {
+  if (options.length < 2) return options[0]?.onPress();
+  const number = await ask({
+    title: 'Ligar',
+    answers: options.map(({ label, description }) => ({ value: label, label: joined(label, description) })),
+  });
+  options.find(({ label }) => label === number)?.onPress();
+}
 
 /** Contato na lista: abre ao tocar; ao arrastar ou segurar, as ações que dá para fazer com ele. */
 export function ContactRow({ contact }: { contact: ContactListItem }) {
-  const actions = useContactActions(contact);
-  const call = available([{ label: 'Ligar', icon: 'phone', color: colors.success, run: actions.call }]);
-  const write = available([
-    { label: 'WhatsApp', icon: 'whatsapp', color: colors.success, run: actions.whatsapp },
-    { label: 'Enviar e-mail', icon: 'envelope', color: colors.primary, run: actions.email },
-  ]);
-  const manage = available([
-    { label: 'Editar', icon: 'edit', color: colors.primary, run: actions.edit },
-    { label: 'Excluir', icon: 'trash-alt', color: colors.danger, destructive: true, run: actions.remove },
-  ]);
-  const menu = [...call, ...write, ...manage];
+  const { call, whatsapp, email, edit, remove } = useContactActions(contact);
+  const manage: (SwipeAction & MenuAction & { icon: MenuIcon })[] = [];
+  if (edit)
+    manage.push({ label: 'Editar', icon: 'edit', color: colors.primary, divided: true, onPress: edit });
+  if (remove)
+    manage.push({
+      label: 'Excluir',
+      icon: 'trash-alt',
+      color: colors.danger,
+      destructive: true,
+      onPress: () => void remove(),
+    });
+  const menu = {
+    actions: [
+      ...itemsOf('Ligar', 'phone', call),
+      ...itemsOf('WhatsApp', 'message-dots', whatsapp),
+      ...itemsOf('Enviar e-mail', 'envelope', email),
+      ...manage,
+    ],
+  };
   const { name, kind, isClient, nickname, phones, emails, documents, tags } = contact;
   const details = joined(nickname, phones[0]?.number, emails[0]?.address) || documentLabel(documents) || '—';
   return (
-    <SwipeRow leading={call} trailing={manage}>
+    <SwipeRow
+      leading={
+        call.length > 0
+          ? [{ label: 'Ligar', icon: 'phone', color: colors.success, onPress: () => void callOne(call) }]
+          : []
+      }
+      trailing={manage}
+    >
       <Row
         onPress={() => router.push(`/contatos/${contact.id}` as Href)}
-        onLongPress={menu.length ? () => showMenu(menu, { title: name }) : undefined}
+        menu={menu}
         accessibilityLabel={[
           name,
           KIND_LABEL[kind],
@@ -53,8 +80,6 @@ export function ContactRow({ contact }: { contact: ContactListItem }) {
         ]
           .filter(Boolean)
           .join(', ')}
-        accessibilityActions={menu.map(({ label }) => ({ name: label, label }))}
-        onAccessibilityAction={(action) => menu.find(({ label }) => label === action)?.onPress()}
         leading={<KindIcon kind={kind} />}
       >
         <View style={styles.top}>

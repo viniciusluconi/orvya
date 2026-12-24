@@ -7,6 +7,7 @@ import { ProgressBar } from '@/components/Card';
 import { Field } from '@/components/Field';
 import { FormScreen, useForm, type FormScrollRef } from '@/components/FormScreen';
 import { Icon } from '@/components/Icon';
+import { useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { ApiError, errorMessage, unconfirmed } from '@/lib/errors';
@@ -146,7 +147,7 @@ export function UploadForm({
               </Text>
               <Button
                 title="Cancelar envio"
-                variant="link"
+                variant="neutral"
                 size="sm"
                 onPress={() => upload.current?.abort()}
               />
@@ -175,7 +176,7 @@ export function UploadForm({
         disabled={submitting}
       />
       {values.files.length > 1 && (
-        <Text variant="support" tone="muted" style={styles.note}>
+        <Text tone="muted" style={styles.note}>
           {`A descrição e os vínculos valem para os ${plural(values.files.length, 'arquivo', 'arquivos')}.`}
         </Text>
       )}
@@ -194,6 +195,7 @@ function FileRow({
   state: 'idle' | 'waiting' | 'sending' | 'sent';
   onRemove: () => void;
 }) {
+  const fill = useFill();
   return (
     <AttachmentRow
       name={file.name}
@@ -203,10 +205,10 @@ function FileRow({
       onRemove={state === 'idle' ? onRemove : undefined}
       trailing={
         state === 'sent' && (
-          <Icon name="check-circle" size={20} color={colors.success} label="Enviado" style={styles.sent} />
+          <Icon name="check-circle" color={colors.success} label="Enviado" style={styles.sent} />
         )
       }
-      style={styles.file}
+      style={[styles.file, { backgroundColor: fill }]}
     />
   );
 }
@@ -214,13 +216,7 @@ function FileRow({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   files: { gap: space.sm },
-  file: {
-    paddingLeft: space.md,
-    paddingRight: space.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.control,
-  },
+  file: { paddingLeft: space.md, paddingRight: space.sm, borderRadius: radius.control },
   sent: { marginRight: space.sm },
   progress: { gap: space.xs },
   progressText: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

@@ -51,7 +51,7 @@ export function ContactConsultationsPanel({ contact }: { contact: RecordRef }) {
               title="Adicionar atendimento"
               icon="plus"
               variant="neutral"
-              onPress={add.open}
+              {...add.button}
               style={styles.add}
             />
           </ListHeader>
@@ -93,6 +93,7 @@ function ContactConsultationRow({ item }: { item: ContactConsultation }) {
 }
 
 const styles = StyleSheet.create({
+  // Sem o botão em cima, o bloco da lista encostaria nas abas da ficha.
   add: { alignSelf: 'flex-end' },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   subject: { flex: 1 },

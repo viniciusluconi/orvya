@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { DateRangeField } from '@/components/DateFields';
 import { HeaderIcons } from '@/components/Header';
 import { ListHeader, PagedList } from '@/components/Screen';
-import { OptionSheet, SelectField, type LookupItem } from '@/components/Select';
+import { optionsMenu, SelectField, type LookupItem } from '@/components/Select';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { FilterSheet, SearchToolbar, type AppliedFilter } from '@/components/Toolbar';
@@ -80,7 +80,6 @@ export function DocumentsScreen() {
   const [sort, setSort] = useState<Sort>('UPDATED_DESC');
   const [filters, setFilters] = useState(() => filtersOf(context));
   const [filtering, setFiltering] = useState(false);
-  const [sorting, setSorting] = useState(false);
   const change = (patch: Partial<Filters>) => setFilters((current) => ({ ...current, ...patch }));
 
   const list = useDocumentList({
@@ -151,7 +150,7 @@ export function DocumentsScreen() {
               <SearchToolbar
                 term={term}
                 onSearch={setTerm}
-                placeholder="Buscar documentos"
+                searchLabel="Pesquisar documentos"
                 filterCount={applied.length}
                 onFilter={() => setFiltering(true)}
                 applied={applied}
@@ -161,9 +160,13 @@ export function DocumentsScreen() {
                   title={SORTS.find((option) => option.value === sort)?.label ?? ''}
                   variant="neutral"
                   size="sm"
-                  menu
+                  arrow
                   accessibilityHint="Muda a ordem da lista"
-                  onPress={() => setSorting(true)}
+                  menu={optionsMenu({
+                    options: SORTS,
+                    value: sort,
+                    onSelect: (next) => next && setSort(next),
+                  })}
                 />
                 {filtered && !!list.total && (
                   <Text tone="muted">{plural(list.total, 'documento', 'documentos')}</Text>
@@ -196,14 +199,6 @@ export function DocumentsScreen() {
             />
           )
         }
-      />
-      <OptionSheet
-        open={sorting}
-        onClose={() => setSorting(false)}
-        title="Ordenar por"
-        options={SORTS}
-        value={sort}
-        onSelect={(next) => setSort(next ?? 'UPDATED_DESC')}
       />
       <FilterSheet
         open={filtering}

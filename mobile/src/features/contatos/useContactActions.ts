@@ -1,32 +1,33 @@
 import { router, type Href } from 'expo-router';
 import { Linking } from 'react-native';
+import type { MenuAction, MenuContent } from '@/components/Menu';
 import { useToast } from '@/components/Toast';
 import { openForm } from '@/features/comum/context';
 import { whatsAppNumber } from '@/features/mensagens/whatsapp';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm, showMenu } from '@/lib/dialogs';
+import { confirm } from '@/lib/dialogs';
 import { useRefreshAreas } from '@/lib/refresh';
-import { joined, phoneType } from './labels';
+import { phoneType } from './labels';
 import type { ContactListItem, Phone } from './types';
 
 const digitsOf = (number: string) => number.replace(/\D/g, '');
 
-/** Com um item, vai direto; com vários, pergunta qual. */
-function pick<T>(items: T[], label: (item: T) => string, title: string, run: (item: T) => void) {
-  if (items.length === 1) run(items[0]);
-  else
-    showMenu(
-      items.map((item) => ({ label: label(item), onPress: () => run(item) })),
-      { title },
-    );
-}
+/** Um item por número, com o tipo dele embaixo. */
+const eachPhone = (phones: Phone[], run: (number: string) => void): MenuAction[] =>
+  phones.map((phone) => ({
+    label: phone.number,
+    description: phoneType(phone) ?? undefined,
+    onPress: () => run(phone.number),
+  }));
 
-const phoneLabel = (phone: Phone) => joined(phone.number, phoneType(phone));
+/** Botão de ligar ou escrever: com um item, o toque já vai; com vários, a lista deles sai do botão. Sem nenhum, nada. */
+export const buttonOf = (items: MenuAction[]): { onPress?: () => void; menu?: MenuContent } =>
+  items.length > 1 ? { menu: { actions: items } } : { onPress: items[0]?.onPress };
 
 /**
- * O que dá para fazer com um contato, na lista e na ficha. Falta a ação que a pessoa não pode fazer ou para a qual o
- * cadastro não tem o dado.
+ * O que dá para fazer com um contato, na lista e na ficha. Falta a ação que a pessoa não pode fazer. `call`, `whatsapp` e
+ * `email` trazem um item por número ou endereço, e nenhum quando o cadastro não tem o dado.
  */
 export function useContactActions(contact: ContactListItem) {
   const perms = usePerms();
@@ -52,30 +53,35 @@ export function useContactActions(contact: ContactListItem) {
     }
   };
 
-  const call = () =>
-    pick(phones, phoneLabel, 'Ligar', ({ number }) =>
-      open(
-        `tel:${number.trim().startsWith('+') ? '+' : ''}${digitsOf(number)}`,
-        'Este aparelho não faz ligações.',
-      ),
-    );
+  const call = eachPhone(phones, (number) =>
+    open(
+      `tel:${number.trim().startsWith('+') ? '+' : ''}${digitsOf(number)}`,
+      'Este aparelho não faz ligações.',
+    ),
+  );
 
-  const whatsapp = () =>
-    perms.readOnly
-      ? pick(chats, phoneLabel, 'WhatsApp', ({ number }) =>
-          open(`https://wa.me/${whatsAppNumber(number)}`, 'Não foi possível abrir o WhatsApp.'),
-        )
-      : compose('whatsapp', chats.length === 1 ? chats[0].number : undefined);
+  // Pelo Orvya, há um item só: o número ou o endereço se escolhe no formulário da mensagem.
+  const whatsapp: MenuAction[] = perms.readOnly
+    ? eachPhone(chats, (number) =>
+        open(`https://wa.me/${whatsAppNumber(number)}`, 'Não foi possível abrir o WhatsApp.'),
+      )
+    : chats.length > 0
+      ? [
+          {
+            label: 'WhatsApp',
+            onPress: () => compose('whatsapp', chats.length === 1 ? chats[0].number : undefined),
+          },
+        ]
+      : [];
 
-  const email = () =>
-    perms.readOnly
-      ? pick(
-          emails,
-          ({ address }) => address,
-          'E-mail',
-          ({ address }) => open(`mailto:${address}`, 'Não foi possível abrir o aplicativo de e-mail.'),
-        )
-      : compose('email');
+  const email: MenuAction[] = perms.readOnly
+    ? emails.map(({ address }) => ({
+        label: address,
+        onPress: () => open(`mailto:${address}`, 'Não foi possível abrir o aplicativo de e-mail.'),
+      }))
+    : emails.length > 0
+      ? [{ label: 'E-mail', onPress: () => compose('email') }]
+      : [];
 
   /** `true` quando excluiu. */
   const remove = async () => {
@@ -102,9 +108,9 @@ export function useContactActions(contact: ContactListItem) {
   };
 
   return {
-    call: phones.length ? call : undefined,
-    whatsapp: chats.length ? whatsapp : undefined,
-    email: emails.length ? email : undefined,
+    call,
+    whatsapp,
+    email,
     message: perms.readOnly ? undefined : () => compose(),
     edit:
       contact.canEdit && !perms.readOnly ? () => router.push(`/contatos/${id}/editar` as Href) : undefined,

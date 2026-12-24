@@ -1,13 +1,15 @@
 import { router, type Href } from 'expo-router';
-import type { ReactElement } from 'react';
+import { use, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
 import { RichTextView } from '@/components/RichText';
+import { LastRow } from '@/components/Row';
 import { Footer, GroupedList, GroupTitle } from '@/components/Screen';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { usePerms } from '@/lib/auth';
 import { date, splitDateTime } from '@/lib/format';
-import { colors, hairline, space } from '@/theme';
+import { size, space } from '@/theme';
 import type { ConsultationDetail, ConsultationNote } from './types';
 import type { ConsultationCommands } from './useConsultationCommands';
 
@@ -88,36 +90,20 @@ function NoteItem({
   onDelete?: () => void;
 }) {
   const { time } = splitDateTime(note.occurredAt);
+  const last = use(LastRow);
   return (
     <View style={styles.note}>
       <View style={styles.top}>
         <Text variant="small" tone="muted" style={styles.fill}>
           {note.authorName ? `${time} · Por ${note.authorName}` : time}
         </Text>
-        {onEdit && (
-          <IconButton
-            icon="edit"
-            label="Editar registro"
-            size={32}
-            iconSize={16}
-            color={colors.muted}
-            disabled={busy}
-            onPress={onEdit}
-          />
-        )}
+        {onEdit && <IconButton icon="edit" label="Editar registro" small disabled={busy} onPress={onEdit} />}
         {onDelete && (
-          <IconButton
-            icon="trash-alt"
-            label="Excluir registro"
-            size={32}
-            iconSize={16}
-            color={colors.muted}
-            disabled={busy}
-            onPress={onDelete}
-          />
+          <IconButton icon="trash-alt" label="Excluir registro" small disabled={busy} onPress={onDelete} />
         )}
       </View>
       <RichTextView html={note.contentHtml} selectable />
+      {!last && <RowLine />}
     </View>
   );
 }
@@ -130,8 +116,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
     paddingBottom: space.lg,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 32 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: size.small },
 });

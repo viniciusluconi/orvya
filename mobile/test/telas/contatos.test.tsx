@@ -2,14 +2,25 @@ import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { Linking } from 'react-native';
 import { ANA, listItem, PADARIA } from '../dados/contatos';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { answerAlert } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
+import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import type { SwipeAction } from '@/components/SwipeRow';
 import { ContactsScreen } from '@/features/contatos/ContactsScreen';
-import { confirm, showMenu, type MenuAction } from '@/lib/dialogs';
+import { confirm } from '@/lib/dialogs';
 
 jest.mock('@/lib/dialogs', () => ({
   ...jest.requireActual('@/lib/dialogs'),
   confirm: jest.fn(async () => true),
-  showMenu: jest.fn(),
+}));
+
+/** O arrasto não existe nos testes: ficam guardadas as ações que cada linha oferece ao puxar para a direita. */
+const mockLeading: SwipeAction[][] = [];
+jest.mock('@/components/SwipeRow', () => ({
+  SwipeRow: ({ leading, children }: { leading: SwipeAction[]; children: React.ReactNode }) => {
+    mockLeading.push(leading);
+    return children;
+  },
 }));
 
 const page = (items: unknown[], extra = {}) => ({
@@ -36,20 +47,16 @@ const openList = (answers = {}, options = {}) =>
     },
   );
 
-/** Itens do último menu aberto. */
-const menu = () =>
-  jest
-    .mocked(showMenu)
-    .mock.calls.at(-1)![0]
-    .filter(({ hidden }) => !hidden);
-const choose = (label: string) =>
-  menu()
-    .find((action: MenuAction) => action.label === label)!
-    .onPress();
-const labels = () => menu().map(({ label }) => label);
+/** No menu, o espaço depois do DDD não quebra a linha. */
+const [MOBILE, WHATSAPP] = ['(11)\u00a098765-4321', '(11)\u00a091234-5678'];
 const row = () => screen.getByRole('button', { name: /^Ana Souza Lima, Pessoa física/ });
+const hold = () => fireEvent(row(), 'longPress');
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockLeading.length = 0;
+});
+afterEach(() => jest.restoreAllMocks());
 
 test('mostra os contatos, lidos como uma frase, e abre a ficha', async () => {
   await openList();
@@ -114,22 +121,52 @@ test('abrir uma visão troca todos os filtros', async () => {
   expect(await screen.findByText('Etiquetas: VIP')).toBeTruthy();
 });
 
-test('ligar pergunta qual número, sem o fax, e o WhatsApp vai para a mensagem', async () => {
+test('segurar a linha oferece cada número para ligar, sem o fax, e o WhatsApp vai para a mensagem', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await openList();
   await screen.findByText('Ana Souza Lima');
-  await fireEvent(row(), 'longPress');
-  expect(labels()).toEqual(['Ligar', 'WhatsApp', 'Enviar e-mail', 'Editar', 'Excluir']);
-
-  choose('Ligar');
-  expect(labels()).toEqual(['(11) 98765-4321 · Celular pessoal', '(11) 91234-5678 · WhatsApp']);
-  choose('(11) 98765-4321 · Celular pessoal');
+  const menus = chooseFromMenus(`Ligar para ${MOBILE}`, 'WhatsApp');
+  await hold();
+  expect(menus[0].options).toEqual([
+    `Ligar para ${MOBILE}`,
+    `Ligar para ${WHATSAPP}`,
+    'WhatsApp',
+    'Enviar e-mail',
+    'Editar',
+    'Excluir',
+  ]);
+  expect(menus[0].destructive).toEqual(['Excluir']);
   expect(open).toHaveBeenCalledWith('tel:11987654321');
 
-  await fireEvent(row(), 'longPress');
-  await waitFor(() => choose('WhatsApp'));
+  await hold();
   await waitFor(() => expect(screen).toHavePathname('/contatos/mensagem'));
   expect(screen).toHaveSearchParams({ contato: 'c-ana', contatoNome: 'Ana Souza Lima', canal: 'whatsapp' });
+});
+
+test('com um número só, o menu diz "Ligar" e já liga', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await openList({ 'GET /contacts': page([{ ...listItem(ANA), phones: ANA.phones.slice(0, 1) }]) });
+  await screen.findByText('Ana Souza Lima');
+  const menus = chooseFromMenus('Ligar');
+  await hold();
+  expect(menus[0].options).toEqual(['Ligar', 'WhatsApp', 'Enviar e-mail', 'Editar', 'Excluir']);
+  expect(open).toHaveBeenCalledWith('tel:11987654321');
+});
+
+test('ao arrastar a linha, "Ligar" pergunta para qual número, com o tipo de cada um', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await openList({ 'GET /contacts': page([listItem(ANA)]) });
+  await screen.findByText('Ana Souza Lima');
+  const alert = answerAlert('(11) 91234-5678 · WhatsApp');
+  await act(async () => mockLeading.at(-1)![0].onPress());
+  const [title, , buttons] = alert.mock.lastCall!;
+  expect(title).toBe('Ligar');
+  expect(buttons?.map(({ text }) => text)).toEqual([
+    '(11) 98765-4321 · Celular pessoal',
+    '(11) 91234-5678 · WhatsApp',
+    'Cancelar',
+  ]);
+  expect(open).toHaveBeenCalledWith('tel:11912345678');
 });
 
 test('exclui com confirmação e deixa desfazer', async () => {
@@ -164,8 +201,14 @@ test('a recusa da exclusão mostra o motivo do servidor', async () => {
 test('sem permissão no contato, não oferece editar nem excluir', async () => {
   await openList({ 'GET /contacts': page([{ ...listItem(ANA), canEdit: false, canDelete: false }]) });
   await screen.findByText('Ana Souza Lima');
-  await fireEvent(row(), 'longPress');
-  expect(labels()).toEqual(['Ligar', 'WhatsApp', 'Enviar e-mail']);
+  const menus = chooseFromMenus();
+  await hold();
+  expect(menus[0].options).toEqual([
+    `Ligar para ${MOBILE}`,
+    `Ligar para ${WHATSAPP}`,
+    'WhatsApp',
+    'Enviar e-mail',
+  ]);
 });
 
 test('escritório só para consulta: nada de adicionar, editar ou excluir, e o WhatsApp abre direto', async () => {
@@ -173,14 +216,18 @@ test('escritório só para consulta: nada de adicionar, editar ou excluir, e o W
   await openList({}, { me: person({ tenant: { readOnly: true } }) });
   await screen.findByText('Ana Souza Lima');
   expect(screen.queryByRole('button', { name: 'Adicionar contato' })).toBeNull();
-  await fireEvent(row(), 'longPress');
-  expect(labels()).toEqual(['Ligar', 'WhatsApp', 'Enviar e-mail']);
-  choose('WhatsApp');
-  choose('(11) 91234-5678 · WhatsApp');
+  const menus = chooseFromMenus(`WhatsApp para ${WHATSAPP}`, 'Enviar e-mail para ana.lima@exemplo.com.br');
+  await hold();
+  expect(menus[0].options).toEqual([
+    `Ligar para ${MOBILE}`,
+    `Ligar para ${WHATSAPP}`,
+    `WhatsApp para ${MOBILE}`,
+    `WhatsApp para ${WHATSAPP}`,
+    'Enviar e-mail para ana.lima@exemplo.com.br',
+    'Enviar e-mail para ana@arquitetura.exemplo.com.br',
+  ]);
   expect(open).toHaveBeenCalledWith('https://wa.me/5511912345678');
-  await fireEvent(row(), 'longPress');
-  choose('Enviar e-mail');
-  choose('ana.lima@exemplo.com.br');
+  await hold();
   expect(open).toHaveBeenCalledWith('mailto:ana.lima@exemplo.com.br');
 });
 

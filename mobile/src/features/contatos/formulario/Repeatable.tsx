@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
+import { Divider } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, hairline, space } from '@/theme';
+import { space } from '@/theme';
 
 /** Linhas que se repetem (telefones, e-mails…). Cada linha recebe a própria lixeira, para pôr ao lado do primeiro rótulo. */
 export function Repeatable<T extends { key: number }>({
@@ -29,20 +30,19 @@ export function Repeatable<T extends { key: number }>({
   return (
     <View style={styles.group}>
       {!!title && (
-        <Text tone="muted" accessibilityRole="header">
+        <Text variant="strong" accessibilityRole="header">
           {title}
         </Text>
       )}
       {rows.map((row, index) => (
-        <View key={row.key} style={[styles.row, index > 0 && styles.divided]}>
+        <View key={row.key} style={styles.row}>
+          {index > 0 && <Divider />}
           {children(
             row,
             <IconButton
               icon="trash-alt"
               label={`Remover ${noun} ${index + 1}`}
-              color={colors.muted}
-              size={28}
-              iconSize={16}
+              small
               onPress={() => onRemove(row)}
               style={styles.remove}
             />,
@@ -50,7 +50,7 @@ export function Repeatable<T extends { key: number }>({
         </View>
       ))}
       {rows.length < max && (
-        <Button title={addLabel} icon="plus" variant="link" onPress={onAdd} style={styles.add} />
+        <Button title={addLabel} icon="plus" variant="neutral" onPress={onAdd} style={styles.add} />
       )}
     </View>
   );
@@ -59,7 +59,6 @@ export function Repeatable<T extends { key: number }>({
 const styles = StyleSheet.create({
   group: { gap: space.md },
   row: { gap: space.lg },
-  divided: { paddingTop: space.lg, borderTopWidth: hairline, borderTopColor: colors.border },
   remove: { marginLeft: 'auto', marginVertical: -4 },
   add: { alignSelf: 'flex-start' },
 });

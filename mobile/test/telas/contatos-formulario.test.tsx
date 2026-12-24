@@ -17,7 +17,7 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => `chave-${++mockKeys}`,
 }));
 
-const others = ['contatos/[id]/index', 'inicio'];
+const others = ['contatos/[id]/index', 'agenda'];
 const openNew = (query = '', answers: Record<string, unknown> = {}) =>
   openScreen(
     `/contatos/novo${query}`,
@@ -268,7 +268,7 @@ describe('editar contato', () => {
       birthDate: '1990-05-10',
       campoNovo: 'do servidor',
     });
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test('mexer num documento preserva os outros', async () => {

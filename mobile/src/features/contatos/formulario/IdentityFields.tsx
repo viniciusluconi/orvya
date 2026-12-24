@@ -56,7 +56,7 @@ function DocumentField({
       error={form.errors[`documents.${field}`]}
       placeholder={kind === 'CPF' ? '000.000.000-00' : '00.000.000/0000-00'}
       extra={
-        onSwap && <Button title={`Usar ${other}`} variant="link" size="sm" onPress={() => onSwap(other)} />
+        onSwap && <Button title={`Usar ${other}`} variant="neutral" size="sm" onPress={() => onSwap(other)} />
       }
     />
   );

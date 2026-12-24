@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/Icon';
+import { blockShape, useFill, useGrouped } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { bytes } from '@/lib/format';
 import { colors, radius, space } from '@/theme';
@@ -8,7 +9,7 @@ import { documentDetail } from './rules';
 import type { DocumentItem } from './types';
 import type { DocumentActions } from './useDocumentActions';
 
-/** O arquivo ou o endereço do documento, que abre ao tocar. */
+/** O arquivo ou o endereço do documento, que abre ao tocar: um bloco na consulta e, no formulário, um campo. */
 export function OpenCard({
   document,
   actions,
@@ -19,6 +20,8 @@ export function OpenCard({
   /** No lugar do tamanho (ex.: o arquivo que vai ser trocado). */
   note?: string;
 }) {
+  const fill = useFill();
+  const corners = useGrouped() ? radius.card : radius.control;
   const link = document.kind === 'LINK';
   const busy = actions.busyId === document.id;
   const name = document.fileName ?? (link ? document.url : document.description) ?? '';
@@ -33,7 +36,10 @@ export function OpenCard({
       accessibilityState={{ busy }}
       disabled={busy}
       onPress={() => void actions.open(document)}
-      style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.pressed }]}
+      style={({ pressed }) => [
+        styles.card,
+        { borderRadius: corners, backgroundColor: pressed ? colors.neutralPressed : fill },
+      ]}
     >
       <DocumentIcon document={document} />
       <View style={styles.text}>
@@ -47,7 +53,7 @@ export function OpenCard({
       {busy ? (
         <ActivityIndicator size="small" color={colors.muted} />
       ) : (
-        <Icon name={link ? 'external-link' : 'eye'} size={18} color={colors.muted} />
+        <Icon name={link ? 'external-link' : 'eye'} />
       )}
     </Pressable>
   );
@@ -55,13 +61,12 @@ export function OpenCard({
 
 const styles = StyleSheet.create({
   card: {
+    ...blockShape,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    padding: space.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.control,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
   },
   text: { flex: 1, gap: 2 },
 });

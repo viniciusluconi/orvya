@@ -2,7 +2,8 @@ import { router, Stack } from 'expo-router';
 import { EditDocumentScreen } from '@/features/documentos/EditDocumentScreen';
 import { openFile, pickDocuments, shareFile } from '@/lib/files';
 import { documentItem, LINK, MEMBERS, pickedFile, STANDARD } from '../dados/documentos';
-import { answerAlert, chooseFromMenus } from '../dados/processos';
+import { answerAlert } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
 jest.mock('@/lib/files', () => ({

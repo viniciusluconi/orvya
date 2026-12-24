@@ -43,8 +43,9 @@ export function EditDocumentScreen() {
   const document = query.data;
 
   if (document?.canEdit && !perms.readOnly) return <EditForm opened={document} />;
+  // Quem só consulta vê o documento em blocos; antes de saber, a folha é a do formulário, branca.
   return (
-    <ScrollScreen>
+    <ScrollScreen grouped={!!document}>
       <CancelHeader title={document ? 'Documento' : 'Editar documento'} label="Fechar" />
       {document ? (
         <DocumentView document={document} />
@@ -223,6 +224,7 @@ function EditForm({ opened }: { opened: DocumentItem }) {
       <Button
         title={isLink ? 'Excluir link' : 'Excluir documento'}
         variant="dangerSoft"
+        size="lg"
         icon="trash-alt"
         disabled={submitting}
         loading={removal === 'running'}

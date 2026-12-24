@@ -3,14 +3,13 @@ import * as Clipboard from 'expo-clipboard';
 import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { IconButton } from '@/components/Button';
-import { Details, type Detail } from '@/components/Card';
-import { FormSection } from '@/components/FormScreen';
+import { Card, Details, type Detail } from '@/components/Card';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { date } from '@/lib/format';
 import { openExternalLink } from '@/lib/links';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import {
   addressLabel,
   documentLabel,
@@ -22,9 +21,9 @@ import {
   spoken,
 } from './labels';
 import type { Contact, ContactListItem } from './types';
-import { useContactActions } from './useContactActions';
+import { buttonOf, useContactActions } from './useContactActions';
 
-/** Dados do cadastro, na ordem do formulário e do web. */
+/** Dados do cadastro, um bloco por assunto, na ordem do formulário e do web. */
 export function ContactData({ contact }: { contact: Contact }) {
   const person = contact.kind === 'PERSON';
   // Identificação e contato aparecem inteiros, e o "—" mostra o que falta; as outras, só com o que está preenchido.
@@ -36,24 +35,24 @@ export function ContactData({ contact }: { contact: Contact }) {
     .map((section) => ({ ...section, items: section.items.filter((item) => item.value) }))
     .filter((section) => section.items.length > 0);
   return (
-    <View style={styles.sections}>
-      <FormSection title="Identificação">
+    <>
+      <Card title="Identificação">
         <Details items={person ? personIdentity(contact) : companyIdentity(contact)} />
-      </FormSection>
-      <FormSection title="Contato">
+      </Card>
+      <Card title="Contato">
         <ContactChannels contact={contact} />
-      </FormSection>
+      </Card>
       {optional.map(({ title, items }) => (
-        <FormSection key={title} title={title}>
+        <Card key={title} title={title}>
           <Details items={items} />
-        </FormSection>
+        </Card>
       ))}
       {!!contact.comments && (
-        <FormSection title="Comentários">
+        <Card title="Comentários">
           <Text selectable>{contact.comments}</Text>
-        </FormSection>
+        </Card>
       )}
-    </View>
+    </>
   );
 }
 
@@ -183,8 +182,7 @@ function ContactChannels({ contact }: { contact: Contact }) {
                     <IconButton
                       icon="envelope"
                       label={`Escrever para ${address} no aplicativo de e-mail`}
-                      size={36}
-                      iconSize={18}
+                      small
                       onPress={() =>
                         visit(`mailto:${address}`, 'Não foi possível abrir o aplicativo de e-mail.')
                       }
@@ -230,8 +228,7 @@ function ContactChannels({ contact }: { contact: Contact }) {
                       <IconButton
                         icon="map-marker-alt"
                         label={`Ver no mapa: ${spoken(text)}`}
-                        size={36}
-                        iconSize={18}
+                        small
                         onPress={() =>
                           // No aplicativo Mapas, e não no navegador de dentro do app.
                           void Linking.openURL(`https://maps.apple.com/?q=${encodeURIComponent(text)}`).catch(
@@ -258,26 +255,13 @@ function PhoneLine({ contact, phone }: { contact: ContactListItem; phone: Contac
       <Copyable
         value={phone.number}
         detail={[phoneType(phone), phone.operator && `(${phone.operator})`].filter(Boolean).join(' ')}
-        separator=" · "
         label="Telefone"
       />
-      {call && (
-        <IconButton
-          icon="phone"
-          label={`Ligar para ${phone.number}`}
-          size={36}
-          iconSize={18}
-          onPress={call}
-        />
+      {call.length > 0 && (
+        <IconButton icon="phone" label={`Ligar para ${phone.number}`} small {...buttonOf(call)} />
       )}
-      {whatsapp && (
-        <IconButton
-          icon="whatsapp"
-          label={`WhatsApp para ${phone.number}`}
-          size={36}
-          iconSize={18}
-          onPress={whatsapp}
-        />
+      {whatsapp.length > 0 && (
+        <IconButton icon="whatsapp" label={`WhatsApp para ${phone.number}`} small {...buttonOf(whatsapp)} />
       )}
     </View>
   );
@@ -285,18 +269,8 @@ function PhoneLine({ contact, phone }: { contact: ContactListItem; phone: Contac
 
 const Lines = ({ children }: { children: ReactNode }) => <View style={styles.lines}>{children}</View>;
 
-/** Valor que se copia com um toque. `detail` é um complemento em cinza, que não vai na cópia. */
-function Copyable({
-  value,
-  detail,
-  separator = ' ',
-  label,
-}: {
-  value: string;
-  detail?: string | null;
-  separator?: string;
-  label: string;
-}) {
+/** Valor que se copia com um toque. `detail` é um complemento embaixo, em cinza, que não vai na cópia. */
+function Copyable({ value, detail, label }: { value: string; detail?: string | null; label: string }) {
   const toast = useToast();
   return (
     <Pressable
@@ -307,21 +281,25 @@ function Copyable({
       onPress={() => void Clipboard.setStringAsync(value).then(() => toast.success('Copiado.'))}
       style={({ pressed }) => [styles.copyable, pressed && styles.pressed]}
     >
-      <Text style={styles.copyableText}>
-        {value}
-        {!!detail && <Text tone="muted">{`${separator}${detail}`}</Text>}
-      </Text>
-      <Icon name="copy" size={14} color={colors.subtle} style={styles.copyIcon} />
+      <View style={styles.value}>
+        <Text style={styles.shrink}>{value}</Text>
+        <Icon name="copy" size="small" style={styles.copyIcon} />
+      </View>
+      {!!detail && (
+        <Text variant="small" tone="muted">
+          {detail}
+        </Text>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  sections: { gap: space.xxl + space.xs },
   lines: { gap: space.sm },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  copyable: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  copyableText: { flexShrink: 1 },
-  copyIcon: { marginTop: 3 },
+  copyable: { flexGrow: 1, flexShrink: 1, gap: 2 },
+  value: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  shrink: { flexShrink: 1 },
+  copyIcon: { marginTop: 2 },
   pressed: { opacity: 0.6 },
 });

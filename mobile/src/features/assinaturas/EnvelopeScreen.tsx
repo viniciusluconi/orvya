@@ -10,6 +10,7 @@ import { SkeletonCards } from '@/components/Loading';
 import { MenuGroup, MenuRow } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
 import { ErrorState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Tabs } from '@/components/Tabs';
 import { Text } from '@/components/Text';
 import { useSection } from '@/features/comum/context';
@@ -19,7 +20,7 @@ import type { CursorPage } from '@/lib/lists';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { SignaturesUnavailable } from './AccountNotice';
 import { EnvelopeBanners } from './EnvelopeBanners';
 import { EnvelopeFacts } from './EnvelopeFacts';
@@ -54,10 +55,10 @@ export function EnvelopeScreen() {
   const enabled = usePerms().feature('odsign');
   if (!enabled)
     return (
-      <View style={styles.screen}>
+      <Page grouped>
         <Stack.Screen options={{ title: 'Envelope' }} />
         <SignaturesUnavailable />
-      </View>
+      </Page>
     );
   return <Envelope />;
 }
@@ -88,7 +89,7 @@ function Envelope() {
   }, [status, id, client, refresh]);
 
   return (
-    <View style={styles.screen}>
+    <Page grouped>
       <Stack.Screen
         options={{
           title: 'Envelope',
@@ -99,14 +100,14 @@ function Envelope() {
                   icon: 'ellipsis-h',
                   label: 'Mais ações',
                   hidden: !envelope || !actions.hasMenu(envelope),
-                  onPress: () => envelope && actions.menu(envelope, { inside: true }),
+                  menu: envelope && actions.menuOf(envelope, { inside: true }),
                 },
               ]}
             />
           ),
         }}
       />
-      {envelope && <Tabs items={TABS} value={section} onChange={setSection} />}
+      {envelope && <Tabs fixed items={TABS} value={section} onChange={setSection} />}
       {!envelope ? (
         <ScrollScreen onRefresh={() => query.refetch()}>
           {known && <Heading envelope={known} />}
@@ -132,7 +133,7 @@ function Envelope() {
         </ScrollScreen>
       )}
       {actions.dialogs}
-    </View>
+    </Page>
   );
 }
 
@@ -146,7 +147,7 @@ function Heading({ envelope }: { envelope: EnvelopeItem & Partial<Pick<EnvelopeD
         <Badge tone={tone}>{withoutProvider(envelope.statusLabel) ?? label}</Badge>
         {envelope.deletedAt && <Badge>Excluído do Orvya</Badge>}
       </View>
-      <Text variant="record" accessibilityRole="header" selectable>
+      <Text variant="title" accessibilityRole="header" selectable>
         {envelope.subject}
       </Text>
       <Text tone="muted">
@@ -238,7 +239,7 @@ function Links({ envelope }: { envelope: EnvelopeDetail }) {
         </MenuGroup>
       )}
       {matterRestricted && (
-        <Card compact>
+        <Card>
           <Text tone="muted">Ligado a um processo restrito, que você não pode ver.</Text>
         </Card>
       )}
@@ -247,7 +248,6 @@ function Links({ envelope }: { envelope: EnvelopeDetail }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   heading: { gap: space.xs },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

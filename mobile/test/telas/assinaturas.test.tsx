@@ -3,7 +3,8 @@ import { ContactSignaturesPanel } from '@/features/assinaturas/ContactSignatures
 import { EnvelopesScreen } from '@/features/assinaturas/EnvelopesScreen';
 import { addDaysIso, todayIso } from '@/lib/format';
 import { CONNECTED, COUNTS, envelopeItem, pageOf } from '../dados/documentos';
-import { answerAlert, chooseFromMenus } from '../dados/processos';
+import { answerAlert } from '../dados/processos';
+import { chooseFromMenus, type OpenedMenu } from '../menu';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
 const COMPLETED = envelopeItem({
@@ -43,6 +44,8 @@ const open = (answers: Record<string, unknown> = {}, options = {}, url = '/assin
     { others: ['assinaturas/[id]'], ...options },
   );
 const lastQuery = () => Object.fromEntries(server.sent('GET /odsign/envelopes').at(-1)!.query);
+/** Só os nomes das opções de cada menu aberto. */
+const optionsOf = (menus: OpenedMenu[]) => menus.map(({ options }) => options);
 const menuOf = async (name: string) => fireEvent.press(await screen.findByLabelText(`Mais ações de ${name}`));
 
 /** O nome do serviço de assinaturas nunca aparece, nem no que o VoiceOver lê. */
@@ -119,10 +122,11 @@ describe('lista de envelopes', () => {
     await fireEvent.press(screen.getByLabelText('Remover Enviados por mim'));
     expect(screen.queryByLabelText('Remover Enviados por mim')).toBeNull();
 
-    await fireEvent.press(screen.getByText('Última alteração: mais recentes'));
-    await fireEvent.press(await screen.findByText('Nome: de A a Z'));
+    const menus = chooseFromMenus('Nome: de A a Z');
+    await fireEvent.press(screen.getByLabelText('Última alteração: mais recentes'));
+    expect(menus[0].selected).toBe('Última alteração: mais recentes');
     await waitFor(() => expect(lastQuery()).toMatchObject({ sort: 'subject', dir: 'asc' }));
-    const search = screen.getByPlaceholderText('Pesquisar envelopes');
+    const search = screen.getByLabelText('Pesquisar envelopes');
     await fireEvent.changeText(search, 'otávio');
     await fireEvent(search, 'submitEditing');
     await waitFor(() => expect(lastQuery().q).toBe('otávio'));
@@ -172,7 +176,7 @@ describe('lista de envelopes', () => {
       'Antigo',
     ])
       await menuOf(name);
-    expect(menus).toEqual([
+    expect(optionsOf(menus)).toEqual([
       [
         'Abrir detalhes',
         'Reenviar',
@@ -194,7 +198,7 @@ describe('lista de envelopes', () => {
     const menus = chooseFromMenus();
     for (const name of ['Contrato de honorários — Helena', 'Procuração assinada', 'Declaração'])
       await menuOf(name);
-    expect(menus).toEqual([
+    expect(optionsOf(menus)).toEqual([
       ['Abrir detalhes', 'Histórico'],
       ['Abrir detalhes', 'Visualizar documento', 'Histórico'],
       ['Abrir detalhes', 'Histórico'],
@@ -226,7 +230,7 @@ describe('lista de envelopes', () => {
     await menuOf('Contrato de honorários — Helena');
     await menuOf('Procuração assinada');
     await menuOf('Declaração');
-    expect(menus).toEqual([
+    expect(optionsOf(menus)).toEqual([
       ['Abrir detalhes', 'Vincular contato ou processo', 'Histórico'],
       // A cópia guardada em Documentos ainda abre.
       ['Abrir detalhes', 'Visualizar documento', 'Vincular contato ou processo', 'Histórico', 'Excluir'],
@@ -264,7 +268,7 @@ describe('lista de envelopes', () => {
   test('vazia, diz de onde vêm os envelopes; com pesquisa, oferece limpar', async () => {
     await open({ 'GET /odsign/envelopes': pageOf([]) });
     expect(await screen.findByText('Nenhum envelope ainda')).toBeTruthy();
-    const search = screen.getByPlaceholderText('Pesquisar envelopes');
+    const search = screen.getByLabelText('Pesquisar envelopes');
     await fireEvent.changeText(search, 'zzz');
     await fireEvent(search, 'submitEditing');
     expect(await screen.findByText('Nenhum envelope encontrado')).toBeTruthy();
@@ -288,7 +292,7 @@ describe('assinaturas de um contato', () => {
     expect(lastQuery()).toEqual({ contactId: 'c1', period: 'all', limit: '30' });
     const menus = chooseFromMenus('Histórico');
     await menuOf('Procuração assinada');
-    expect(menus[0]).toContain('Visualizar documento');
+    expect(menus[0].options).toContain('Visualizar documento');
     expect(screen).toHavePathname('/assinaturas/e2');
     expect(screen).toHaveSearchParams({ id: 'e2', secao: 'historico' });
   });

@@ -78,7 +78,7 @@ export function NewDocumentScreen() {
 
   if (perms.readOnly)
     return (
-      <ScrollScreen>
+      <ScrollScreen grouped>
         <CancelHeader title="Adicionar documento" label="Fechar" />
         <EmptyState
           illustration="lock"
@@ -88,11 +88,10 @@ export function NewDocumentScreen() {
       </ScrollScreen>
     );
   if (chosen.length) return <UploadForm files={chosen} refused={refused} />;
-  if (form === 'link') return <LinkForm />;
-  if (form === 'modelo') return <GenerateForm />;
+  if (form) return form === 'link' ? <LinkForm /> : <GenerateForm />;
 
   return (
-    <ScrollScreen gap={space.xl}>
+    <ScrollScreen grouped gap={space.xl}>
       <CancelHeader title="Adicionar documento" />
       {refused.length > 0 && (
         <Banner tone="danger" title="Nenhum arquivo foi adicionado">

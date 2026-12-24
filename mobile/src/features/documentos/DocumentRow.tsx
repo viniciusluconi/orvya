@@ -12,6 +12,9 @@ import { documentDetail, documentFileName } from './rules';
 import type { DocumentItem } from './types';
 import type { DocumentActions } from './useDocumentActions';
 
+/** Lado da caixa do desenho; a linha entre dois documentos começa depois dela, no texto. */
+export const DOCUMENT_ICON = 32;
+
 /** Desenho do tipo do documento: o do arquivo ou o do link. */
 export function DocumentIcon({
   document,
@@ -21,7 +24,7 @@ export function DocumentIcon({
   return (
     <View style={styles.icon}>
       {document.kind === 'LINK' ? (
-        <Icon name="link" size={24} color={colors.icon} />
+        <Icon name="link" size="button" color={colors.muted} />
       ) : (
         <FileTypeIcon name={documentFileName(document)} mime={document.mimeType} size={28} />
       )}
@@ -59,7 +62,7 @@ export function DocumentRow({
       onPress={() => {
         if (!busy) void actions.open(document);
       }}
-      onMenu={() => actions.menu(document)}
+      menu={actions.menuOf(document)}
       quick={
         actions.canManage(document)
           ? [
@@ -99,7 +102,7 @@ export function DocumentRow({
       <View style={styles.edited}>
         <RowMeta>{edited}</RowMeta>
         {document.shareWithClient && (
-          <Icon name="eye" size={14} color={colors.muted} label="Visível para o cliente" />
+          <Icon name="eye" size="small" color={colors.muted} label="Visível para o cliente" />
         )}
       </View>
     </ActionRow>
@@ -107,6 +110,6 @@ export function DocumentRow({
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: DOCUMENT_ICON, height: DOCUMENT_ICON, alignItems: 'center', justifyContent: 'center' },
   edited: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

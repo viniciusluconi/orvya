@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import type { IconName } from '@/components/Icon';
+import type { MenuAction, MenuContent, MenuIcon } from '@/components/Menu';
 import { useToast } from '@/components/Toast';
 import type { QuickAction } from '@/components/ActionRow';
 import { useFileOpener } from '@/features/documentos/useFileOpener';
 import { usePerms } from '@/lib/auth';
-import { confirm, showMenu, type MenuAction } from '@/lib/dialogs';
+import { confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { openFile, shareFile, type FileRequest } from '@/lib/files';
 import { useRefreshAreas } from '@/lib/refresh';
@@ -35,7 +35,8 @@ const FILE_SUFFIX: Record<EnvelopeFileKind, string> = {
 
 export interface PrimaryAction {
   label: string;
-  icon: IconName;
+  /** O mesmo no botão, no gesto e no menu. */
+  icon: MenuIcon;
   run: () => void;
 }
 
@@ -235,9 +236,7 @@ export function useEnvelopeActions({
   /** Ação da situação, em destaque nos detalhes. */
   const primary = (envelope: EnvelopeItem): PrimaryAction | null => {
     if (!active(envelope))
-      return perms.readOnly
-        ? null
-        : { label: 'Restaurar', icon: 'undo-alt', run: () => void restore(envelope) };
+      return perms.readOnly ? null : { label: 'Restaurar', icon: 'undo', run: () => void restore(envelope) };
     if (envelope.status === 'created' && writable)
       return { label: 'Enviar', icon: 'paper-plane', run: () => void send(envelope) };
     if (inProgress(envelope.status) && writable)
@@ -254,33 +253,44 @@ export function useEnvelopeActions({
     return [
       {
         label: 'Abrir detalhes',
+        icon: 'external-link',
         hidden: inside,
         onPress: () => router.push(envelopeHref(envelope.id)),
       },
-      { label: main?.label ?? '', hidden: inside || !main, onPress: () => main?.run() },
+      {
+        label: main?.label ?? '',
+        icon: main?.icon,
+        hidden: inside || !main,
+        onPress: () => main?.run(),
+      },
       {
         label: 'Visualizar documento',
+        icon: 'eye',
         hidden: active(envelope) || !canOpen(envelope),
         onPress: () => void openSigned(envelope),
       },
       {
         label: 'Vincular contato ou processo',
+        icon: 'link',
         hidden: !active(envelope) || perms.readOnly,
         onPress: () => setLinking(envelope),
       },
       {
         label: 'Histórico',
+        icon: 'history',
         hidden: inside,
         onPress: () => router.push(envelopeHref(envelope.id, 'historico')),
       },
       {
         label: 'Anular',
+        icon: 'ban',
         destructive: true,
         hidden: !canVoid,
         onPress: () => startVoid(envelope, false),
       },
       {
         label: removeLabel(envelope),
+        icon: 'trash-alt',
         destructive: true,
         hidden: !canDelete(envelope),
         onPress: () => void remove(envelope),
@@ -320,8 +330,9 @@ export function useEnvelopeActions({
     openEnvelopeFile,
     openSigned,
     hasMenu: (envelope: EnvelopeItem) => actionsOf(envelope, true).some((action) => !action.hidden),
-    menu: (envelope: EnvelopeItem, { inside = false } = {}) =>
-      showMenu(actionsOf(envelope, inside), { title: envelope.subject }),
+    menuOf: (envelope: EnvelopeItem, { inside = false } = {}): MenuContent => ({
+      actions: actionsOf(envelope, inside),
+    }),
     dialogs: (
       <>
         <VoidSheet

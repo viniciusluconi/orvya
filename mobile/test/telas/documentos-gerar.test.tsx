@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { NewDocumentScreen } from '@/features/documentos/NewDocumentScreen';
 import { openFile } from '@/lib/files';
 import { documentItem, MEMBERS, template } from '../dados/documentos';
+import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, Refusal, screen, server, waitFor, type ServerRequest } from '../telas';
 
 jest.mock('@/lib/files', () => ({
@@ -32,12 +33,12 @@ const open = (answers: Record<string, unknown> = {}, url = '/documentos/novo?tip
       'POST /documents/generated': GENERATED,
       ...answers,
     },
-    { others: ['inicio'] },
+    { others: ['agenda'] },
   );
 
 const chooseTemplate = async (name: string) => {
+  chooseFromMenus(name);
   await fireEvent.press(await screen.findByLabelText('Modelo, obrigatório'));
-  await fireEvent.press(await screen.findByLabelText(name));
 };
 const generate = () => fireEvent.press(screen.getByLabelText('Gerar documento'));
 const sent = () =>
