@@ -1,0 +1,43 @@
+appId: net.orvya.ios
+name: Android, o voltar do sistema
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+# Fecha o menu lateral, e não o app.
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: a05-menu-lateral
+- back
+- waitForAnimationToEnd
+- assertVisible: 'Hoje, .*'
+- assertNotVisible: 'Contatos'
+# Uma lista suspensa.
+- tapOn: 'Adicionar'
+- extendedWaitUntil:
+    visible: 'Audiência'
+    timeout: 60000
+- back
+- waitForAnimationToEnd
+- assertNotVisible: 'Audiência'
+# Uma folha.
+- tapOn: 'Filtrar.*'
+- extendedWaitUntil:
+    visible: 'Tipos de atividade'
+    timeout: 60000
+- back
+- waitForAnimationToEnd
+- assertNotVisible: 'Tipos de atividade'
+# Outra aba volta para a Agenda.
+- tapOn: 'Processos, aba.*'
+- extendedWaitUntil:
+    visible: '.*Carlos Pereira Dias x Bruno.*'
+    timeout: 60000
+- back
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 60000

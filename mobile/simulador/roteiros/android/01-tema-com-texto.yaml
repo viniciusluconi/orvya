@@ -1,0 +1,51 @@
+appId: net.orvya.ios
+name: Android, tema trocado com o app aberto
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+- tapOn: 'Adicionar'
+- tapOn: 'Tarefa'
+- extendedWaitUntil:
+    visible: 'Título da tarefa.*'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: observacoes
+    centerElement: true
+- tapOn:
+    id: observacoes
+- inputText: Levar duas vias assinadas.
+- waitForAnimationToEnd
+- takeScreenshot: a01-digitado-no-claro
+# A troca vem do aparelho, com o formulário aberto e o teclado na tela.
+- evalScript: ${http.get('http://localhost:8099/_tema?escuro')}
+- waitForAnimationToEnd
+- assertVisible:
+    id: observacoes
+    text: 'Levar duas vias assinadas.'
+- takeScreenshot: a02-o-mesmo-no-escuro
+- evalScript: ${http.get('http://localhost:8099/_tema?claro')}
+- waitForAnimationToEnd
+- assertVisible:
+    id: observacoes
+    text: 'Levar duas vias assinadas.'
+- takeScreenshot: a03-de-volta-no-claro
+# O voltar do sistema fecha primeiro o teclado e, com alterações, pergunta antes de sair.
+- hideKeyboard
+- back
+- extendedWaitUntil:
+    visible: 'Descartar alterações.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: a04-pergunta-antes-de-sair
+- tapOn: '(?i)Continuar editando'
+- assertVisible:
+    id: observacoes
+    text: 'Levar duas vias assinadas.'
+- back
+- tapOn: '(?i)Descartar alterações'
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 60000

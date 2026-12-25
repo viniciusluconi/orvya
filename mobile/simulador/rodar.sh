@@ -60,7 +60,7 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 run() {
   local report=$1
   shift
-  maestro --device "$id" test --env IPAD="$ipad" --format junit --output "$output/$report.xml" --test-output-dir "$output" \
+  maestro --device "$id" test --env IPAD="$ipad" --env ANDROID=nao --format junit --output "$output/$report.xml" --test-output-dir "$output" \
     --debug-output "$output/detalhes" "$@"
 }
 # Numa máquina lenta, o controle do simulador às vezes cai no meio, ou um toque se perde antes de chegar ao app. Só isso

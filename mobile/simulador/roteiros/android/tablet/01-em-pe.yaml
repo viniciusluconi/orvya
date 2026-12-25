@@ -1,0 +1,35 @@
+appId: net.orvya.ios
+name: Tablet em pé
+---
+- launchApp
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 80-tablet-agenda
+- tapOn: 'Semana'
+- waitForAnimationToEnd
+- takeScreenshot: 81-tablet-semana
+- tapOn: 'Mês'
+- waitForAnimationToEnd
+- takeScreenshot: 82-tablet-mes
+# A folha é um cartão no meio da tela.
+- tapOn: 'Filtrar.*'
+- extendedWaitUntil:
+    visible: 'Tipos de atividade'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 83-tablet-filtros
+- tapOn: 'Aplicar'
+- waitForAnimationToEnd
+- tapOn: 'Adicionar'
+- extendedWaitUntil:
+    visible: 'Tarefa'
+    timeout: 60000
+- tapOn: 'Tarefa'
+- extendedWaitUntil:
+    visible: 'Título da tarefa.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 84-tablet-nova-tarefa
