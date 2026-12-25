@@ -177,8 +177,11 @@ jobs:
   testflight:
     name: TestFlight (teste interno)
     needs: [verificacoes, simulador]
+    # Sem um Mac livre, o simulador acaba "cancelado", o que o GitHub não conta como falha: ele precisa ter passado, ou não ter
+    # sido pedido (numa tag ou à mão).
     if: >-
-      !failure() && !cancelled() && (
+      !cancelled() && needs.verificacoes.result == 'success'
+      && (needs.simulador.result == 'success' || needs.simulador.result == 'skipped') && (
         startsWith(github.ref, 'refs/tags/ios-v')
         || (github.event_name == 'workflow_dispatch' && inputs.testflight)
         || contains(github.event.pull_request.labels.*.name, 'ensaio-testflight')
