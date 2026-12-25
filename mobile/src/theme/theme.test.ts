@@ -7,6 +7,7 @@ import {
   iconStroke,
   layers,
   radius,
+  SETTINGS_LOOK,
   shadesOf,
   size,
   space,
@@ -35,12 +36,13 @@ test('no claro, as cores da identidade em uso no web', () => {
   expect(light(activityColors.DEADLINE)).toBe(colors.danger);
 });
 
-test('no claro, a tela, a página em blocos e o menu lateral são brancos; os campos, quase', () => {
+test('no claro, os blocos são brancos, e a tela e o menu têm o fundo dos Ajustes no iPhone e branco no Android', () => {
   expect(layers.white.map(light)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF']);
-  expect([colors.grouped, colors.sidebar].map(light)).toEqual(['#FFFFFF', '#FFFFFF']);
+  const page = SETTINGS_LOOK ? '#F2F2F7' : '#FFFFFF';
+  expect([colors.background, colors.grouped, colors.sidebar].map(light)).toEqual([page, page, page]);
   for (const gray of layers.fill) {
     expect(contrast(light(gray), '#FFFFFF')).toBeGreaterThan(1);
-    // O cinza dos Ajustes do iPhone, que era o fundo antes, tem 1,12.
+    // Mais claro que o fundo dos Ajustes, que tem 1,12.
     expect(contrast(light(gray), '#FFFFFF')).toBeLessThan(1.1);
   }
   expect(light(colors.action)).toBe('#000000');
@@ -111,8 +113,8 @@ test('o fundo de uma atividade é claro no claro, também o da audiência, que �
 });
 
 test('a mesma cor é sempre o mesmo valor, e a transparência vale para as duas versões', () => {
-  expect(themed('#FFFFFF', '#000000')).toBe(colors.background);
-  expect(shadesOf(alpha(colors.background, 0.5))).toEqual({
+  expect(themed('#FFFFFF', '#000000')).toBe(layers.white[0]);
+  expect(shadesOf(alpha(layers.white[0], 0.5))).toEqual({
     light: 'rgba(255, 255, 255, 0.5)',
     dark: 'rgba(0, 0, 0, 0.5)',
   });
@@ -123,7 +125,7 @@ test('a mesma cor é sempre o mesmo valor, e a transparência vale para as duas 
 });
 
 test('botões de 40, toque de 44 e cantos redondos, como no iOS', () => {
-  expect(radius).toEqual({ badge: 6, control: 12, card: 22, sheet: 34, pill: 999 });
+  expect(radius).toEqual({ badge: 6, control: 12, card: SETTINGS_LOOK ? 26 : 22, sheet: 34, pill: 999 });
   expect(size).toMatchObject({ small: 32, control: 40, touch: 44, large: 50 });
   expect(space).toEqual({ xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 });
 });

@@ -13,7 +13,18 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { alpha, colors, column, gradient, size, space, useLayout, useWindowControls } from '@/theme';
+import {
+  alpha,
+  colors,
+  column,
+  gradient,
+  radius,
+  SETTINGS_LOOK,
+  size,
+  space,
+  useLayout,
+  useWindowControls,
+} from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
@@ -109,7 +120,7 @@ export function StatusBarCover() {
 
 export interface ScrollScreenProps {
   children: ReactNode;
-  /** Tela em blocos, que uma sombra leve destaca do fundo branco. Dentro de uma `Page`, vale o fundo dela. */
+  /** Tela em blocos. Dentro de uma `Page`, vale o fundo dela. */
   grouped?: boolean;
   /** Recarrega os dados ao puxar a tela. */
   onRefresh?: () => Promise<unknown>;
@@ -187,19 +198,25 @@ export function Footer({ children, style }: { children: ReactNode; style?: Style
   );
 }
 
-/** Linha de uma lista. Numa tela em blocos, cada linha é um bloco; nas outras, vai de ponta a ponta. */
-function Cell({ last, children }: { last: boolean; children: ReactNode }) {
+/**
+ * Linha de uma lista. Numa tela em blocos, as do iPhone formam um bloco só, com os cantos na primeira e na última, e cada uma
+ * do Android é um bloco; nas outras telas, vai de ponta a ponta.
+ */
+function Cell({ first, last, children }: { first: boolean; last: boolean; children: ReactNode }) {
   const grouped = useGrouped();
   const lift = useBlockLift();
   const row = (
-    <LastRow value={last || grouped}>
+    <LastRow value={last || (grouped && !SETTINGS_LOOK)}>
       <DrawnGlass>{children}</DrawnGlass>
     </LastRow>
   );
   const backgroundColor = useFill();
   if (!grouped) return row;
+  const shape = SETTINGS_LOOK
+    ? [styles.joined, first && styles.joinedFirst, last && styles.joinedLast]
+    : [styles.cell, lift];
   return (
-    <View style={[styles.cell, lift, { backgroundColor }]}>
+    <View style={[shape, { backgroundColor }]}>
       <InBlock>{row}</InBlock>
     </View>
   );
@@ -263,7 +280,9 @@ export function PagedList<T extends { id: string }>({
         blocks ? (
           <DrawnGlass>{renderItem(item, index)}</DrawnGlass>
         ) : (
-          <Cell last={index === items.length - 1}>{renderItem(item, index)}</Cell>
+          <Cell first={index === 0} last={index === items.length - 1}>
+            {renderItem(item, index)}
+          </Cell>
         )
       }
       style={styles.fill}
@@ -359,7 +378,9 @@ export function GroupedList<T extends { id: string }>({
       sections={sections}
       keyExtractor={(item) => item.id}
       renderItem={({ item, index, section }) => (
-        <Cell last={index === section.data.length - 1}>{renderItem(item, section as ListSection<T>)}</Cell>
+        <Cell first={index === 0} last={index === section.data.length - 1}>
+          {renderItem(item, section as ListSection<T>)}
+        </Cell>
       )}
       renderSectionHeader={({ section }) => (
         <DrawnGlass>
@@ -447,6 +468,9 @@ const styles = StyleSheet.create({
     marginHorizontal: space.lg,
     marginBottom: space.md,
   },
+  joined: { marginHorizontal: space.lg, overflow: 'hidden', borderCurve: 'continuous' },
+  joinedFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  joinedLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   blockInset: { marginHorizontal: space.lg },
   footerBar: { paddingHorizontal: space.lg, paddingTop: space.md },
   // No iPad, os botões acompanham a largura do conteúdo.

@@ -53,7 +53,7 @@ test('no claro, o bloco é branco, e o que fica dentro dele alterna com o cinza;
   });
 });
 
-test('na página em blocos, o bloco e o campo têm a sombra que os separa do branco; dentro de um bloco, não', async () => {
+test('no iPhone, nenhum bloco nem campo tem sombra: o fundo dos Ajustes já os separa', async () => {
   await render(
     <Page grouped>
       <Block testID="bloco">
@@ -65,9 +65,9 @@ test('na página em blocos, o bloco e o campo têm a sombra que os separa do bra
   );
   const lifted = (node: { props: { style?: StyleProp<ViewStyle> } } | null) =>
     !!StyleSheet.flatten(node?.props.style)?.boxShadow;
-  expect(lifted(screen.getByTestId('bloco'))).toBe(true);
+  expect(lifted(screen.getByTestId('bloco'))).toBe(false);
   expect(lifted(screen.getByTestId('dentro'))).toBe(false);
-  expect(lifted(screen.getByLabelText('Fora').parent)).toBe(true);
+  expect(lifted(screen.getByLabelText('Fora').parent)).toBe(false);
   expect(lifted(screen.getByLabelText('Dentro').parent)).toBe(false);
 });
 
@@ -80,12 +80,12 @@ test('a folha do iPhone começa um degrau à frente da tela', async () => {
     </RaisedScreen>,
   );
   expect(at('folha')).toMatchObject({
-    backdrop: shadesOf(layers.white[1]),
-    fill: shadesOf(layers.fill[2]),
+    backdrop: shadesOf(layers.page[1]),
+    fill: shadesOf(layers.white[2]),
   });
 });
 
-test('no vidro, o fundo é o dele; no menu lateral, o branco dele, um degrau mais claro no escuro', async () => {
+test('no vidro, o fundo é o dele, e os campos são brancos; no menu lateral, o fundo da tela, um degrau mais claro no escuro', async () => {
   await render(
     <>
       <OnSheet>
@@ -96,6 +96,6 @@ test('no vidro, o fundo é o dele; no menu lateral, o branco dele, um degrau mai
       </OnSidebar>
     </>,
   );
-  expect(at('vidro')).toMatchObject({ backdrop: { light: 'transparent' }, fill: shadesOf(colors.neutral) });
+  expect(at('vidro')).toMatchObject({ backdrop: { light: 'transparent' }, fill: shadesOf(layers.white[2]) });
   expect(at('menu').backdrop).toEqual(shadesOf(colors.sidebar));
 });

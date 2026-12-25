@@ -5,25 +5,29 @@ As regras que mantêm as telas com a mesma cara. Os valores estão em `src/theme
 
 ## Fundo e blocos
 
-| Tela                                                                                                  | No claro           | No escuro            |
-| ----------------------------------------------------------------------------------------------------- | ------------------ | -------------------- |
-| Listas, formulários, entrada e conversa do Assistente                                                 | Branco             | Preto                |
-| Em blocos: Processos, o registro aberto, Publicações, Financeiro, Cobranças, Painéis, Perfil, Ajustes | Branco (`grouped`) | Preto                |
-| Menu lateral                                                                                          | Branco             | Um degrau mais claro |
-| Folhas (`Sheet`)                                                                                      | Vidro branco       | Vidro grafite        |
+No iPhone e no iPad, o app inteiro tem a cara dos Ajustes do iOS e fica sempre no claro, mesmo com o aparelho no escuro
+(`userInterfaceStyle` em `app.config.ts`). O Android acompanha o tema do aparelho e tem as páginas brancas. A diferença está em
+`src/theme/look.ts` e `look.android.ts`.
 
-No claro, toda página é branca, e o menu lateral também. Quem separa um bloco da página é uma sombra leve (`blockLift`). Com o
-menu aberto, a página atrás dele escurece (`dim`); fixo ao lado da tela, o que separa os dois é uma linha fina.
+| Parte                     | iPhone e iPad                           | Android, no claro            | Android, no escuro   |
+| ------------------------- | --------------------------------------- | ---------------------------- | -------------------- |
+| Fundo de toda tela e menu | `#F2F2F7`, o dos Ajustes                | Branco                       | Preto                |
+| Blocos e campos           | Branco puro, sem sombra nem contorno    | Brancos, com uma sombra leve | Um degrau mais claro |
+| Listas em blocos          | As linhas juntas num bloco só           | Um bloco por item            | Um bloco por item    |
+| Botão dentro de um bloco  | Cinza liso, sem vidro                   | Pílula branca com sombra     | Pílula grafite       |
+| Folhas (`Sheet`)          | O fundo dos Ajustes, com campos brancos | Vidro branco                 | Vidro grafite        |
+
+Com o menu aberto, a página atrás dele escurece (`dim`); fixo ao lado da tela, o que separa os dois é uma linha fina.
 
 - A tela em blocos usa `ScrollScreen grouped` ou, com abas e listas dentro, `<Page grouped>` em volta de tudo. As duas também
   pintam a barra do iPhone.
-- Bloco é `Block`, `Card` (com título) ou `MenuGroup` (linhas). Não tem contorno: é branco com sombra na página em blocos
-  e cinza sozinho numa tela sem blocos, e dentro de outro bloco se inverte. No escuro, cada camada é um degrau mais clara que a de trás.
+- Bloco é `Block`, `Card` (com título) ou `MenuGroup` (linhas). Não tem contorno: é branco na página em blocos
+  e cinza sozinho numa tela sem blocos (no iPhone, toda tela é em blocos), e dentro de outro bloco se inverte. No escuro, cada camada é um degrau mais clara que a de trás.
 - Quem sabe a camada são `Page`, `Block` e `Sheet`: `useBackdrop()` dá a cor do que está atrás, para uma barra ou linha se
   confundir com ela, e `useFill()`, a de um campo. Não pinte um fundo com `colors.background` fora do começo de uma tela.
 - Financeiro e Cobranças vão direto à lista, sem cartões de valores no alto.
-- As listas (`PagedList`, `GroupedList`) fazem de cada item um bloco numa tela em blocos, com um espaço entre eles. Se o
-  próprio item já é um `Block`, use `blocks`.
+- As listas (`PagedList`, `GroupedList`) montam os blocos sozinhas numa tela em blocos: um só no iPhone, um por item no
+  Android. Se o próprio item já é um `Block`, use `blocks`.
 - Entre itens, uma linha fina, bem clara e recuada (`colors.border`, e nenhuma outra cor). `Row` e `MenuRow` já têm a delas; em
   outras linhas, `RowLine` ou `Divider`. O último item não tem linha.
 - O nome que abre um registro, numa lista, é azul (`RowTitle`). Nas listas de valores ele é preto: ali a cor diz se o dinheiro
@@ -31,7 +35,7 @@ menu aberto, a página atrás dele escurece (`dim`); fixo ao lado da tela, o que
 
 ## Tema claro e escuro
 
-- O app acompanha o tema do aparelho. Cada cor de `colors` já tem as duas versões, e quem troca é o sistema: num estilo, use a cor
+- No Android, o app acompanha o tema do aparelho; no iPhone e no iPad, fica no claro. Cada cor de `colors` já tem as duas versões, e quem troca é o sistema: num estilo, use a cor
   e pronto.
 - Preenchimento e texto são papéis diferentes. O preenchimento é igual nos dois temas, com branco em cima; o texto e o ícone
   clareiam no escuro:

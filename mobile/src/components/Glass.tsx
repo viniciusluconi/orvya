@@ -15,6 +15,7 @@ import {
   glassShadow,
   hairline,
   pillShadow,
+  SETTINGS_LOOK,
   size,
   useScheme,
   useShade,
@@ -23,6 +24,7 @@ import {
 import { Blur } from './Blur';
 import { Menu, type MenuContent } from './Menu';
 import { PressScale } from './PressScale';
+import { useOnBlock } from './Surface';
 
 /** O vidro de verdade existe do iOS 26 em diante. Antes dele, um desenho com brilho e sombra faz o papel. */
 export const LIQUID_GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
@@ -150,14 +152,17 @@ export function GlassPressable({
   const onGlass = useOnGlass();
   const shade = useShade();
   const drawn = use(Drawn);
+  const flat = useOnBlock() && !onGlass;
   const shape = { minHeight: height, borderRadius: height / 2 };
   const slop = Math.max(0, (size.touch - height) / 2);
-  const real = LIQUID_GLASS && !drawn && !onGlass;
+  // O vidro do iOS é do que flutua: dentro de um bloco, o botão é liso.
+  const real = LIQUID_GLASS && !drawn && !onGlass && !flat;
   const look = [
     shape,
     styles.content,
     // Em cima de um vidro, o botão branco é só o ícone; o colorido continua colorido.
     (!onGlass || tone !== 'plain') && styles[tone],
+    flat && tone === 'plain' && styles.flat,
     !onGlass && selected && styles.selected,
     contentStyle,
     disabled && styles.disabled,
@@ -202,7 +207,9 @@ export function GlassPressable({
       hitSlop={slop}
       disabled={disabled}
       style={[look, style]}
-      pressedStyle={onGlass && tone === 'plain' ? { backgroundColor: colors.neutralPressed } : PRESSED[tone]}
+      pressedStyle={
+        (onGlass || flat) && tone === 'plain' ? { backgroundColor: colors.neutralPressed } : PRESSED[tone]
+      }
     >
       {children}
     </PressScale>
@@ -213,16 +220,19 @@ export function GlassPressable({
 const tintOf = (color: Color, tone: GlassTone, disabled?: boolean | null) =>
   disabled && tone !== 'plain' ? alpha(color, 0.45) : color;
 
-/** Vidro colorido desenhado: brilho na borda de cima e uma sombra na mesma cor. */
-export const gloss = (color: Color): ViewStyle => ({
-  borderWidth: hairline,
-  borderColor: alpha(color, 0.5),
-  backgroundColor: color,
-  boxShadow: [
-    { inset: true, offsetX: 0, offsetY: 1, blurRadius: 1, color: alpha(colors.inverse, 0.35) },
-    { offsetX: 0, offsetY: 3, blurRadius: 10, color: alpha(color, 0.2) },
-  ],
-});
+/** Botão colorido desenhado: liso no iPhone, como os do sistema; no Android, com brilho na borda e uma sombra na mesma cor. */
+export const gloss = (color: Color): ViewStyle =>
+  SETTINGS_LOOK
+    ? { backgroundColor: color }
+    : {
+        borderWidth: hairline,
+        borderColor: alpha(color, 0.5),
+        backgroundColor: color,
+        boxShadow: [
+          { inset: true, offsetX: 0, offsetY: 1, blurRadius: 1, color: alpha(colors.inverse, 0.35) },
+          { offsetX: 0, offsetY: 3, blurRadius: 10, color: alpha(color, 0.2) },
+        ],
+      };
 
 const styles = StyleSheet.create({
   surface: { borderWidth: hairline, borderColor: colors.glassEdge, ...glassShadow },
@@ -237,6 +247,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pill,
     ...pillShadow,
   },
+  flat: { borderWidth: 0, backgroundColor: colors.neutral },
   primary: gloss(colors.primary),
   danger: gloss(colors.danger),
   selected: { backgroundColor: colors.primary100 },

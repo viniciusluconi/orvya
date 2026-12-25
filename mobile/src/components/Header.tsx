@@ -56,7 +56,7 @@ export const useHeaderLeft = () => (use(AreaScreen) ? noBack : stackHeaderOption
 
 /** Formulário longo: folha nativa do iPhone, que fecha arrastando para baixo, sem botão na barra. */
 export const modalOptions = {
-  ...barOf(layers.white[1]),
+  ...barOf(layers.page[1]),
   presentation: 'modal',
   headerLeft: noBack,
   ...nativeModal,
