@@ -6,7 +6,7 @@ import { fade, mix, shadesOf, themed, type Color, type Scheme } from './themed';
 
 export { gradient } from './gradient';
 export { SchemeProvider, useScheme, useShade } from './scheme';
-export { useLayout } from './useLayout';
+export { useLayout, useWindowControls } from './useLayout';
 export { alpha, eachShade, shadesOf, type Color } from './themed';
 
 /**

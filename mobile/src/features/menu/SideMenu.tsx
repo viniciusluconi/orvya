@@ -21,7 +21,7 @@ import { useAuth, useMe, usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
 import { chooseTab } from '@/lib/navigation';
-import { colors, fonts, radius, size, space } from '@/theme';
+import { colors, fonts, radius, size, space, useWindowControls } from '@/theme';
 import { useTabs, type Tab } from './useTabs';
 
 interface Entry {
@@ -61,6 +61,7 @@ export const MENU_AREAS = [
  */
 export function SideMenu({ docked }: { docked?: boolean }) {
   const insets = useSafeAreaInsets();
+  const controls = useWindowControls();
   const drawer = useSideDrawer();
   const me = useMe();
   const perms = usePerms();
@@ -125,7 +126,7 @@ export function SideMenu({ docked }: { docked?: boolean }) {
 
   return (
     <View style={[styles.fill, { paddingTop: insets.top + space.sm }]}>
-      <View style={styles.brand}>
+      <View style={[styles.brand, !!controls && { paddingLeft: controls }]}>
         <Logo width={92} />
       </View>
       <ScrollView

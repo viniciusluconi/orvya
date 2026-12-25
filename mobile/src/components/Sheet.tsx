@@ -126,7 +126,7 @@ export function Sheet({
       statusBarTranslucent
       animationType="none"
       onRequestClose={close}
-      supportedOrientations={['portrait', 'landscape']}
+      supportedOrientations={['portrait', 'portrait-upside-down', 'landscape']}
     >
       <GestureHandlerRootView style={styles.fill}>
         <KeyboardProvider>

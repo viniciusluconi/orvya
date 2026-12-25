@@ -13,7 +13,7 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { alpha, colors, column, gradient, radius, size, space } from '@/theme';
+import { alpha, colors, column, gradient, radius, size, space, useLayout, useWindowControls } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
@@ -40,11 +40,13 @@ export function TabHeader({
   const insets = useSafeAreaInsets();
   const drawer = useSideDrawer();
   const backdrop = useBackdrop();
+  const controls = useWindowControls();
+  const { docked } = useLayout();
   return (
     <View style={[styles.header, { paddingTop: insets.top + space.xs, backgroundColor: backdrop }]}>
       {/* Antes dos botões, para não apagar a sombra do vidro deles. */}
       <Fade edge="bottom" height={space.md} />
-      <View style={styles.headerRow}>
+      <View style={[styles.headerRow, !docked && !!controls && { paddingLeft: controls }]}>
         {drawer && !leading && (
           <Glass interactive style={styles.headerMenu}>
             <IconButton icon="menu" label="Abrir o menu" onPress={drawer.open} />
