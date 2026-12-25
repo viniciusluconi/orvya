@@ -94,7 +94,7 @@ export function MovementRow({
       icon: 'copy',
       onPress: () => {
         void Clipboard.setStringAsync(text);
-        toast.success('Texto copiado.');
+        toast.copied('Texto copiado.');
       },
     },
     {

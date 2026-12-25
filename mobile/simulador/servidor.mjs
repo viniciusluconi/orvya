@@ -156,15 +156,8 @@ http
       return adb([`cmd uimode night ${url.search === '?escuro' ? 'yes' : 'no'}`], () =>
         setTimeout(() => reply(204), 5000),
       );
-    // Fotos de segundo em segundo, sem esperar a tela parar: o aviso rápido some antes disso.
-    if (path === '/_fotos') {
-      for (let second = 1; second <= 8; second++)
-        setTimeout(
-          () => adb([`screencap -p /sdcard/aviso-rapido-${second}.png`], () => undefined),
-          second * 1000,
-        );
-      return reply(204);
-    }
+    // Encerra o app que está em segundo plano, como o sistema faz quando falta memória.
+    if (path === '/_encerrar') return adb(['am kill net.orvya.android.teste'], () => reply(204));
     if (path === '/_girar')
       return adb([`settings put system user_rotation ${url.search.slice(1)}`], () => reply(204));
     if (path === '/auth/csrf')

@@ -48,7 +48,7 @@ export function CalendarSheet({ open, onClose }: { open: boolean; onClose: () =>
   };
   const copy = async (address: string) => {
     await Clipboard.setStringAsync(address);
-    toast.success('Link copiado.');
+    toast.copied('Link copiado.');
   };
 
   return (

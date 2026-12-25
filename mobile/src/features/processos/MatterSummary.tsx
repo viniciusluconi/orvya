@@ -38,7 +38,7 @@ export function MatterSummary({ matter, menus }: { matter: MatterDetail; menus: 
             small
             onPress={() => {
               void Clipboard.setStringAsync(cnjFormatted);
-              toast.success('Número CNJ copiado.');
+              toast.copied('Número CNJ copiado.');
             }}
           />
           {!!tribunalUrl && (

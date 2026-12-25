@@ -19,6 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
+import { COPY_SHOWN_BY_SYSTEM } from '@/lib/device';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { colors, radius, space, type Color } from '@/theme';
@@ -54,6 +55,8 @@ const LOOK: Record<Exclude<Tone, 'loading'>, { icon: IconName; color: Color; dur
 
 export interface Toasts {
   success: (title: string, options?: ToastOptions) => number;
+  /** Algo foi copiado. Onde o próprio sistema já mostra o que foi, o app não repete: um aviso cobriria o outro. */
+  copied: (title: string) => void;
   info: (title: string, options?: ToastOptions) => number;
   warning: (title: string, options?: ToastOptions) => number;
   /** Texto pronto ou qualquer erro, já traduzido para a pessoa. */
@@ -114,6 +117,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
     return {
       success: (title, options) => show('success', title, options),
+      copied: (title) => {
+        if (COPY_SHOWN_BY_SYSTEM) haptics.success();
+        else show('success', title);
+      },
       info: (title, options) => show('info', title, options),
       warning: (title, options) => show('warning', title, options),
       loading: (title, options) => show('loading', title, options),

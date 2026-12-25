@@ -97,8 +97,15 @@ grep -rl 'appId: net.orvya.ios' "$flows" | xargs sed -i "s/appId: net.orvya.ios/
 # O menu lateral se puxa um pouco depois da borda, que é do gesto de voltar do sistema.
 sed -i 's/start: 0%, 50%/start: 12%, 50%/' "$flows/08-contatos.yaml"
 
-# O aviso rápido some em quatro segundos, e o Maestro esperaria a tela parar antes de olhar.
-sed -i "s/^- tapOn: 'Copiar número CNJ'/- evalScript: \${http.get('http:\/\/localhost:8099\/_fotos')}\n- tapOn:\n    text: 'Copiar número CNJ'\n    waitToSettleTimeoutMs: 300/" "$flows/07-processos.yaml"
+# Do Android 13 em diante, quem avisa o que foi copiado é o sistema, e não o app.
+node -e '
+  const fs = require("node:fs");
+  const file = process.argv[1];
+  const flow = fs.readFileSync(file, "utf8");
+  const next = flow.replace(/- extendedWaitUntil:\n    visible: .Número CNJ copiado.*\n    timeout: \d+\n/, "");
+  if (next === flow) throw new Error("O roteiro de Processos mudou: ajuste rodar-android.sh.");
+  fs.writeFileSync(file, next);
+' "$flows/07-processos.yaml"
 # No Android 8 não há pergunta: os avisos já vêm permitidos.
 if [ "$kind" = pequeno ]; then rm "$flows/android/04-aviso.yaml"; fi
 # A permissão e a barra de notificações são outras: o do Android é android/04-aviso.yaml.
@@ -122,9 +129,6 @@ if [ "$kind" = tablet ]; then
   run tablet "$flows/android/tablet" || failed=1
 else
   if [ "$kind" = celular ]; then run resultado "$flows" || failed=1; fi
-  for photo in $("$adb" shell 'ls /sdcard/aviso-rapido-*.png' 2> /dev/null | tr -d '\r'); do
-    "$adb" pull "$photo" "$output" > /dev/null || true
-  done
   run android "$flows/android" || failed=1
 fi
 if [ "$kind" = tablet ]; then

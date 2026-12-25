@@ -17,7 +17,7 @@ export function useCopy() {
       toast.error('Não foi possível copiar.');
       return false;
     }
-    if (message) toast.success(message);
+    if (message) toast.copied(message);
     else haptics.success();
     return true;
   };

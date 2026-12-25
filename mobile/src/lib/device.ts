@@ -23,5 +23,8 @@ export const DRAWER_EDGE = android ? 72 : 24;
 /** A letra do Android (a Inter) é um pouco mais larga: vale para as colunas de largura fixa. */
 export const LETTER_WIDTH = android ? 1.08 : 1;
 
+/** Do Android 13 em diante, o sistema mostra embaixo da tela o que foi copiado. */
+export const COPY_SHOWN_BY_SYSTEM = android && Number(Platform.Version) >= 33;
+
 /** Sistema do aparelho, para o suporte e a lista de acessos. */
 export const SYSTEM = android ? 'Android' : 'iOS';

@@ -10,9 +10,8 @@
 name: App Android
 
 on:
-  push:
-    branches: [claude/app-android]
-    paths: &caminhos
+  pull_request:
+    paths:
       - 'mobile/**'
       - 'frontend/packages/shared/**'
       - 'frontend/packages/tokens/**'

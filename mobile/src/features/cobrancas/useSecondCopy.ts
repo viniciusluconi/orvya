@@ -16,7 +16,7 @@ export function useSecondCopy(accountId: string) {
     copy: async (text: string, done: string) => {
       try {
         await Clipboard.setStringAsync(text);
-        toast.success(done);
+        toast.copied(done);
       } catch {
         toast.error('Não foi possível copiar. Tente de novo.');
       }
