@@ -4,7 +4,7 @@ import { Button, ButtonRow } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { THIS_DEVICE } from '@/lib/device';
+import { SETTINGS, THIS_DEVICE } from '@/lib/device';
 import { storage } from '@/lib/storage';
 import { colors, space } from '@/theme';
 import { usePushPermission } from './push';
@@ -22,8 +22,8 @@ const TEXTS = {
   },
   denied: {
     title: `As notificações estão desligadas no ${THIS_DEVICE}.`,
-    text: 'Ligue nos Ajustes para ser avisado de prazos e andamentos com o app fechado.',
-    action: 'Abrir Ajustes',
+    text: `Ligue ${SETTINGS.inside} para ser avisado de prazos e andamentos com o app fechado.`,
+    action: SETTINGS.open,
   },
 } as const;
 

@@ -12,6 +12,7 @@ import { isOffline } from '@/lib/errors';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
 import { useCursorList, useRefetchOnFocus, type CursorPage } from '@/lib/lists';
+import { useBackClose } from '@/lib/useBackClose';
 import { destinationOf, type Destination } from './access';
 import { AlertSheet } from './AlertSheet';
 import {
@@ -59,6 +60,7 @@ export function NotificationsScreen() {
   const selection = useAlertSelection({ rows: marks.items, total, hasMore: query.hasNextPage, filter });
   const unread = unreadOf(tab, counts);
   const headerLeft = useHeaderLeft();
+  useBackClose(selection.active, selection.stop);
 
   useRefetchOnFocus(query);
 

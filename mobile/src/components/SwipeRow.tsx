@@ -5,6 +5,7 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { DRAWER_EDGE } from '@/lib/device';
 import { haptics } from '@/lib/haptics';
 import { colors, space, type Color } from '@/theme';
 import { gloss } from './Glass';
@@ -47,8 +48,8 @@ export function SwipeRow({
       ref={row}
       friction={1.5}
       overshootFriction={8}
-      // A borda da tela fica para o gesto de voltar do iPhone.
-      hitSlop={{ left: -24 }}
+      // A borda da tela fica para o gesto de voltar e para o menu lateral.
+      hitSlop={{ left: -DRAWER_EDGE }}
       enabled={enabled && leading.length + trailing.length > 0}
       renderLeftActions={panelOf(leading)}
       renderRightActions={panelOf(trailing)}

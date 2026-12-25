@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
   LinearTransition,
@@ -18,7 +18,6 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth } from '@/lib/auth';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
@@ -27,6 +26,7 @@ import { Button, IconButton } from './Button';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
+import { ToastLayer } from './ToastLayer';
 
 type Tone = 'success' | 'info' | 'warning' | 'error' | 'loading';
 
@@ -139,23 +139,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {/* Com o app bloqueado, o aviso novo ficaria por cima do bloqueio, com o texto e os botões à mostra. */}
       {items.length > 0 && !locked && (
-        <Overlay>
+        <ToastLayer>
           <ToastList items={items} raised={raised?.height ?? 0} onDismiss={dismiss} />
-        </Overlay>
+        </ToastLayer>
       )}
     </ToastContext.Provider>
-  );
-}
-
-/**
- * No iPhone, a camada de janela inteira fica acima das folhas nativas. Ela não prende o VoiceOver: o aviso é lido, e a tela
- * de baixo continua ao alcance.
- */
-function Overlay({ children }: { children: ReactNode }) {
-  return Platform.OS === 'ios' ? (
-    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>{children}</FullWindowOverlay>
-  ) : (
-    children
   );
 }
 

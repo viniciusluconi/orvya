@@ -3,6 +3,7 @@ import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
 import { API_URL } from './config';
+import { SYSTEM } from './device';
 import { ApiError, apiErrorFrom, NetworkError, StaleSessionError } from './errors';
 import { session } from './session';
 import { cookieHeader, send, type TransportResponse } from './transport';
@@ -25,9 +26,9 @@ const uploadTimeout = (bytes: number) => Math.max(180_000, bytes / 40);
 const VERSION = Application.nativeApplicationVersion ?? '0';
 const IDENTITY = {
   /** Nome do aparelho na lista de acessos do perfil. */
-  'User-Agent': `Orvya/${VERSION} (${Device.modelName ?? 'iPhone'}; iOS ${Device.osVersion ?? ''})`,
+  'User-Agent': `Orvya/${VERSION} (${Device.modelName ?? (SYSTEM === 'iOS' ? 'iPhone' : SYSTEM)}; ${SYSTEM} ${Device.osVersion ?? ''})`,
   /** Diz ao servidor que o pedido é deste app: a sessão guardada no aparelho não termina de um dia para o outro. */
-  'X-Orvya-App': `ios/${VERSION}`,
+  'X-Orvya-App': `${SYSTEM.toLowerCase()}/${VERSION}`,
 };
 
 let onUnauthenticated: (() => void) | null = null;

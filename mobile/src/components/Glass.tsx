@@ -1,4 +1,3 @@
-import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { createContext, use, type ReactNode } from 'react';
 import {
@@ -21,6 +20,7 @@ import {
   useShade,
   type Color,
 } from '@/theme';
+import { Blur } from './Blur';
 import { Menu, type MenuContent } from './Menu';
 import { PressScale } from './PressScale';
 
@@ -69,13 +69,13 @@ export function Glass({
   const { borderRadius, borderCurve } = StyleSheet.flatten(style) ?? {};
   return (
     <View {...props} style={[styles.surface, inline && pillShadow, style]}>
-      <BlurView
+      <Blur
         intensity={80}
         tint={tint}
         style={[StyleSheet.absoluteFill, styles.blur, { borderRadius, borderCurve }]}
       >
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.glass }]} />
-      </BlurView>
+      </Blur>
       <SystemGlass>{children}</SystemGlass>
     </View>
   );
@@ -98,9 +98,9 @@ export function GlassBackdrop({ style }: { style?: StyleProp<ViewStyle> }) {
     );
   }
   return (
-    <BlurView intensity={90} tint={tint} style={[look, styles.blur]}>
+    <Blur intensity={90} tint={tint} style={[look, styles.blur]}>
       <View style={[StyleSheet.absoluteFill, styles.veil]} />
-    </BlurView>
+    </Blur>
   );
 }
 

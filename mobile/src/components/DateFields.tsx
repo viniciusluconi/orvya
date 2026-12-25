@@ -28,6 +28,7 @@ import { MonthCalendar, MonthPicker, useToday } from './Calendar';
 import { Field, FieldFrame, type FieldProps } from './Field';
 import { Icon, type IconName } from './Icon';
 import { Sheet } from './Sheet';
+import { openSystemClock } from './systemClock';
 import { Text } from './Text';
 
 type FieldBase = Omit<FieldProps, 'children'> & {
@@ -237,7 +238,7 @@ export interface TimeFieldProps extends FieldBase {
   startAt?: string;
 }
 
-/** Horário escolhido na roda do iPhone. Só vale depois de "Aplicar". */
+/** Horário escolhido na roda do iPhone, que só vale depois de "Aplicar", ou no relógio do Android. */
 export function TimeField({
   value,
   onChange,
@@ -268,6 +269,14 @@ export function TimeField({
         onPress={() => {
           Keyboard.dismiss();
           const start = selected ?? (startAt && isClockTime(startAt) ? startAt : nextFullHour());
+          if (openSystemClock) {
+            openSystemClock({
+              value: toWheel(start),
+              zone: WHEEL_ZONE,
+              onChoose: (at) => choose(fromWheel(at)),
+            });
+            return;
+          }
           setDraft(start);
           setInterval(Number(start.slice(3)) % minuteInterval ? 1 : minuteInterval);
           setOpen(true);

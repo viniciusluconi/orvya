@@ -19,6 +19,7 @@ import { motion } from '@/theme/motion';
 import { GlassBackdrop } from './Glass';
 import { OnSheet } from './Surface';
 import { Text } from './Text';
+import { SheetToasts } from './ToastLayer';
 
 export interface SheetProps {
   open: boolean;
@@ -166,6 +167,7 @@ export function Sheet({
               {footer && <View style={styles.footer}>{footer}</View>}
             </SheetSurface>
           </KeyboardAvoidingView>
+          <SheetToasts />
         </KeyboardProvider>
       </GestureHandlerRootView>
     </Modal>

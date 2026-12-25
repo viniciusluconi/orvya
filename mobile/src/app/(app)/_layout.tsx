@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AreaScreen, backOptions, HeaderButton, modalOptions, stackHeaderOptions } from '@/components/Header';
 import { DockedMenu } from '@/components/SideDrawer';
-import { RaisedScreen } from '@/components/Surface';
+import { SheetFrame } from '@/components/SheetFrame';
 import { MENU_AREAS, SideMenu } from '@/features/menu/SideMenu';
 import { AppBackground } from '@/features/notificacoes/AppBackground';
 import { useMe } from '@/lib/auth';
@@ -55,12 +55,9 @@ export default function AppLayout() {
               ...(isSheet(route.name) && modalOptions),
               ...(isFullScreen(route.name) && { presentation: 'fullScreenModal' }),
             })}
-            screenLayout={({ route, children }) =>
+            screenLayout={({ route, options, children }) =>
               isSheet(route.name) ? (
-                // A folha não tem botão de fechar: quem usa o VoiceOver sai com o gesto dele, os dois dedos em Z.
-                <View testID="folha" style={styles.fill} onAccessibilityEscape={goBack}>
-                  <RaisedScreen>{children}</RaisedScreen>
-                </View>
+                <SheetFrame options={options}>{children}</SheetFrame>
               ) : (
                 <Area route={route}>
                   {!isModal(route.name) && <CloseAboveModal route={route.key} />}

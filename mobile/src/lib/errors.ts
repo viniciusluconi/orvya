@@ -35,6 +35,9 @@ export class NetworkError extends Error {
   }
 }
 
+/** Falha do lado do Google ou da Apple, antes de chegar ao servidor do Orvya. */
+export class ProviderError extends Error {}
+
 /** Resposta de antes de uma troca de escritório ou de conta: quem pediu não existe mais, e nada deve ser mostrado. */
 export class StaleSessionError extends Error {
   constructor() {
