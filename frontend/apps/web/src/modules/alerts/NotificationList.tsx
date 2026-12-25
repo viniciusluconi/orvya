@@ -69,10 +69,13 @@ function byDay(rows: AlertRow[]): { day: AlertDay; rows: AlertRow[] }[] {
 export function NotificationDays({
   rows,
   stickyTop = 'top-0',
+  labelClassName,
   children,
 }: {
   rows: AlertRow[];
   stickyTop?: string;
+  /** Aparência do rótulo do grupo: no painel do sino, a faixa cinza. */
+  labelClassName?: string;
   children: (alert: AlertRow) => ReactNode;
 }) {
   const groups = useMemo(() => byDay(rows), [rows]);
@@ -86,6 +89,7 @@ export function NotificationDays({
             className={cn(
               'sticky z-[2] border-b border-border bg-background px-4 py-1.5 text-xs text-muted-foreground',
               stickyTop,
+              labelClassName,
             )}
           >
             {ALERT_DAY_LABEL[group.day]}
@@ -100,7 +104,7 @@ export function NotificationDays({
 }
 
 /**
- * Uma notificação, igual no painel do sino e na página Notificações. A linha inteira abre a notificação; à direita, a
+ * Uma notificação da página Notificações (o painel do sino tem o próprio cartão). A linha inteira abre a notificação; à direita, a
  * bolinha (azul enquanto não lida, só o contorno ao passar o mouse depois de lida) troca entre lida e não lida, e o
  * ponto de exclamação, vermelho nas importantes e visível no hover nas demais, guarda em Importantes. A categoria fica
  * no ícone e no texto para leitores de tela; a data e a hora exatas, na dica da hora. Na página, a caixa de seleção

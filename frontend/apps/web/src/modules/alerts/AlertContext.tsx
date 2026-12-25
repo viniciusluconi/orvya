@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useMe } from '@/lib/auth';
 import { alertContextLabel } from './alertPresentation';
@@ -8,10 +9,13 @@ import type { AlertRow } from './types';
 export function AlertContext({
   alert,
   className,
+  shown,
   as: Element = 'span',
 }: {
   alert: AlertRow;
   className?: string;
+  /** O que o cartão já mostra (o título e a mensagem): a parte do vínculo que está ali não se repete. */
+  shown?: string;
   as?: 'span' | 'p';
 }) {
   const me = useMe();
@@ -36,5 +40,20 @@ export function AlertContext({
   });
   // Falta de acesso/exclusão nunca reutiliza um vínculo em cache de uma consulta anterior.
   const label = (needsLookup && allowed && !context.isError ? context.data : null) ?? provided;
-  return label ? <Element className={className}>{label}</Element> : null;
+  if (!label) return null;
+  if (shown === undefined) return <Element className={className}>{label}</Element>;
+  const said = shown.toLocaleLowerCase('pt-BR');
+  const parts = label.split(' · ').filter((part) => !said.includes(part.toLocaleLowerCase('pt-BR')));
+  if (!parts.length) return null;
+  return (
+    <Element className={className}>
+      {parts.map((part, index) => (
+        <Fragment key={part}>
+          {index > 0 && ' · '}
+          {/* O número do processo não quebra no hífen. */}
+          {/^\d{7}-/.test(part) ? <span className="whitespace-nowrap">{part}</span> : part}
+        </Fragment>
+      ))}
+    </Element>
+  );
 }

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Banner, Button, COPY_DONE_MS, Icon, copyText, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
+import { Checkbox } from '@orvya/ui/shadcn/checkbox';
 import { cn } from '@orvya/ui/lib/utils';
 import {
   Confirmation,
@@ -146,11 +147,15 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
 type Segment =
   | { kind: 'text'; text: string }
   | { kind: 'tools'; tools: ToolPart[] }
-  | { kind: 'approval'; name: string; approval: ChatApproval };
+  | { kind: 'approvals'; group: string | null; items: ApprovalItem[] };
+
+/** Uma alteração pedida pelo Assistente: a ferramenta (que dá o ícone) e o cartão dela. */
+type ApprovalItem = { name: string; approval: ChatApproval };
 
 /**
- * Texto, consultas e alterações na ordem em que chegaram; consultas seguidas viram um só bloco de etapas, e cada
- * alteração pedida, um cartão de confirmação.
+ * Texto, consultas e alterações na ordem em que chegaram; consultas seguidas viram um só bloco de etapas, e as
+ * alterações pedidas juntas (`group`), um só bloco de confirmação. Sem grupo (a resposta ainda chegando, ou gravada
+ * antes de 25/12/2026), juntam-se as que vieram em seguida.
  */
 function segments(parts: ChatPart[]): Segment[] {
   const out: Segment[] = [];
@@ -161,7 +166,13 @@ function segments(parts: ChatPart[]): Segment[] {
     }
     if (part.type !== 'tool') continue;
     if (part.approval) {
-      out.push({ kind: 'approval', name: part.name, approval: part.approval });
+      const group = part.approval.group ?? null;
+      const item = { name: part.name, approval: part.approval };
+      const same = group
+        ? out.find((s) => s.kind === 'approvals' && s.group === group)
+        : out.at(-1);
+      if (same?.kind === 'approvals' && same.group === group) same.items.push(item);
+      else out.push({ kind: 'approvals', group, items: [item] });
       continue;
     }
     const last = out.at(-1);
@@ -409,6 +420,269 @@ function ChangeValue({ before, after }: { before: string | null; after: string |
   );
 }
 
+/** Linhas do que muda numa alteração: cada campo com o valor novo. */
+function ChangeRows({ changes }: { changes: ChatApproval['changes'] }) {
+  if (!changes.length) return null;
+  return (
+    <dl className={CARD_ROWS}>
+      {changes.map((c, n) => (
+        <div key={n} className="contents">
+          <dt className="text-muted-foreground">{c.label}</dt>
+          <dd className="m-0 min-w-0 [overflow-wrap:anywhere] text-foreground">
+            <ChangeValue before={c.before} after={c.after} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Aviso de uma alteração ("Vai para a lixeira…"), em vermelho nas exclusões. */
+function ApprovalWarning({ danger, children }: { danger?: boolean; children: ReactNode }) {
+  return (
+    <p className={cn('m-0 flex items-start gap-1.5 text-xs', danger ? 'text-danger' : 'text-muted-foreground')}>
+      <Icon name="exclamation-triangle" aria-hidden className="mt-0.5 size-3! shrink-0" />
+      {children}
+    </p>
+  );
+}
+
+type EndState = Exclude<ChatApproval['state'], 'requested'>;
+
+/** Como terminou cada alteração do bloco: o ícone, a cor e o nome para quem usa leitor de tela. */
+const ROW_ICON: Record<EndState, IconName> = {
+  done: 'check-circle',
+  failed: 'exclamation-circle',
+  denied: 'times-circle',
+  skipped: 'times-circle',
+  expired: 'times-circle',
+};
+const ROW_TONE: Record<EndState, string> = {
+  done: 'text-success',
+  failed: 'text-danger',
+  denied: 'text-muted-foreground',
+  skipped: 'text-muted-foreground',
+  expired: 'text-muted-foreground',
+};
+const ROW_LABEL: Record<EndState, string> = {
+  done: 'Feita',
+  failed: 'Não deu certo',
+  denied: 'Recusada',
+  skipped: 'Não foi feita',
+  expired: 'Expirou',
+};
+
+const changesCount = (n: number) => (n === 1 ? '1 alteração' : `${n} alterações`);
+
+/** Uma alteração do bloco: marcada para fazer, o item, o que muda numa linha e, aberta, o cartão inteiro. */
+function BatchRow({
+  item: { name, approval: a },
+  showTitle,
+  checked,
+  disabled,
+  saving,
+  onToggle,
+}: {
+  item: ApprovalItem;
+  /** No bloco com alterações de tipos diferentes, cada linha diz qual é a dela. */
+  showTitle: boolean;
+  checked: boolean;
+  disabled: boolean;
+  saving: boolean;
+  onToggle: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const label = a.item || a.title;
+  const end = a.state === 'requested' ? null : a.state;
+  const note = a.state === 'failed' ? a.error : a.result?.notice;
+  const brief = a.changes.map((c) => `${c.label}: ${c.after || 'Em branco'}`).join(' · ');
+  return (
+    <li className="flex items-start gap-2 border-t border-border py-2 first:border-t-0">
+      {end ? (
+        <Icon name={ROW_ICON[end]} role="img" aria-label={ROW_LABEL[end]} className={cn('mt-0.5 size-4! shrink-0', ROW_TONE[end])} />
+      ) : saving && checked ? (
+        <Icon name="spinner-third" aria-hidden className="mt-0.5 size-4! shrink-0 animate-spin text-muted-foreground" />
+      ) : (
+        <Checkbox aria-label={`Fazer: ${a.title}, ${label}`} checked={checked} disabled={disabled} onCheckedChange={onToggle} />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <button
+          type="button"
+          aria-expanded={open}
+          className="flex w-full min-w-0 cursor-pointer items-start gap-1.5 border-0 bg-transparent p-0 text-left"
+          onClick={() => setOpen(!open)}
+        >
+          <span className="min-w-0 flex-1">
+            <span className={cn('block truncate font-medium', checked || end ? 'text-foreground' : 'text-muted-foreground')}>
+              {showTitle && (
+                <>
+                  <Icon
+                    name={approvalIcon(name)}
+                    aria-hidden
+                    className={cn('mr-1 inline size-3.5! align-[-2px]', a.danger ? 'text-danger' : 'text-(--captain-accent)')}
+                  />
+                  <span className="font-normal text-muted-foreground">{a.title} · </span>
+                </>
+              )}
+              {label}
+            </span>
+            {!open && brief && <span className="block truncate text-xs text-muted-foreground">{brief}</span>}
+          </span>
+          {a.warning && !end && (
+            <Icon
+              name="exclamation-triangle"
+              role="img"
+              aria-label="Tem aviso"
+              className={cn('mt-1 size-3! shrink-0', a.danger ? 'text-danger' : 'text-muted-foreground')}
+            />
+          )}
+          <Icon
+            name="angle-down"
+            aria-hidden
+            className={cn('mt-1 size-3! shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+          />
+        </button>
+        {open && <ChangeRows changes={a.changes} />}
+        {open && a.warning && !end && <ApprovalWarning danger={a.danger}>{a.warning}</ApprovalWarning>}
+        {note && <p className="m-0 text-xs text-danger">{note}</p>}
+        {open && a.state === 'done' && a.result?.href && (
+          <Link to={a.result.href} className="self-start text-xs text-primary no-underline hover:underline">
+            Abrir
+          </Link>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Várias alterações pedidas juntas, num bloco só (25/12/2026; antes, um cartão para responder por item): a pessoa confere
+ * a lista, desmarca o que não quer e autoriza tudo de uma vez. Enquanto grava, cada linha mostra como terminou.
+ */
+function ApprovalBatch({
+  items,
+  saving,
+  disabled,
+  onDecide,
+}: {
+  items: ApprovalItem[];
+  saving: boolean;
+  disabled: boolean;
+  onDecide: (choices: Record<string, boolean>) => void;
+}) {
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const total = items.length;
+  const pending = items.filter(({ approval: a }) => a.state === 'requested');
+  const chosen = pending.filter(({ approval: a }) => !off.has(a.callId ?? ''));
+  const count = (state: ChatApproval['state']) => items.filter(({ approval: a }) => a.state === state).length;
+  const done = count('done');
+  const failed = count('failed');
+  const untouched = total - pending.length - done - failed;
+  const danger = items.some(({ approval: a }) => a.danger);
+  const allDanger = items.every(({ approval: a }) => a.danger);
+  const first = items[0].approval.title;
+  const sameTitle = items.every(({ approval: a }) => a.title === first);
+  const warnings = [...new Set(pending.flatMap(({ approval: a }) => (a.warning ? [a.warning] : [])))];
+  const answer = (approve: boolean) =>
+    onDecide(
+      Object.fromEntries(
+        pending.flatMap(({ approval: a }) =>
+          a.callId ? [[a.callId, approve && !off.has(a.callId)] as const] : [],
+        ),
+      ),
+    );
+  const toggle = (id: string) =>
+    setOff((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const verb = allDanger ? 'Excluir' : 'Autorizar';
+  return (
+    <div
+      role="group"
+      aria-label={`${changesCount(total)}: ${sameTitle ? first : 'vários tipos'}`}
+      className={cn(
+        'flex flex-col gap-2 rounded-2xl border border-border bg-background p-4 text-[13px]',
+        pending.length > 0 && danger && 'border-[color-mix(in_srgb,var(--identity-danger)_40%,transparent)]',
+      )}
+    >
+      <p className="m-0 flex min-w-0 items-center gap-1.5">
+        <Icon
+          name={sameTitle ? approvalIcon(items[0].name) : 'check-square'}
+          aria-hidden
+          className={cn('size-3.5! shrink-0', danger ? 'text-danger' : 'text-(--captain-accent)')}
+        />
+        <span className="min-w-0 truncate">
+          {sameTitle && <span className="text-muted-foreground">{first} · </span>}
+          <span className="font-medium text-foreground">{sameTitle ? `${total} itens` : changesCount(total)}</span>
+        </span>
+      </p>
+      <ul className="m-0 max-h-80 list-none overflow-y-auto overscroll-contain p-0 pr-1">
+        {items.map((item, n) => {
+          const id = item.approval.callId ?? '';
+          return (
+            <BatchRow
+              key={id || n}
+              item={item}
+              showTitle={!sameTitle}
+              checked={!off.has(id)}
+              disabled={disabled}
+              saving={saving}
+              onToggle={() => toggle(id)}
+            />
+          );
+        })}
+      </ul>
+      {warnings.length > 0 &&
+        (warnings.length <= 3 ? (
+          warnings.map((w) => (
+            <ApprovalWarning key={w} danger={danger}>
+              {w}
+            </ApprovalWarning>
+          ))
+        ) : (
+          <ApprovalWarning danger={danger}>Há avisos em vários itens: abra os marcados para ler.</ApprovalWarning>
+        ))}
+      {pending.length === 0 ? (
+        <p
+          role="status"
+          className={cn('m-0 text-xs font-medium', failed ? 'text-danger' : done ? 'text-success' : 'text-muted-foreground')}
+        >
+          {done === 0 && failed === 0
+            ? 'Nada foi gravado.'
+            : [
+                done === total ? 'Tudo feito' : `${done} de ${total} feitas`,
+                failed > 0 && `${failed} com erro`,
+                untouched > 0 && `${untouched} sem gravar`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+        </p>
+      ) : saving ? (
+        <p role="status" className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Icon name="spinner-third" aria-hidden className="size-3! animate-spin" />
+          Gravando… {total - pending.length} de {total}
+        </p>
+      ) : (
+        <div className="mt-0.5 flex flex-wrap items-center gap-2">
+          <ConfirmationAction
+            size="xs"
+            variant={danger ? 'destructive' : 'default'}
+            disabled={disabled || chosen.length === 0}
+            onClick={() => answer(true)}
+          >
+            {chosen.length === pending.length ? `${verb} tudo (${total})` : `${verb} ${chosen.length} de ${total}`}
+          </ConfirmationAction>
+          <ConfirmationAction size="xs" variant="secondary" disabled={disabled} onClick={() => answer(false)}>
+            Não fazer nenhuma
+          </ConfirmationAction>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Alteração que o Assistente quer fazer (Confirmation do AI Elements): cada campo com o valor novo e o que mudou em
  * destaque (ChangeValue), o aviso e os botões. Nada é gravado sem o "Pode fazer"; depois da decisão, o cartão mostra
@@ -473,29 +747,8 @@ function ApprovalCard({
           )}
         </ConfirmationTitle>
       </div>
-      {a.changes.length > 0 && (
-        <dl className={CARD_ROWS}>
-          {a.changes.map((c, n) => (
-            <div key={n} className="contents">
-              <dt className="text-muted-foreground">{c.label}</dt>
-              <dd className="m-0 min-w-0 [overflow-wrap:anywhere] text-foreground">
-                <ChangeValue before={c.before} after={c.after} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {a.warning && a.state === 'requested' && (
-        <p
-          className={cn(
-            'm-0 flex items-start gap-1.5 text-xs',
-            a.danger ? 'text-danger' : 'text-muted-foreground',
-          )}
-        >
-          <Icon name="exclamation-triangle" aria-hidden className="mt-0.5 size-3! shrink-0" />
-          {a.warning}
-        </p>
-      )}
+      <ChangeRows changes={a.changes} />
+      {a.warning && a.state === 'requested' && <ApprovalWarning danger={a.danger}>{a.warning}</ApprovalWarning>}
       {waiting && !sending && (
         <p className="m-0 text-xs text-muted-foreground">
           {choice ? 'Vai ser feita' : 'Não vai ser feita'} · responda as outras para seguir.{' '}
@@ -641,8 +894,8 @@ export function AssistantMessage({
     setChoices({});
     setSent(false);
   }, [live, requested.length]);
-  const choose = (callId: string, approved: boolean) => {
-    const next = { ...choices, [callId]: approved };
+  const choose = (answers: Record<string, boolean>) => {
+    const next = { ...choices, ...answers };
     setChoices(next);
     if (!onDecide || !requested.every((a) => next[a.callId!] !== undefined)) return;
     setSent(true);
@@ -703,16 +956,26 @@ export function AssistantMessage({
                 {splitSources(segment.text).text}
               </MessageResponse>
             </Fragment>
-          ) : segment.kind === 'approval' ? (
-            <ApprovalCard
+          ) : segment.kind === 'approvals' && segment.items.length > 1 ? (
+            <ApprovalBatch
               key={n}
-              name={segment.name}
-              approval={segment.approval}
-              choice={segment.approval.callId ? choices[segment.approval.callId] : undefined}
-              sending={sent && live}
-              disabled={live || !onDecide || !segment.approval.callId}
-              onChoose={(approved) => segment.approval.callId && choose(segment.approval.callId, approved)}
+              items={segment.items}
+              saving={live && (sent || segment.items.some((i) => i.approval.state !== 'requested'))}
+              disabled={live || !onDecide}
+              onDecide={choose}
             />
+          ) : segment.kind === 'approvals' ? (
+            segment.items.map(({ name, approval }) => (
+              <ApprovalCard
+                key={n}
+                name={name}
+                approval={approval}
+                choice={approval.callId ? choices[approval.callId] : undefined}
+                sending={sent && live}
+                disabled={live || !onDecide || !approval.callId}
+                onChoose={(approved) => approval.callId && choose({ [approval.callId]: approved })}
+              />
+            ))
           ) : (
             <Steps
               key={n}

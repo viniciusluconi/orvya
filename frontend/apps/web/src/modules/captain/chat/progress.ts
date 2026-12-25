@@ -45,6 +45,7 @@ const PHASES: Record<string, string> = {
   ver_publicacao: 'Lendo as publicações',
   resumo_financeiro: 'Consultando o financeiro',
   propor_atividade: 'Preparando a atividade',
+  fazer_em_lote: 'Preparando as alterações',
   gerar_documento: 'Gerando o documento',
   listar_modelos: 'Lendo os modelos do escritório',
   ver_modelo: 'Lendo os modelos do escritório',

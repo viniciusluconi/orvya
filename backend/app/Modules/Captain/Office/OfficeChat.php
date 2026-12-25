@@ -40,7 +40,8 @@ use Throwable;
  * O Assistente responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
  * segredo de justiça): consulta, propõe atividades e minutas como cartões que a pessoa confere e salva e, quando ela pede,
  * cria, edita e exclui atividades, processos e contatos ({@see OfficeWrites}). Cada alteração para a resposta num cartão
- * de confirmação, com o que muda; a execução fica guardada (CaptainRun, uma CaptainToolCall por alteração) e só segue,
+ * de confirmação, com o que muda (o pedido que alcança vários registros vem num lote, um cartão por item e uma autorização
+ * só); a execução fica guardada (CaptainRun, uma CaptainToolCall por alteração) e só segue,
  * gravando o que a pessoa autorizou, quando ela responde (`decide`). Seguir a conversa sem responder, ou deixar passar
  * 24 horas, descarta o pedido sem gravar nada. Cada volta ao modelo é uma ação do Assistente (funcionalidade Copilot),
  * contada e cobrada como as demais.
@@ -83,13 +84,22 @@ class OfficeChat
         Numa lista ou tela sem registro, use a tela para entender o pedido (na Agenda, "o que tenho hoje" são os compromissos) e procure o item na conversa e com as ferramentas de busca; pergunte qual é só se ainda assim não der para saber. Nunca peça para a pessoa reenviar a mensagem, citar com @ ou informar o número do que está aberto na tela. Registro aberto indisponível (sem acesso ou em segredo de justiça): diga o motivo. Se o pedido não tem relação com a página, não a comente.
         O andamento do tribunal costuma só dar nome ao ato ("mandado devolvido"): o que ele diz está no documento juntado. Para analisar um processo, dizer o que um ato determina, contar prazo ou redigir peça, veja os documentos dos andamentos (listar_documentos_dos_andamentos) e leia os que importam (ler_documento_do_andamento), começando pelo último ato e por aqueles a que ele se refere, antes de concluir. Não diga que faltam documentos sem ter consultado essa lista, nem peça à pessoa o teor de um documento que você pode abrir. Se o tribunal não abrir algum, diga qual e siga com o que leu. Documento do tribunal não tem página no Orvya: cite-o pelo nome, sem link.
         Seja prático: termine respostas sobre processos, prazos e publicações com uma linha que comece por **Próximo passo:** e traga a ação útil (por exemplo, criar o prazo ou avisar o cliente).
-        Depois que a pessoa responde a um cartão de confirmação, diga em uma frase o que foi feito, com o link do item; se não deu certo, o motivo; se ela recusou, siga sem a alteração.
+        Depois que a pessoa responde a um cartão de confirmação, diga em uma frase o que foi feito, com o link do item; se não deu certo, o motivo; se ela recusou, siga sem a alteração. De um lote, diga quantas foram feitas, sem listar uma por uma, e cite só as que não deram certo ou ficaram de fora, com o motivo.
         TXT;
 
     private const HEADERS = ['Content-Type' => 'text/event-stream; charset=utf-8', 'Cache-Control' => 'no-cache, no-transform', 'X-Accel-Buffering' => 'no'];
 
     /** Horas para a pessoa responder a um cartão de confirmação; depois, nada é gravado. */
     private const APPROVAL_HOURS = 24;
+
+    /** Alterações à espera de confirmação numa mesma resposta, somados os lotes. */
+    public const MAX_PENDING = 300;
+
+    /** Segundos para gravar o que a pessoa autorizou: a resposta inteira tem 310 (PHP-FPM), e o Assistente ainda a conclui. */
+    private const APPLY_BUDGET = 150;
+
+    /** Alterações listadas uma a uma no histórico do modelo; com mais, vão as contagens. */
+    private const HISTORY_CHANGES = 12;
 
     /** Resultado para o Assistente quando a pessoa recusa uma alteração. */
     private const DENIED = 'A pessoa não autorizou esta alteração. Nada foi gravado. Siga sem ela, diga isso na resposta e não insista.';
@@ -172,7 +182,7 @@ class OfficeChat
         'tarefas' => [
             'label' => 'Transformar em tarefas', 'group' => 'Cálculos e organização', 'description' => 'Providências com data viram prazos, tarefas e compromissos para conferir.',
             'mention' => null, 'placeholder' => 'Cole o texto (ata, e-mail, despacho) ou cite um item com @', 'needs' => null,
-            'prompt' => 'Transforme o texto ou o item citado em providências. Para cada uma com data clara, use propor_atividade (TASK para providência, DEADLINE para prazo processual, HEARING ou EVENT para compromisso com hora). Liste à parte o que ficou sem data, sem propor.',
+            'prompt' => 'Transforme o texto ou o item citado em providências. Com uma só, use propor_atividade; com duas ou mais, crie todas com fazer_em_lote (ferramenta criar_atividade, um objeto por providência em itens), para a pessoa conferir e autorizar de uma vez. Entram só as de data clara (TASK para providência, DEADLINE para prazo processual, HEARING ou EVENT para compromisso com hora). Liste à parte o que ficou sem data, sem criar.',
         ],
         'financeiro' => [
             'label' => 'Resumo financeiro', 'group' => 'Cálculos e organização', 'description' => 'A receber, a pagar, recebidos e em aberto do mês.',
@@ -691,11 +701,13 @@ class OfficeChat
     private static function changes(mixed $parts): array
     {
         $out = [];
-        foreach (is_array($parts) ? $parts : [] as $p) {
-            $a = is_array($p) && is_array($p['approval'] ?? null) ? $p['approval'] : null;
-            if ($a === null) {
-                continue;
-            }
+        $approvals = array_values(array_filter(array_map(static fn ($p) => is_array($p) && is_array($p['approval'] ?? null) ? $p['approval'] : null, is_array($parts) ? $parts : [])));
+        if (count($approvals) > self::HISTORY_CHANGES) {
+            $counts = array_count_values(array_map(static fn (array $a) => ($a['title'] ?? 'Alteração').': '.mb_strtolower(self::decided($a)), $approvals));
+
+            return array_map(static fn (string $k, int $n) => "$k ($n)", array_keys($counts), array_values($counts));
+        }
+        foreach ($approvals as $a) {
             $item = is_string($a['item'] ?? null) && $a['item'] !== '' ? ' «'.$a['item'].'»' : '';
             $out[] = ($a['title'] ?? 'Alteração').$item.': '.match ($a['state'] ?? null) {
                 'done' => 'feito'.(is_string($a['result']['href'] ?? null) ? ' ('.$a['result']['href'].')' : ''),
@@ -737,6 +749,12 @@ class OfficeChat
             'skipped' => 'Não confirmada',
             default => 'Aguardando a sua confirmação',
         };
+    }
+
+    /** Quantas alterações de um lote esperam a pessoa, e quantas ficaram de fora. */
+    private static function prepared(int $ready, int $left): string
+    {
+        return ($ready === 1 ? '1 alteração' : "$ready alterações").($left > 0 ? ', '.($left === 1 ? '1 ficou' : "$left ficaram").' de fora' : '');
     }
 
     /** Resumo do resultado de uma ferramenta, mostrado na etapa da resposta. */
@@ -1162,6 +1180,32 @@ class OfficeChat
                     break;
                 }
             }
+            if ($name === OfficeWrites::BATCH) {
+                $batch = $this->writes->batch($input);
+                if (isset($batch['cartoes']) && count(array_merge([], ...$asked)) + count($batch['cartoes']) > self::MAX_PENDING) {
+                    $batch = ['erro' => 'Passou de '.self::MAX_PENDING.' alterações nesta resposta. Siga com as que já foram preparadas e faça as outras depois da autorização.'];
+                }
+                $state['parts'][$index]['summary'] = mb_substr(isset($batch['cartoes']) ? self::prepared(count($batch['cartoes']), count($batch['fora'])) : self::summary($name, $batch), 0, 160);
+                $emit('tool_done', ['index' => $index, 'summary' => $state['parts'][$index]['summary']]);
+                if (! isset($batch['cartoes'])) {
+                    return $batch;
+                }
+                // Um cartão por item, com a ferramenta de verdade: a tela os junta num bloco só para autorizar.
+                $cards = [];
+                foreach ($batch['cartoes'] as $c) {
+                    $state['parts'][] = ['type' => 'tool', 'name' => $c['tool'], 'label' => self::label($c['tool']), 'summary' => self::decided([]), 'approval' => ['state' => 'requested', ...$c['card']]];
+                    $cards[] = $at = array_key_last($state['parts']);
+                    $emit('tool', ['index' => $at, 'name' => $c['tool'], 'label' => $state['parts'][$at]['label']]);
+                    $emit('approval', ['index' => $at, 'summary' => $state['parts'][$at]['summary'], 'approval' => $state['parts'][$at]['approval']]);
+                }
+                $asked[] = $cards;
+                $title = self::prepared(count($cards), 0);
+
+                throw new ToolApprovalRequired($title, [
+                    'tool' => $name, 'kind' => 'BUILTIN', 'title' => $title, 'left' => $batch['fora'],
+                    'batch' => array_map(static fn (array $c) => ['tool' => $c['tool'], 'input' => $c['input']], $batch['cartoes']),
+                ]);
+            }
             if (OfficeWrites::handles($name)) {
                 $prepared = $this->writes->prepare($name, $input);
                 if (! isset($prepared['card'])) {
@@ -1172,7 +1216,7 @@ class OfficeChat
                 }
                 $state['parts'][$index]['summary'] = self::decided([]);
                 $state['parts'][$index]['approval'] = ['state' => 'requested', ...$prepared['card']];
-                $asked[] = $index;
+                $asked[] = [$index];
                 $emit('approval', ['index' => $index, 'summary' => $state['parts'][$index]['summary'], 'approval' => $state['parts'][$index]['approval']]);
 
                 throw new ToolApprovalRequired((string) $prepared['card']['title'], ['tool' => $name, 'kind' => 'BUILTIN', 'title' => $prepared['card']['title'], 'input' => $prepared['input']]);
@@ -1229,7 +1273,7 @@ class OfficeChat
         }
         // Cartão pedido numa resposta que não parou à espera (interrompida ou com erro): fica sem confirmação e nada é gravado.
         if ($paused === null) {
-            foreach ($asked as $index) {
+            foreach (array_merge([], ...$asked) as $index) {
                 $state['parts'][$index]['approval']['state'] = 'skipped';
                 $state['parts'][$index]['summary'] = self::decided($state['parts'][$index]['approval']);
             }
@@ -1253,7 +1297,9 @@ class OfficeChat
 
     /**
      * Guarda a resposta parada à espera da pessoa: a conversa com o modelo até ali (para seguir de onde parou), os
-     * resultados que já saíram e uma chamada por alteração pedida. Cada cartão ganha a execução e a chamada dele.
+     * resultados que já saíram e uma chamada por alteração pedida. Cada cartão ganha a execução, a chamada dele e o grupo:
+     * as alterações pedidas juntas, que a tela mostra num bloco só. Num lote, a chamada de cada item é a do pedido do
+     * modelo com o número do item (`id#0`), e o resultado volta a ser um só ({@see self::proceed}).
      *
      * @param  array{parts: list<array<string, mixed>>, text: string, proposals: list<array<string, mixed>>, memory?: list<array<string, mixed>>, drafts?: array<string, array{name: string, json: string}>}  $state
      * @param  array<string, mixed>  $paused
@@ -1261,7 +1307,21 @@ class OfficeChat
     private function pause(array &$state, string $chatId, string $system, ?string $skill, array $paused, ?CaptainRun $run = null): CaptainRun
     {
         // A rota segue na continuação: a resposta termina no mesmo modelo em que começou.
-        $context = ['system' => $system, 'skill' => $skill, 'results' => $paused['results'], 'route' => $paused['route'] ?? OfficePolicy::STANDARD];
+        $context = ['system' => $system, 'skill' => $skill, 'results' => $paused['results'], 'route' => $paused['route'] ?? OfficePolicy::STANDARD, 'batches' => []];
+        $calls = [];
+        foreach ($paused['pending'] as $k => $call) {
+            $detail = is_array($call['detail'] ?? null) ? $call['detail'] : [];
+            $id = (string) $call['id'];
+            $cards = $paused['asked'][$k] ?? [];
+            if (is_array($detail['batch'] ?? null)) {
+                $context['batches'][$id] = is_array($detail['left'] ?? null) ? $detail['left'] : [];
+                foreach ($detail['batch'] as $n => $item) {
+                    $calls[] = ['id' => "$id#$n", 'name' => (string) $item['tool'], 'input' => $item['input'], 'card' => $cards[$n] ?? null];
+                }
+            } else {
+                $calls[] = ['id' => $id, 'name' => (string) $call['name'], 'input' => $detail['input'] ?? null, 'card' => $cards[0] ?? null];
+            }
+        }
         if ($run === null) {
             $run = CaptainRun::query()->create([
                 'tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'chatId' => $chatId, 'kind' => 'CHAT', 'status' => 'AWAITING_APPROVAL',
@@ -1273,18 +1333,16 @@ class OfficeChat
                 'inputTokens' => $run->inputTokens + $paused['inputTokens'], 'outputTokens' => $run->outputTokens + $paused['outputTokens'], 'modelCalls' => $run->modelCalls + 1,
             ]);
         }
-        foreach ($paused['pending'] as $k => $call) {
-            $detail = is_array($call['detail'] ?? null) ? $call['detail'] : [];
+        foreach ($calls as $call) {
             CaptainToolCall::query()->create([
-                'tenantId' => Ctx::tenantId(), 'runId' => $run->id, 'callId' => (string) $call['id'], 'name' => (string) $call['name'], 'kind' => 'BUILTIN',
-                'status' => 'PENDING_APPROVAL', 'arguments' => is_array($detail['input'] ?? null) ? $detail['input'] : [],
+                'tenantId' => Ctx::tenantId(), 'runId' => $run->id, 'callId' => $call['id'], 'name' => $call['name'], 'kind' => 'BUILTIN',
+                'status' => 'PENDING_APPROVAL', 'arguments' => is_array($call['input']) ? $call['input'] : [],
             ]);
-            $index = $paused['asked'][$k] ?? null;
-            if ($index !== null && isset($state['parts'][$index]['approval'])) {
-                $state['parts'][$index]['approval'] += ['runId' => $run->id, 'callId' => (string) $call['id']];
+            if ($call['card'] !== null && isset($state['parts'][$call['card']]['approval'])) {
+                $state['parts'][$call['card']]['approval'] += ['runId' => $run->id, 'callId' => $call['id'], 'group' => $run->id.':'.$run->modelCalls];
             }
         }
-        $this->audit->log(['action' => 'captain.chat.awaiting', 'entity' => 'CaptainRun', 'entityId' => $run->id, 'after' => ['pending' => array_column($paused['pending'], 'name')]]);
+        $this->audit->log(['action' => 'captain.chat.awaiting', 'entity' => 'CaptainRun', 'entityId' => $run->id, 'after' => ['pending' => array_column($calls, 'name')]]);
 
         return $run;
     }
@@ -1395,6 +1453,20 @@ class OfficeChat
         OfficeChatScope::enter($message->chatId, $state['proposals']);
         $calls = CaptainToolCall::query()->where('runId', $run->id)->where('status', 'PENDING_APPROVAL')->get()->keyBy('callId');
         $results = [];
+        $batches = is_array($context['batches'] ?? null) ? $context['batches'] : [];
+        $rows = [];
+        // O resultado de um item de lote espera os outros: o modelo fez um pedido só e recebe uma resposta só.
+        $collect = static function (CaptainToolCall $call, array $approval, array $decided) use (&$results, &$rows, $batches): void {
+            $id = strstr($call->callId, '#', true);
+            if ($id !== false && array_key_exists($id, $batches)) {
+                $rows[$id][] = ['item' => (string) ($approval['item'] ?? $approval['title'] ?? ''), 'state' => $decided[1]['state'], 'result' => $decided[2]];
+            } else {
+                $results[] = $decided[0];
+            }
+        };
+        $aborted = self::stopCheck($live);
+        $began = microtime(true);
+        $saved = 0;
         foreach ($state['parts'] as $i => $part) {
             $approval = is_array($part['approval'] ?? null) ? $part['approval'] : null;
             $call = $approval !== null && ($approval['runId'] ?? null) === $run->id && ($approval['state'] ?? null) === 'requested'
@@ -1403,8 +1475,16 @@ class OfficeChat
             if ($call === null) {
                 continue;
             }
-            [$result, $decided] = $this->decideCall($call, $approval, $decisions[$call->callId] ?? false);
-            $results[] = $result;
+            // No meio de várias, a pessoa pode parar, e o tempo da resposta pode acabar: o que falta não é gravado.
+            $halt = $saved === 0 ? null : match (true) {
+                $aborted() => 'A pessoa parou antes desta alteração. Nada foi gravado nela.',
+                microtime(true) - $began > self::APPLY_BUDGET => 'Não deu tempo de fazer esta alteração nesta resposta. Nada foi gravado nela; peça de novo só as que faltaram.',
+                default => null,
+            };
+            $saved++;
+            $outcome = $this->decideCall($call, $approval, $decisions[$call->callId] ?? false, $halt);
+            $collect($call, $approval, $outcome);
+            $decided = $outcome[1];
             $state['parts'][$i]['approval'] = $decided;
             $state['parts'][$i]['summary'] = self::decided($decided);
             $emit('approval', ['index' => $i, 'summary' => $state['parts'][$i]['summary'], 'approval' => $decided]);
@@ -1412,7 +1492,12 @@ class OfficeChat
         }
         // Chamada sem cartão não deveria existir; fica recusada, porque a Messages API exige um resultado para cada pedido.
         foreach ($calls as $call) {
-            $results[] = $this->decideCall($call, [], false)[0];
+            $collect($call, [], $this->decideCall($call, [], false));
+        }
+        $counts = [];
+        foreach ($rows as $id => $items) {
+            $id = (string) $id;
+            [$results[], $counts[$id]] = self::batchResult($id, $items, is_array($batches[$id]) ? $batches[$id] : []);
         }
         $system = is_string($context['system'] ?? null) && $context['system'] !== '' ? $context['system'] : $this->chatSystem();
         $skill = is_string($context['skill'] ?? null) ? $context['skill'] : null;
@@ -1420,6 +1505,13 @@ class OfficeChat
         $messages = [...(is_array($run->transcript) ? $run->transcript : []), ['role' => 'user', 'content' => [...$earlier, ...$results]]];
         // A confirmação pode chegar horas depois do cartão.
         $messages = (new OfficeChatGuard($messages, self::lostTools()))->transcript($messages);
+        // Um item que se fechou para a pessoa (a tarefa que ela passou a outro) não esconde como o lote terminou.
+        $last = array_key_last($messages);
+        foreach (is_array($messages[$last]['content']) ? $messages[$last]['content'] : [] as $k => $b) {
+            if (is_array($b) && ($b['content'] ?? null) === OfficeChatGuard::OMITTED && isset($counts[$b['tool_use_id'] ?? ''])) {
+                $messages[$last]['content'][$k]['content'] = $counts[$b['tool_use_id']];
+            }
+        }
         $route = is_string($context['route'] ?? null) && in_array($context['route'], OfficePolicy::ROUTES, true) ? $context['route'] : OfficePolicy::STANDARD;
         $out = $this->respond($state, $system, $messages, $skill, $emit, self::stopCheck($live), $route, OfficeAccountService::CHARGE_NONE);
         // A conversa foi excluída, ou a resposta refeita, enquanto esta continuava: não há onde guardar.
@@ -1448,18 +1540,49 @@ class OfficeChat
     }
 
     /**
-     * Grava (ou recusa) uma alteração pendente. Devolve o resultado para o Assistente e o cartão atualizado.
+     * O resultado de um lote para o Assistente: quantas alterações foram feitas e, de cada uma, o item e como terminou.
+     *
+     * @param  list<array{item: string, state: string, result: array<string, mixed>}>  $rows
+     * @param  list<array<string, mixed>>  $left  os itens que nem chegaram ao cartão, com o motivo
+     * @return array{0: array<string, mixed>, 1: string} o `tool_result` e só a contagem
+     */
+    private static function batchResult(string $id, array $rows, array $left): array
+    {
+        $of = static fn (string ...$states) => array_values(array_filter($rows, static fn (array $r) => in_array($r['state'], $states, true)));
+        [$done, $failed, $denied, $skipped] = [$of('done'), $of('failed'), $of('denied'), $of('skipped')];
+        $count = sprintf('Feitas: %d. Não deram certo: %d. Recusadas pela pessoa: %d. Não chegaram a ser feitas: %d. Ficaram de fora do pedido: %d.', count($done), count($failed), count($denied), count($skipped), count($left));
+        $reason = static fn (array $r) => ['item' => $r['item'], 'motivo' => (string) ($r['result']['erro'] ?? '')];
+        $content = array_filter([
+            'feitas' => array_map(static fn (array $r) => array_intersect_key($r['result'], ['id' => 1, 'titulo' => 1, 'aviso' => 1]) + ['titulo' => $r['item']], $done),
+            'naoDeramCerto' => array_map($reason, $failed), 'recusadas' => array_column($denied, 'item'),
+            'naoFeitas' => array_map($reason, $skipped), 'ficaramDeFora' => $left,
+        ]);
+
+        return [
+            ['type' => 'tool_result', 'tool_use_id' => $id, 'content' => (string) json_encode(['resumo' => $count.($denied !== [] ? ' Não insista nas recusadas.' : '')] + $content, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ...($done === [] && $failed !== [] ? ['is_error' => true] : [])],
+            $count,
+        ];
+    }
+
+    /**
+     * Grava (ou recusa) uma alteração pendente. Devolve o resultado para o Assistente, o cartão atualizado e o que o
+     * serviço respondeu. Com `$halt`, a autorizada não chega a ser feita, e esse é o motivo.
      *
      * @param  array<string, mixed>  $approval
-     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: array<string, mixed>}
      */
-    private function decideCall(CaptainToolCall $call, array $approval, bool $approved): array
+    private function decideCall(CaptainToolCall $call, array $approval, bool $approved, ?string $halt = null): array
     {
+        if ($approved && $halt !== null) {
+            $call->update(['status' => 'REJECTED']);
+
+            return [['type' => 'tool_result', 'tool_use_id' => $call->callId, 'content' => $halt], ['state' => 'skipped'] + $approval, ['erro' => $halt]];
+        }
         if (! $approved) {
             $call->update(['status' => 'REJECTED']);
             $this->audit->log(['action' => 'captain.chat.reject', 'entity' => 'CaptainToolCall', 'entityId' => $call->id, 'after' => ['name' => $call->name]]);
 
-            return [['type' => 'tool_result', 'tool_use_id' => $call->callId, 'content' => self::DENIED], ['state' => 'denied'] + $approval];
+            return [['type' => 'tool_result', 'tool_use_id' => $call->callId, 'content' => self::DENIED], ['state' => 'denied'] + $approval, []];
         }
         $call->update(['status' => 'APPROVED', 'approvedById' => Ctx::userId(), 'approvedAt' => Carbon::now()]);
         $this->audit->log(['action' => 'captain.chat.approve', 'entity' => 'CaptainToolCall', 'entityId' => $call->id, 'after' => ['name' => $call->name]]);
@@ -1473,6 +1596,7 @@ class OfficeChat
         return [
             ['type' => 'tool_result', 'tool_use_id' => $call->callId, 'content' => (string) json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ...($failed ? ['is_error' => true] : [])],
             $decided,
+            $result,
         ];
     }
 

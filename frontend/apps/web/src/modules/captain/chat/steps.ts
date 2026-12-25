@@ -40,6 +40,7 @@ const DONE: Record<string, Done> = {
   ver_publicacao: { one: 'Leu a publicação', many: 'Leu publicações', unit: READ },
   resumo_financeiro: { one: 'Consultou o financeiro', unit: QUERY },
   propor_atividade: { one: 'Preparou a atividade', many: 'Preparou atividades', unit: ['proposta', 'propostas'] },
+  fazer_em_lote: { one: 'Preparou as alterações', unit: ['lote', 'lotes'] },
   gerar_documento: { one: 'Criou o documento', many: 'Criou documentos', unit: ['versão', 'versões'] },
   listar_modelos: { one: 'Consultou os modelos do escritório', unit: QUERY },
   ver_modelo: { one: 'Leu o modelo do escritório', many: 'Leu modelos do escritório', unit: READ },

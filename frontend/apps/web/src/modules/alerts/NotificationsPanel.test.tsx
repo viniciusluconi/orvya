@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
-import type { MovementHearingSuggestion } from '@orvya/shared';
+import { ALERT_CATEGORY_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { NotificationsPanel } from './NotificationsPanel';
@@ -87,20 +87,14 @@ function Where() {
 
 function Host({ onHearing }: { onHearing: (a: AlertRow, s: MovementHearingSuggestion) => void }) {
   const [open, setOpen] = useState(false);
-  const bell = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={bell} type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         Sino
       </button>
-      <button type="button">Fora</button>
       <NotificationsPanel
         open={open}
-        onClose={(opts) => {
-          setOpen(false);
-          if (opts?.restoreFocus) bell.current?.focus();
-        }}
-        anchor={bell}
+        onClose={() => setOpen(false)}
         onHearingSuggestion={(a, s) => {
           setOpen(false);
           onHearing(a, s);
@@ -135,7 +129,7 @@ function renderPanel() {
   };
 }
 
-describe('painel de notificações do sino (padrão do Efí)', () => {
+describe('painel de notificações do sino, à direita da tela', () => {
   it('abre com o título, "Marcar todas como lidas" e todas as notificações, as não lidas em destaque', async () => {
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
@@ -148,16 +142,17 @@ describe('painel de notificações do sino (padrão do Efí)', () => {
     expect(api.get).toHaveBeenCalledWith('/alerts', { limit: 20 }, expect.anything());
   });
 
-  it('mostra o texto com as quebras, o tempo relativo e "Visualizar" só com vínculo', async () => {
+  it('mostra a categoria, o texto com as quebras e a hora curta, em grupos de Hoje e Anteriores', async () => {
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
-    const first = (await panel.findByText('Novo andamento no processo')).closest('li')!;
-    expect(within(first).getByText('Há 5 min')).toBeTruthy();
-    expect(within(first).getByRole('button', { name: 'Visualizar' })).toBeTruthy();
-    const publication = panel.getByText('Nova publicação').closest('li')!;
-    expect(within(publication).getByText('Há 4 dias').getAttribute('datetime')).toBe('2026-11-13T12:00:00Z');
+    const today = await panel.findByRole('list', { name: 'Notificações de hoje' });
+    const first = within(today).getByText('Novo andamento no processo').closest('li')!;
+    expect(within(first).getByText(ALERT_CATEGORY_LABEL.MOVEMENT)).toBeTruthy();
+    expect(within(first).getByText('5 min')).toBeTruthy();
+    const older = panel.getByRole('list', { name: 'Notificações anteriores' });
+    const publication = within(older).getByText('Nova publicação').closest('li')!;
+    expect(within(publication).getByText('13/11').getAttribute('datetime')).toBe('2026-11-13T12:00:00Z');
     expect(within(publication).getByText(/Linha 1/).className).toContain('whitespace-pre-line');
-    expect(within(publication).queryByRole('button', { name: 'Visualizar' })).toBeNull();
   });
 
   it('o botão de leitura alterna entre lida e não lida, e a notificação fica no lugar até fechar o painel', async () => {
@@ -205,17 +200,18 @@ describe('painel de notificações do sino (padrão do Efí)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/app/alerts');
   });
 
-  it('fecha com Esc (o foco volta ao sino), com o clique fora e pelo próprio sino', async () => {
+  it('fecha com Esc, com o clique fora e pelo X', async () => {
     const { openPanel } = renderPanel();
     await openPanel();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notificações' })).toBeNull());
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sino' }));
     await openPanel();
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Fora' }));
+    const overlay = document.querySelector('[data-slot$="-overlay"]')!;
+    fireEvent.pointerDown(overlay, { button: 0 });
+    fireEvent.click(overlay);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notificações' })).toBeNull());
-    await openPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Sino' }));
+    const panel = await openPanel();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notificações' })).toBeNull());
   });
 
@@ -246,7 +242,7 @@ it('preserva as notificações ao falhar a próxima página e repete só essa p�
   const panel = within(await openPanel());
   const retry = await panel.findByRole('button', { name: 'Tentar novamente' });
   const item = panel.getByText('Novo andamento no processo');
-  fireEvent.scroll(item.closest('ul')!.parentElement!);
+  fireEvent.scroll(item.closest('[data-slot="modal-body"]')!);
   expect(nextPage).toHaveBeenCalledTimes(1);
   fail = false;
   fireEvent.click(retry);
@@ -282,7 +278,7 @@ it('carrega a página seguinte só quando a rolagem chega ao fim da lista, sem b
     const panel = within(await openPanel());
     await panel.findByText('Novo andamento no processo');
     expect(panel.queryByRole('button', { name: 'Mostrar mais' })).toBeNull();
-    const scroller = panel.getByText('Novo andamento no processo').closest('ul')!.parentElement!;
+    const scroller = panel.getByText('Novo andamento no processo').closest('[data-slot="modal-body"]')!;
     const nextPageCalls = () =>
       vi
         .mocked(api.get)

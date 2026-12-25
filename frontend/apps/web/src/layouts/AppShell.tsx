@@ -12,7 +12,6 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -79,7 +78,7 @@ import {
 } from '@orvya/ui/shadcn/sidebar';
 import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
-import { NOTIFICATIONS_PANEL_ID, NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
+import { NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
 import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
@@ -391,13 +390,9 @@ function Header() {
   useSupportChat(me.supportChat, me.user);
   const chat = useSupportChatState();
   // Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele).
-  const bell = useRef<HTMLButtonElement>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const hearing = useHearingSuggestionAction();
-  const closeNotifications = useCallback((opts?: { restoreFocus?: boolean }) => {
-    setNotificationsOpen(false);
-    if (opts?.restoreFocus) bell.current?.focus();
-  }, []);
+  const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
   useEffect(() => {
     setNotificationsOpen(false);
   }, [location.pathname]);
@@ -518,7 +513,6 @@ function Header() {
         <ThemeToggle className="max-md:hidden" />
         <SearchMonitorButton />
         <IconButton
-          ref={bell}
           size="icon-sm"
           label="Notificações"
           aria-label={
@@ -527,7 +521,6 @@ function Header() {
           aria-current={location.pathname.startsWith('/app/alerts') ? 'page' : undefined}
           aria-haspopup="dialog"
           aria-expanded={notificationsOpen}
-          aria-controls={notificationsOpen ? NOTIFICATIONS_PANEL_ID : undefined}
           // Havendo não lidas, o mesmo contador dos dias do calendário da área de trabalho (CORNER_COUNTER: cheio, em
           // vermelho, 14 × 15 px, até 99+) no canto do botão; o total também fica no nome acessível.
           // Sino com 18 px de desenho (caixa de 22,5 px), como no desenho do dono de 25/11/2026.
@@ -641,7 +634,6 @@ function Header() {
       <NotificationsPanel
         open={notificationsOpen}
         onClose={closeNotifications}
-        anchor={bell}
         onHearingSuggestion={(alert, suggestion) => {
           closeNotifications();
           hearing.open(alert, suggestion);
