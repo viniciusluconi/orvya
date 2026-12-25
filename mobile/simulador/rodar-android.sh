@@ -26,11 +26,14 @@ step() { echo "$(date +%T) $*"; }
 tools=$ANDROID_HOME/cmdline-tools/latest/bin
 adb=$ANDROID_HOME/platform-tools/adb
 
+# As ferramentas que criam e as que ligam o aparelho nem sempre concordam sobre a pasta dele: aqui, ela é uma só.
+export ANDROID_AVD_HOME=${ANDROID_AVD_HOME:-$HOME/.android/avd}
+mkdir -p "$ANDROID_AVD_HOME"
+
 step "Criando o aparelho: $profile, $image"
 yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null 2>&1 || true
 echo no | "$tools/avdmanager" create avd --force -n "orvya-$kind" -k "$image" -d "$profile" > /dev/null
-home=${ANDROID_AVD_HOME:-$([ -d "$HOME/.config/.android/avd" ] && echo "$HOME/.config/.android/avd" || echo "$HOME/.android/avd")}
-config=$home/orvya-$kind.avd/config.ini
+config=$ANDROID_AVD_HOME/orvya-$kind.avd/config.ini
 sed -i '/^hw.keyboard=/d; /^hw.ramSize=/d; /^disk.dataPartition.size=/d' "$config"
 printf 'hw.keyboard=no\nhw.ramSize=4096\ndisk.dataPartition.size=4G\n' >> "$config"
 
@@ -40,24 +43,26 @@ emulator=$!
 SISTEMA=android ADB=$adb node "$here/servidor.mjs" > "$output/servidor.log" 2>&1 &
 server=$!
 clean() {
-  "$adb" logcat -d -t 4000 > "$output/registro.log" 2> /dev/null || true
-  "$adb" emu kill > /dev/null 2>&1 || true
+  timeout 30 "$adb" logcat -d -t 4000 > "$output/registro.log" 2> /dev/null || true
+  timeout 10 "$adb" emu kill > /dev/null 2>&1 || true
   kill "$server" "$emulator" 2> /dev/null || true
 }
 trap clean EXIT
 
 step 'Ligando o aparelho'
 ready() {
-  timeout 300 "$adb" wait-for-device
   for _ in $(seq 150); do
-    if [ "$("$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then return 0; fi
+    if ! kill -0 "$emulator" 2> /dev/null; then
+      echo 'O emulador fechou sozinho:' && tail -20 "$output/emulador.log" && exit 1
+    fi
+    if [ "$(timeout 10 "$adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then return 0; fi
     sleep 2
   done
   echo 'O emulador não ligou.' && exit 1
 }
 ready
 step 'Reiniciando em português'
-"$adb" root > /dev/null && sleep 3 && "$adb" wait-for-device
+"$adb" root > /dev/null && sleep 3 && timeout 60 "$adb" wait-for-device
 "$adb" shell 'setprop persist.sys.locale pt-BR; setprop persist.sys.timezone America/Sao_Paulo'
 "$adb" shell 'stop; setprop sys.boot_completed 0; start'
 ready
