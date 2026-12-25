@@ -27,7 +27,7 @@ import {
 } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
-import { DrawnGlass, Glass } from './Glass';
+import { Glass } from './Glass';
 import { KeyboardScroll } from './KeyboardScroll';
 import { SkeletonRows } from './Loading';
 import { LastRow } from './Row';
@@ -59,7 +59,7 @@ export function TabHeader({
       <Fade edge="bottom" height={space.md} />
       <View style={[styles.headerRow, !docked && !!controls && { paddingLeft: controls }]}>
         {drawer && !leading && (
-          <Glass interactive style={styles.headerMenu}>
+          <Glass style={styles.headerMenu}>
             <IconButton icon="menu" label="Abrir o menu" onPress={drawer.open} />
           </Glass>
         )}
@@ -80,11 +80,7 @@ export function TabHeader({
             </Text>
           )}
         </View>
-        {actions && (
-          <Glass interactive style={styles.headerActions}>
-            {actions}
-          </Glass>
-        )}
+        {actions && <Glass style={styles.headerActions}>{actions}</Glass>}
       </View>
     </View>
   );
@@ -205,11 +201,7 @@ export function Footer({ children, style }: { children: ReactNode; style?: Style
 function Cell({ first, last, children }: { first: boolean; last: boolean; children: ReactNode }) {
   const grouped = useGrouped();
   const lift = useBlockLift();
-  const row = (
-    <LastRow value={last || (grouped && !SETTINGS_LOOK)}>
-      <DrawnGlass>{children}</DrawnGlass>
-    </LastRow>
-  );
+  const row = <LastRow value={last || (grouped && !SETTINGS_LOOK)}>{children}</LastRow>;
   const backgroundColor = useFill();
   if (!grouped) return row;
   const shape = SETTINGS_LOOK
@@ -278,7 +270,7 @@ export function PagedList<T extends { id: string }>({
       keyExtractor={(item) => item.id}
       renderItem={({ item, index }) =>
         blocks ? (
-          <DrawnGlass>{renderItem(item, index)}</DrawnGlass>
+          renderItem(item, index)
         ) : (
           <Cell first={index === 0} last={index === items.length - 1}>
             {renderItem(item, index)}
@@ -382,15 +374,13 @@ export function GroupedList<T extends { id: string }>({
           {renderItem(item, section as ListSection<T>)}
         </Cell>
       )}
-      renderSectionHeader={({ section }) => (
-        <DrawnGlass>
-          {renderHeader ? (
-            renderHeader(section as ListSection<T>)
-          ) : (
-            <GroupTitle title={section.title} count={section.data.length} />
-          )}
-        </DrawnGlass>
-      )}
+      renderSectionHeader={({ section }) =>
+        renderHeader ? (
+          renderHeader(section as ListSection<T>)
+        ) : (
+          <GroupTitle title={section.title} count={section.data.length} />
+        )
+      }
       stickySectionHeadersEnabled
       style={styles.fill}
       contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl }, contentStyle]}

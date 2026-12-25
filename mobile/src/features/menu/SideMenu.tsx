@@ -179,7 +179,7 @@ function MenuFooter({
   const unread = useUnreadCount();
   const search = (
     <Pressable accessibilityRole="search" accessibilityLabel="Pesquisar no escritório" onPress={onSearch}>
-      <Glass interactive style={styles.search}>
+      <Glass style={styles.search}>
         <Text variant="input" tone="muted" numberOfLines={1}>
           Pesquisar
         </Text>
@@ -190,7 +190,7 @@ function MenuFooter({
     <View style={[styles.footer, { paddingBottom: bottom, backgroundColor: useBackdrop() }]}>
       <Fade edge="top" height={space.xl} />
       {onSettings && (
-        <Glass interactive style={styles.round}>
+        <Glass style={styles.round}>
           <IconButton icon="cog" label="Configurações" onPress={onSettings} />
         </Glass>
       )}
@@ -204,7 +204,7 @@ function MenuFooter({
         )}
       </View>
       <View>
-        <Glass interactive style={styles.round}>
+        <Glass style={styles.round}>
           <IconButton
             icon="bell"
             label={unread ? `Notificações, ${plural(unread, 'não lida', 'não lidas')}` : 'Notificações'}

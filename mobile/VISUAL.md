@@ -81,8 +81,8 @@ O mesmo arranjo, as mesmas cores, ícones, pílulas e cantos. O que segue a plat
 ## Botões e ícones
 
 - Todo botão é `Button`, `IconButton` ou, na barra, `HeaderButton` e `HeaderIcons`.
-- Vidro sem cor com ícone e texto **pretos**, ou brancos no escuro. Só a ação principal é azul (`primary`) e só a que destrói é
-  vermelha (`danger`), as duas com ícone e texto brancos. `dangerSoft` é o vidro sem cor com texto vermelho, para excluir e
+- Pílula sem cor com ícone e texto **pretos**, ou brancos no escuro. Só a ação principal é azul (`primary`) e só a que destrói é
+  vermelha (`danger`), as duas com ícone e texto brancos. `dangerSoft` é a pílula sem cor com texto vermelho, para excluir e
   encerrar.
 - `Icon` recebe o papel, e o papel dá o tamanho: `button` (24) no cabeçalho, na barra de abas e nos botões só de ícone;
   `text` (20, o padrão) ao lado de um texto; `small` (16) num metadado e na seta de lista suspensa. O traço de todos tem o
@@ -110,12 +110,13 @@ Seis tamanhos: 22 (`title`), 20 (`section`), 17 (`heading`, `input`, `reading`),
 
 ## Folhas
 
-- `Sheet` sobe do fim da tela, encostada nas laterais e embaixo, com o fundo de vidro; no iPad, é um cartão. Não tem botão de
+- `Sheet` sobe do fim da tela, encostada nas laterais e embaixo, com o fundo das telas; no iPad, é um cartão. Não tem botão de
   fechar no cabeçalho: fecha arrastando ou tocando fora.
 - À direita do título só cabe uma ação da própria folha, como "Limpar" ou copiar.
 
-## Abas, pesquisa e vidro
+## Abas, pesquisa e o que flutua
 
 - Abas de uma tela: `Tabs`, com `fixed` quando ficam presas no alto. Escolha entre duas a quatro visões: `Segmented`.
-- Pesquisa: `SearchField` ou `SearchToolbar`, em vidro. Ela rola junto com a lista.
-- Vidro é para o que flutua ou se toca. Bloco de conteúdo nunca é de vidro.
+- Pesquisa: `SearchField` ou `SearchToolbar`, na mesma pílula branca dos botões. Ela rola junto com a lista.
+- Um branco só: no iPhone, botões, abas, filtros, pesquisa e barra de abas têm o branco sólido dos blocos, sem o vidro do iOS
+  26, que no aparelho não fica no mesmo tom deles. O vidro que resta é o da barra das telas, que o próprio sistema desenha.

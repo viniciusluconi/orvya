@@ -1,6 +1,4 @@
-import type { ComponentProps } from 'react';
 import { Stack } from 'expo-router';
-import type { View as RNView } from 'react-native';
 import { fireEvent, openScreen, screen, testRouter } from '../../test/telas';
 import { HeaderButton, headerIcons, modalOptions, stackHeaderOptions } from './Header';
 import { Text } from './Text';
@@ -10,10 +8,6 @@ jest.mock('expo-glass-effect', () => ({
   isLiquidGlassAvailable: () => false,
   isGlassEffectAPIAvailable: () => false,
 }));
-jest.mock('expo-blur', () => {
-  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { BlurView: (props: ComponentProps<typeof RNView>) => <View testID="pilula" {...props} /> };
-});
 
 const add = jest.fn();
 const Record = () => (
