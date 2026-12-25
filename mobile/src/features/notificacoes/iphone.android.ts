@@ -13,17 +13,21 @@ export type { Permission };
 const quiet = (action: Promise<unknown>) => action.then(() => undefined).catch(() => undefined);
 const nothing = async () => undefined;
 
+/** Antes da primeira pergunta, o Android 13 já diz "negada": enquanto ele ainda deixa perguntar, ela não foi recusada. */
+const answerOf = ({ status, canAskAgain }: Notifications.NotificationPermissionsStatus): Permission =>
+  status === 'denied' && canAskAgain ? 'undetermined' : status;
+
 export const iphone: typeof contract = {
   platform: 'ANDROID',
   addressOf: () => '/me/devices/android/current',
   // O emulador entra pelos testes de tela, que falam com o servidor de mentira.
   supported: Device.isDevice || !!process.env.EXPO_PUBLIC_ORVYA_URL?.startsWith('http://localhost'),
 
-  permission: async () => (await Notifications.getPermissionsAsync()).status,
+  permission: async () => answerOf(await Notifications.getPermissionsAsync()),
   ask: async () => {
     // Sem um canal criado, o Android 13 nem mostra a pergunta.
     await prepareNotices();
-    return (await Notifications.requestPermissionsAsync()).status;
+    return answerOf(await Notifications.requestPermissionsAsync());
   },
 
   token: async () => {

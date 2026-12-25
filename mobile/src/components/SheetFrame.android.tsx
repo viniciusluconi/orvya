@@ -12,7 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { goBack } from '@/lib/navigation';
-import { colors, layers, radius, size, space, useLayout } from '@/theme';
+import { colors, layers, radius, size, space, useLayout, type Color } from '@/theme';
 import { motion } from '@/theme/motion';
 import { ScreenHeader } from './ScreenHeader';
 import type { SheetFrameProps } from './SheetFrame';
@@ -32,6 +32,8 @@ export function SheetFrame({ options, children }: SheetFrameProps) {
   const drag = useSharedValue(0);
   const locked = options.gestureEnabled === false;
   const top = insets.top + space.md;
+  // A cor da tela de dentro: numa tela em blocos, o alto da folha também é o cinza dela.
+  const { backgroundColor } = (options.headerStyle ?? {}) as { backgroundColor?: Color };
 
   useEffect(() => {
     progress.set(withSpring(1, motion.surface));
@@ -64,6 +66,7 @@ export function SheetFrame({ options, children }: SheetFrameProps) {
       <Animated.View
         style={[
           styles.surface,
+          backgroundColor !== undefined && { backgroundColor },
           wide ? [styles.card, { height: Math.min(height * 0.88, CARD_HEIGHT) }] : { height: height - top },
           surface,
         ]}

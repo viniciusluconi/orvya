@@ -12,7 +12,7 @@ name: Android, data e hora
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: a06-novo-evento
-- tapOn: 'Hora, obrigatório|Hora'
+- tapOn: 'Hora, obrigatório.*'
 - extendedWaitUntil:
     visible: '(?i)Aplicar'
     timeout: 60000

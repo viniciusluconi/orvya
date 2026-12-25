@@ -95,10 +95,12 @@ flows=$(mktemp -d)
 cp -R "$here/roteiros/." "$flows"
 grep -rl 'appId: net.orvya.ios' "$flows" | xargs sed -i "s/appId: net.orvya.ios/appId: $app/"
 # O menu lateral se puxa um pouco depois da borda, que é do gesto de voltar do sistema.
-sed -i 's/start: 0%, 50%/start: 9%, 50%/' "$flows/08-contatos.yaml"
+sed -i 's/start: 0%, 50%/start: 12%, 50%/' "$flows/08-contatos.yaml"
 
 # O aviso rápido some em quatro segundos, e o Maestro esperaria a tela parar antes de olhar.
-sed -i "s/^- tapOn: 'Copiar número CNJ'/- tapOn:\n    text: 'Copiar número CNJ'\n    waitToSettleTimeoutMs: 300/" "$flows/07-processos.yaml"
+sed -i "s/^- tapOn: 'Copiar número CNJ'/- evalScript: \${http.get('http:\/\/localhost:8099\/_fotos')}\n- tapOn:\n    text: 'Copiar número CNJ'\n    waitToSettleTimeoutMs: 300/" "$flows/07-processos.yaml"
+# No Android 8 não há pergunta: os avisos já vêm permitidos.
+if [ "$kind" = pequeno ]; then rm "$flows/android/04-aviso.yaml"; fi
 # A permissão e a barra de notificações são outras: o do Android é android/04-aviso.yaml.
 rm "$flows/20-aviso.yaml"
 
@@ -120,6 +122,9 @@ if [ "$kind" = tablet ]; then
   run tablet "$flows/android/tablet" || failed=1
 else
   if [ "$kind" = celular ]; then run resultado "$flows" || failed=1; fi
+  for photo in $("$adb" shell 'ls /sdcard/aviso-rapido-*.png' 2> /dev/null | tr -d '\r'); do
+    "$adb" pull "$photo" "$output" > /dev/null || true
+  done
   run android "$flows/android" || failed=1
 fi
 if [ "$kind" = tablet ]; then

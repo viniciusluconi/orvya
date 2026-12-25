@@ -61,6 +61,21 @@ test('com o bloqueio ligado, a lista de apps recentes não mostra a tela', () =>
   expect(orvya.hideFromRecents).toHaveBeenLastCalledWith(false);
 });
 
+test('sem folha aberta, o aviso rápido aparece na tela', async () => {
+  let toasts!: Toasts;
+  const Screen = () => {
+    toasts = useToast();
+    return null;
+  };
+  await render(
+    <ToastProvider>
+      <Screen />
+    </ToastProvider>,
+  );
+  await act(async () => void toasts.success('Número CNJ copiado.'));
+  expect(screen.getAllByText('Número CNJ copiado.')).toHaveLength(1);
+});
+
 test('com uma folha aberta, o aviso rápido aparece dentro dela, e uma vez só', async () => {
   let toasts!: Toasts;
   const Screen = ({ open }: { open: boolean }) => {

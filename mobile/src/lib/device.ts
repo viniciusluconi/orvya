@@ -18,7 +18,7 @@ export const SETTINGS = android
  * Faixa da esquerda em que o arrasto puxa o menu lateral. No Android, o comecinho dela é do gesto de voltar do sistema, e o
  * menu precisa de uma faixa mais larga.
  */
-export const DRAWER_EDGE = android ? 56 : 24;
+export const DRAWER_EDGE = android ? 72 : 24;
 
 /** A letra do Android (a Inter) é um pouco mais larga: vale para as colunas de largura fixa. */
 export const LETTER_WIDTH = android ? 1.08 : 1;
