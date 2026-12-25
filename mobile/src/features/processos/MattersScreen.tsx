@@ -48,7 +48,7 @@ const isReadOnlyRefusal = (error: unknown) =>
 export function MattersScreen() {
   const add = useAddMenu(['MATTER']);
   return (
-    <Page tab>
+    <Page tab grouped>
       <TabHeader
         title="Processos"
         actions={add.available && <IconButton icon="plus" label="Adicionar processo" {...add.button} />}

@@ -1,12 +1,13 @@
 import { Stack } from 'expo-router';
 import { createContext, use, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { colors, hairline, layers, radius, space, type Color } from '@/theme';
+import { blockLift, colors, hairline, layers, radius, space, type Color } from '@/theme';
 
 /**
- * O que está atrás: `white`, o branco do app; `page`, o cinza bem claro das telas em blocos; `fill`, o cinza de um bloco dentro
- * do branco; `glass`, o vidro das folhas. No claro, um bloco ou um campo é sempre o oposto do que tem atrás, e é isso que o
- * separa: nenhum deles tem contorno. No escuro, em que não há oposto, ele é um degrau mais claro, e `depth` conta os degraus.
+ * O que está atrás: `white`, o branco do app; `page`, o branco das telas em blocos; `fill`, o cinza de um bloco dentro do
+ * branco; `glass`, o vidro das folhas. No claro, um bloco ou um campo é o oposto do que tem atrás, sem contorno; na página em
+ * blocos, os dois são brancos, e uma sombra leve os separa (`useBlockLift`). No escuro, em que não há oposto, ele é um degrau
+ * mais claro, e `depth` conta os degraus.
  */
 interface Surface {
   tone: 'white' | 'page' | 'fill' | 'glass';
@@ -34,11 +35,14 @@ export function useFill() {
   return surface.tone === 'glass' ? colors.neutral : colorOf(blockOn(surface));
 }
 
-/** Num fundo cinza, em que as linhas formam blocos brancos. */
+/** Numa página em blocos ou dentro de um deles, em que as linhas também formam blocos. */
 export function useGrouped() {
   const { tone } = use(SurfaceContext);
   return tone === 'page' || tone === 'fill';
 }
+
+/** O destaque de um bloco colocado direto na página. */
+export const useBlockLift = () => use(SurfaceContext).tone === 'page' && blockLift;
 
 /** Dentro de um bloco: a divisória das linhas para antes da borda dele. Numa lista solta, ela vai até o fim da tela. */
 const BlockContext = createContext(false);
@@ -78,8 +82,8 @@ export const barOf = (backgroundColor: Color) => ({
 });
 
 /**
- * Fundo da tela. `grouped` nas que mostram blocos (o registro aberto, ajustes, perfil, painéis, financeiro): cinza bem claro, até
- * atrás da barra do iPhone. As listas, os formulários e a conversa ficam no branco.
+ * Fundo da tela. `grouped` nas que mostram blocos (o registro aberto, ajustes, perfil, painéis, financeiro,
+ * processos): cada bloco ganha uma sombra leve. As outras listas, os formulários e a conversa não têm blocos.
  */
 export function Page({
   grouped,
@@ -113,11 +117,18 @@ export interface BlockProps extends ViewProps {
   padded?: boolean;
 }
 
-/** Bloco de conteúdo, no lugar dos cartões com contorno: branco no cinza e, dentro de outro bloco ou no branco, cinza. */
+/**
+ * Bloco de conteúdo, no lugar dos cartões com contorno: branco com sombra na página em blocos e, dentro de outro bloco ou numa
+ * tela sem blocos, cinza.
+ */
 export function Block({ children, padded, style, ...props }: BlockProps) {
-  const backgroundColor = colorOf(blockOn(use(SurfaceContext)));
+  const surface = use(SurfaceContext);
+  const backgroundColor = colorOf(blockOn(surface));
   return (
-    <View {...props} style={[styles.block, { backgroundColor }, padded && styles.padded, style]}>
+    <View
+      {...props}
+      style={[styles.block, useBlockLift(), { backgroundColor }, padded && styles.padded, style]}
+    >
       <InBlock>{children}</InBlock>
     </View>
   );

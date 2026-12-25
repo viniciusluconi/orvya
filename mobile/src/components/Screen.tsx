@@ -13,7 +13,7 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { alpha, colors, column, gradient, radius, size, space, useLayout, useWindowControls } from '@/theme';
+import { alpha, colors, column, gradient, size, space, useLayout, useWindowControls } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
@@ -22,7 +22,7 @@ import { SkeletonRows } from './Loading';
 import { LastRow } from './Row';
 import { useSideDrawer } from './SideDrawer';
 import { ErrorState } from './States';
-import { Block, InBlock, Page, useBackdrop, useFill, useGrouped } from './Surface';
+import { Block, blockShape, InBlock, Page, useBackdrop, useBlockLift, useFill, useGrouped } from './Surface';
 import { Text } from './Text';
 
 /** Cabeçalho das telas de abertura das abas: o botão do menu lateral, o título e as ações, em botões de vidro. */
@@ -109,7 +109,7 @@ export function StatusBarCover() {
 
 export interface ScrollScreenProps {
   children: ReactNode;
-  /** Tela em blocos: fundo cinza bem claro, até atrás da barra do iPhone. Dentro de uma `Page`, vale o fundo dela. */
+  /** Tela em blocos, que uma sombra leve destaca do fundo branco. Dentro de uma `Page`, vale o fundo dela. */
   grouped?: boolean;
   /** Recarrega os dados ao puxar a tela. */
   onRefresh?: () => Promise<unknown>;
@@ -187,20 +187,19 @@ export function Footer({ children, style }: { children: ReactNode; style?: Style
   );
 }
 
-/**
- * Linha de uma lista. Numa tela em blocos, as linhas formam um bloco só, com os cantos na primeira e na última; no branco,
- * vão de ponta a ponta.
- */
-function Cell({ first, last, children }: { first: boolean; last: boolean; children: ReactNode }) {
+/** Linha de uma lista. Numa tela em blocos, cada linha é um bloco; nas outras, vai de ponta a ponta. */
+function Cell({ last, children }: { last: boolean; children: ReactNode }) {
+  const grouped = useGrouped();
+  const lift = useBlockLift();
   const row = (
-    <LastRow value={last}>
+    <LastRow value={last || grouped}>
       <DrawnGlass>{children}</DrawnGlass>
     </LastRow>
   );
   const backgroundColor = useFill();
-  if (!useGrouped()) return row;
+  if (!grouped) return row;
   return (
-    <View style={[styles.cell, { backgroundColor }, first && styles.cellFirst, last && styles.cellLast]}>
+    <View style={[styles.cell, lift, { backgroundColor }]}>
       <InBlock>{row}</InBlock>
     </View>
   );
@@ -264,9 +263,7 @@ export function PagedList<T extends { id: string }>({
         blocks ? (
           <DrawnGlass>{renderItem(item, index)}</DrawnGlass>
         ) : (
-          <Cell first={index === 0} last={index === items.length - 1}>
-            {renderItem(item, index)}
-          </Cell>
+          <Cell last={index === items.length - 1}>{renderItem(item, index)}</Cell>
         )
       }
       style={styles.fill}
@@ -362,9 +359,7 @@ export function GroupedList<T extends { id: string }>({
       sections={sections}
       keyExtractor={(item) => item.id}
       renderItem={({ item, index, section }) => (
-        <Cell first={index === 0} last={index === section.data.length - 1}>
-          {renderItem(item, section as ListSection<T>)}
-        </Cell>
+        <Cell last={index === section.data.length - 1}>{renderItem(item, section as ListSection<T>)}</Cell>
       )}
       renderSectionHeader={({ section }) => (
         <DrawnGlass>
@@ -448,12 +443,10 @@ const styles = StyleSheet.create({
   first: { paddingTop: space.md },
   list: { ...column, flexGrow: 1 },
   cell: {
+    ...blockShape,
     marginHorizontal: space.lg,
-    overflow: 'hidden',
-    borderCurve: 'continuous',
+    marginBottom: space.md,
   },
-  cellFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
-  cellLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   blockInset: { marginHorizontal: space.lg },
   footerBar: { paddingHorizontal: space.lg, paddingTop: space.md },
   // No iPad, os botões acompanham a largura do conteúdo.

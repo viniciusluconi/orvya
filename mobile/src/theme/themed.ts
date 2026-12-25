@@ -28,6 +28,9 @@ export function themed(light: string, dark: string): Color {
 export const shadesOf = (color: Color): Shades =>
   shades.get(color) ?? { light: color as string, dark: color as string };
 
+/** As duas versões, só quando o valor é uma cor do tema. */
+export const pairOf = (value: string): Shades | undefined => shades.get(value);
+
 /** Muda as duas versões de uma cor do mesmo jeito. */
 export function eachShade(color: Color, change: (shade: string) => string): Color {
   const { light, dark } = shadesOf(color);

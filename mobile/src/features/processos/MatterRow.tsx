@@ -66,7 +66,7 @@ export function MatterRow({
       icon: 'copy',
       onPress: () => {
         void Clipboard.setStringAsync(number);
-        toast.success('Número do processo copiado.');
+        toast.copied('Número do processo copiado.');
       },
       hidden: !matter.cnjNumber,
     },

@@ -24,7 +24,7 @@ export function describeDevice(userAgent: string | null): { name: string; icon: 
   const system = find(SYSTEMS, agent);
   if (agent.startsWith('Orvya/')) {
     // O nome do modelo pode ter parênteses: "iPad Air 11-inch (M2)".
-    const model = /\(((?:iPhone|iPad)[^;]*);/.exec(agent)?.[1];
+    const model = /\(((?:iPhone|iPad)[^;]*|.*(?=; Android ));/.exec(agent)?.[1];
     return { name: `App Orvya no ${model ?? system ?? 'iPhone'}`, icon: 'mobile' };
   }
   const icon = system && ['Android', 'iPhone', 'iPad'].includes(system) ? 'mobile' : 'desktop';

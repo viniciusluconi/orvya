@@ -5,7 +5,7 @@ import { Icon, type IconName } from './Icon';
 import { Block, Divider } from './Surface';
 import { Text } from './Text';
 
-/** Bloco com título: branco sobre o cinza da tela, sem contorno. */
+/** Bloco com título: branco, com uma sombra leve e sem contorno. */
 export function Card({
   title,
   icon,

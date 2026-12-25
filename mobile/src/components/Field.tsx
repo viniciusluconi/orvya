@@ -17,7 +17,7 @@ import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Menu, type MenuContent } from './Menu';
 import { Pop } from './Pop';
-import { useFill, useGrouped } from './Surface';
+import { useBlockLift, useFill, useGrouped } from './Surface';
 import { Text } from './Text';
 
 export interface FieldProps {
@@ -34,7 +34,7 @@ export interface FieldProps {
 
 /** Rótulo, controle e, embaixo, a dica ou o erro. */
 export function Field({ label, required, error, hint, extra, children, style }: FieldProps) {
-  // No cinza, o campo é um bloco como os outros, e o que fica em volta se alinha com o texto de dentro.
+  // Numa página em blocos, o campo é um bloco como os outros, e o que fica em volta se alinha com o texto de dentro.
   const aside = useGrouped() && styles.aside;
   return (
     <View style={[styles.field, style]}>
@@ -86,6 +86,7 @@ export function FieldFrame({
       style={[
         styles.frame,
         useGrouped() && styles.block,
+        useBlockLift(),
         { backgroundColor: useFill() },
         invalid && { borderColor: colors.alert },
         focused && { borderColor: invalid ? colors.alert : colors.link },

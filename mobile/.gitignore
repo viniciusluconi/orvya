@@ -23,3 +23,16 @@ ios/**/xcuserdata/
 *.cer
 *.mobileprovision
 *.keychain-db
+
+# Android: chaves e o arquivo do Firebase, nunca versionados; a saída do Gradle também não
+*.jks
+*.keystore
+google-services.json
+*.apk
+*.aab
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/app/.cxx/
+modules/*/android/build/

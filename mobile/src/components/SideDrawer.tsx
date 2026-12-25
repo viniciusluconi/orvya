@@ -3,8 +3,10 @@ import { Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { DRAWER_EDGE } from '@/lib/device';
 import { haptics } from '@/lib/haptics';
-import { colors, glassShadow, radius, size } from '@/theme';
+import { useBackClose } from '@/lib/useBackClose';
+import { colors, glassShadow, hairline, radius, size } from '@/theme';
 import { motion } from '@/theme/motion';
 import { OnSidebar } from './Surface';
 
@@ -19,8 +21,6 @@ const DrawerContext = createContext<DrawerControl | null>(null);
 /** Abre e fecha o menu lateral; `null` numa tela que não o tem. */
 export const useSideDrawer = () => use(DrawerContext);
 
-/** Faixa da esquerda em que o arrasto puxa o menu: as linhas com ações ao arrastar a deixam livre. */
-const EDGE = 24;
 const SHARE = 0.82;
 
 /**
@@ -60,6 +60,7 @@ export function SideDrawer({
   );
   const open = useCallback(() => settle(true), [settle]);
   const close = useCallback(() => settle(false), [settle]);
+  useBackClose(opened, close);
   const used = useRef(false);
   useEffect(() => {
     if (used.current) haptics.tap();
@@ -92,7 +93,7 @@ export function SideDrawer({
       scheduleOnRN(settle, next);
     });
   // Fechado, só a borda escuta o arrasto: o resto da tela tem rolagens e linhas próprias.
-  if (!opened) pan.hitSlop({ left: 0, width: EDGE });
+  if (!opened) pan.hitSlop({ left: 0, width: DRAWER_EDGE });
 
   const drawer = useAnimatedStyle(() => ({
     transform: [{ translateX: interpolate(progress.get(), [0, 1], [-width, 0]) }],
@@ -154,7 +155,13 @@ const styles = StyleSheet.create({
   // O fundo do menu aparece também nos cantos da tela empurrada.
   host: { flex: 1, overflow: 'hidden', backgroundColor: colors.sidebar },
   menu: { position: 'absolute', top: 0, bottom: 0, left: 0 },
-  docked: { width: size.sidebar, backgroundColor: colors.sidebar },
+  docked: {
+    width: size.sidebar,
+    backgroundColor: colors.sidebar,
+    // Branco ao lado de branco: a linha fina diz onde o menu acaba.
+    borderRightWidth: hairline,
+    borderRightColor: colors.border,
+  },
   screen: {
     flex: 1,
     overflow: 'hidden',

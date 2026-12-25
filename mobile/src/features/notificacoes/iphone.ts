@@ -4,14 +4,18 @@ import * as Notifications from 'expo-notifications';
 import { readPush, type PushTarget } from './pushRules';
 
 /**
- * Única porta do app para os avisos do sistema (expo-notifications). A prévia no navegador usa `iphone.web.ts`, que só
- * imita a permissão.
+ * Única porta do app para os avisos do sistema (expo-notifications). O Android tem a dele, em `iphone.android.ts`, com as
+ * mesmas funções, e a prévia no navegador usa `iphone.web.ts`, que só imita a permissão.
  */
 export type Permission = 'granted' | 'denied' | 'undetermined';
 
 const quiet = (action: Promise<unknown>) => action.then(() => undefined).catch(() => undefined);
 
 export const iphone = {
+  platform: 'IOS' as 'IOS' | 'ANDROID',
+  /** Onde o servidor tira este aparelho da lista. */
+  addressOf: (token: string) => `/me/devices/${token}`,
+
   /** O simulador só recebe os avisos dos testes de tela, que o próprio Mac envia (`simulador/rodar.sh`). */
   supported: Device.isDevice || !!process.env.EXPO_PUBLIC_ORVYA_URL?.startsWith('http://localhost'),
 

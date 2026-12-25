@@ -1,0 +1,47 @@
+appId: net.orvya.ios
+name: Android, aviso com o app encerrado
+---
+- launchApp:
+    permissions:
+      notifications: unset
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- tapOn: 'Notificações.*'
+- extendedWaitUntil:
+    visible: 'Ativar notificações'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: a08-convite-dos-avisos
+- tapOn: 'Ativar notificações'
+- extendedWaitUntil:
+    visible: Permitir|Allow
+    timeout: 20000
+    optional: true
+- takeScreenshot: a09-pergunta-do-sistema
+- tapOn:
+    text: Permitir|Allow
+    optional: true
+- waitForAnimationToEnd
+- pressKey: Home
+- waitForAnimationToEnd
+# Fora da memória: o aviso acorda o app sem abrir nenhuma tela, e o toque o abre do zero.
+- evalScript: ${http.get('http://localhost:8099/_encerrar')}
+- evalScript: ${http.get('http://localhost:8099/_aviso')}
+- swipe:
+    start: 50%, 0%
+    end: 50%, 70%
+- extendedWaitUntil:
+    visible: '.*Letícia Lima Dias.*'
+    timeout: 60000
+- takeScreenshot: a10-aviso
+- tapOn: '.*Letícia Lima Dias.*'
+- extendedWaitUntil:
+    visible: 'Andamentos, .*'
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: a11-aviso-aberto

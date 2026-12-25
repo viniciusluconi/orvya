@@ -222,7 +222,7 @@ function CopyRow({ label, value, done }: { label: string; value: string; done: s
       return;
     }
     setCopied(true);
-    toast.success(done);
+    toast.copied(done);
   };
   return (
     <>

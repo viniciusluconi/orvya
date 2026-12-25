@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { KeyboardAvoidingView, KeyboardProvider } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, {
   Easing,
   interpolate,
@@ -17,8 +17,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { colors, radius, size, space, useLayout } from '@/theme';
 import { motion } from '@/theme/motion';
 import { GlassBackdrop } from './Glass';
+import { ModalKeyboard } from './ModalKeyboard';
 import { OnSheet } from './Surface';
 import { Text } from './Text';
+import { SheetToasts } from './ToastLayer';
 
 export interface SheetProps {
   open: boolean;
@@ -129,7 +131,7 @@ export function Sheet({
       supportedOrientations={['portrait', 'portrait-upside-down', 'landscape']}
     >
       <GestureHandlerRootView style={styles.fill}>
-        <KeyboardProvider>
+        <ModalKeyboard>
           <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
             <Pressable
               style={styles.fill}
@@ -166,7 +168,8 @@ export function Sheet({
               {footer && <View style={styles.footer}>{footer}</View>}
             </SheetSurface>
           </KeyboardAvoidingView>
-        </KeyboardProvider>
+          <SheetToasts />
+        </ModalKeyboard>
       </GestureHandlerRootView>
     </Modal>
   );

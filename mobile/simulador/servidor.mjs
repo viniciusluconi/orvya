@@ -56,6 +56,50 @@ function find(method, url, sent) {
   return best;
 }
 
+const ANDROID = process.env.SISTEMA === 'android';
+/** Um comando no emulador do Android. */
+const adb = (args, done) =>
+  execFile(process.env.ADB ?? 'adb', ['shell', ...args], (error, output) => {
+    if (error) console.log(`comando recusado: ${error.message}`);
+    else console.log(output.trim());
+    done(error);
+  });
+
+/** O aviso como o Firebase o entrega ao app: só a identificação. O texto, o app busca em `/alerts/{id}`. */
+function sendNotice(done) {
+  const { tenant, user } = find('GET', new URL('http://servidor/auth/me'), '').body;
+  const extras = {
+    alertId: NOTICE.id,
+    tenantId: tenant.id,
+    userId: user.id,
+    from: '1',
+    'google.message_id': `m${Date.now()}`,
+  };
+  adb(
+    [
+      'am broadcast -a com.google.android.c2dm.intent.RECEIVE',
+      `-n net.orvya.android.teste/com.google.firebase.iid.FirebaseInstanceIdReceiver`,
+      ...Object.entries(extras).map(([name, value]) => `--es ${name} ${value}`),
+    ],
+    done,
+  );
+}
+const NOTICE = {
+  id: 'aviso-do-simulador',
+  category: 'MOVEMENT',
+  important: false,
+  title: 'Andamento atualizado',
+  body: 'Novo andamento',
+  link: '/app/matters/cmxz7b44zaobp08mws53mib99?tab=events',
+  readAt: null,
+  createdAt: '2026-12-22T12:00:00.000Z',
+  matter: {
+    id: 'cmxz7b44zaobp08mws53mib99',
+    title: 'Letícia Lima Dias x Eduardo Martins Rocha',
+    cnjNumber: null,
+  },
+};
+
 /** Aviso no simulador (APARELHO), com o conteúdo que o servidor manda ao iPhone pela Apple: PushService::payload. */
 function sendPush(done) {
   const { tenant } = find('GET', new URL('http://servidor/auth/me'), '').body;
@@ -105,7 +149,17 @@ http
       return reply(status, { error: { code, message: 'Sua sessão terminou.' } });
     };
 
-    if (path === '/_aviso') return sendPush((error) => reply(error ? 500 : 204));
+    if (path === '/_aviso') return (ANDROID ? sendNotice : sendPush)((error) => reply(error ? 500 : 204));
+    // Só no Android, para trocar o tema e a posição com o app aberto no meio de um roteiro.
+    if (path === '/_tema')
+      // Responde depois de as cores trocarem: numa máquina lenta, a captura chegaria antes delas.
+      return adb([`cmd uimode night ${url.search === '?escuro' ? 'yes' : 'no'}`], () =>
+        setTimeout(() => reply(204), 5000),
+      );
+    // Encerra o app que está em segundo plano, como o sistema faz quando falta memória.
+    if (path === '/_encerrar') return adb(['am kill net.orvya.android.teste'], () => reply(204));
+    if (path === '/_girar')
+      return adb([`settings put system user_rotation ${url.search.slice(1)}`], () => reply(204));
     if (path === '/auth/csrf')
       return reply(200, { csrfToken: CSRF }, { 'Set-Cookie': `orvya_csrf=${CSRF}; Path=/; SameSite=Strict` });
     // Como no servidor de verdade: envio só com o token de proteção, e o resto só com o cookie da sessão.
@@ -122,6 +176,7 @@ http
         'Set-Cookie': `orvya_sid=${SESSION}; Path=/; HttpOnly`,
       });
     if (path === '/auth/logout') return reply(204);
+    if (path === `/alerts/${NOTICE.id}`) return reply(200, NOTICE);
     if (path === '/events/stream') {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
       response.write(': aberto\n\n');

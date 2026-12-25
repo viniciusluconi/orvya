@@ -3,7 +3,7 @@ import { Banner } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { usePushPermission } from '@/features/notificacoes/push';
 import { api } from '@/lib/api';
-import { THIS_DEVICE } from '@/lib/device';
+import { SETTINGS, THIS_DEVICE } from '@/lib/device';
 
 /** Avisos desligados, ou ainda não pedidos, neste aparelho. */
 export function PhoneNotice() {
@@ -13,7 +13,7 @@ export function PhoneNotice() {
       <Banner
         tone="warning"
         title={`As notificações estão desligadas no ${THIS_DEVICE}.`}
-        action={{ label: 'Abrir Ajustes', onPress: () => void request() }}
+        action={{ label: SETTINGS.open, onPress: () => void request() }}
       >
         Sem isso, os avisos marcados para o celular não chegam aqui.
       </Banner>

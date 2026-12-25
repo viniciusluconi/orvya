@@ -9,7 +9,7 @@ import { Divider, useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { activityColors, colors, radius, size, space, wash } from '@/theme';
+import { activityColors, colors, hairline, radius, size, space, wash } from '@/theme';
 import { processNumber, publicationDate } from './rules';
 import type { HighlightKind, TextBlock } from './text';
 import type { PublicationDetail } from './types';
@@ -207,8 +207,18 @@ export const TextCardBottom = () => <View style={[styles.bottom, { backgroundCol
 const DEADLINE = activityColors.DEADLINE;
 const DATE = activityColors.TASK;
 
+/** O bloco do texto vem em pedaços, e uma sombra em cada um marcaria as emendas: o que o separa da página é uma linha fina. */
+const sides = { borderLeftWidth: hairline, borderRightWidth: hairline, borderColor: colors.border } as const;
+
 const styles = StyleSheet.create({
-  top: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: space.md },
+  top: {
+    ...sides,
+    borderTopWidth: hairline,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    paddingBottom: space.md,
+    boxShadow: [],
+  },
   about: { gap: space.md },
   facts: { gap: space.lg },
   factsLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -228,7 +238,7 @@ const styles = StyleSheet.create({
     borderBottomColor: DEADLINE,
   },
   dateSwatch: { backgroundColor: wash(DATE) },
-  line: { paddingHorizontal: space.lg },
+  line: { ...sides, paddingHorizontal: space.lg },
   newLine: { marginTop: space.xs },
   newParagraph: { marginTop: space.lg },
   deadline: {
@@ -239,6 +249,8 @@ const styles = StyleSheet.create({
   date: { backgroundColor: wash(DATE) },
   match: { backgroundColor: colors.neutral },
   bottom: {
+    ...sides,
+    borderBottomWidth: hairline,
     height: space.lg,
     borderBottomLeftRadius: radius.card,
     borderBottomRightRadius: radius.card,

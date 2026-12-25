@@ -35,9 +35,10 @@ test('no claro, as cores da identidade em uso no web', () => {
   expect(light(activityColors.DEADLINE)).toBe(colors.danger);
 });
 
-test('no claro, o centro é branco, e o que está em volta, quase', () => {
+test('no claro, a tela, a página em blocos e o menu lateral são brancos; os campos, quase', () => {
   expect(layers.white.map(light)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF']);
-  for (const gray of [colors.grouped, colors.sidebar, ...layers.fill]) {
+  expect([colors.grouped, colors.sidebar].map(light)).toEqual(['#FFFFFF', '#FFFFFF']);
+  for (const gray of layers.fill) {
     expect(contrast(light(gray), '#FFFFFF')).toBeGreaterThan(1);
     // O cinza dos Ajustes do iPhone, que era o fundo antes, tem 1,12.
     expect(contrast(light(gray), '#FFFFFF')).toBeLessThan(1.1);

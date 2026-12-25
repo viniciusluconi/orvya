@@ -4,6 +4,7 @@ import { goBack } from '@/lib/navigation';
 import { colors, layers, size, space, typography } from '@/theme';
 import { IconButton, type IconButtonProps } from './Button';
 import { Glass, LIQUID_GLASS, SystemGlass, useOnGlass } from './Glass';
+import { nativeBar, nativeModal } from './nativeBar';
 import { barOf } from './Surface';
 import { Text } from './Text';
 
@@ -24,7 +25,7 @@ const Back = ({ canGoBack }: { canGoBack?: boolean }) =>
 
 /**
  * Barra de navegação das telas em pilha e das folhas: na cor da tela, sem linha, com os botões em pílulas de vidro e a seta
- * de voltar no traço dos outros ícones. Nas telas em blocos, `Page` a deixa no cinza delas.
+ * de voltar no traço dos outros ícones. `Page` a deixa na cor da tela.
  */
 export const stackHeaderOptions = {
   ...barOf(colors.background),
@@ -38,6 +39,7 @@ export const stackHeaderOptions = {
   headerBackButtonDisplayMode: 'minimal',
   headerLeft: LIQUID_GLASS ? undefined : Back,
   headerShadowVisible: false,
+  ...nativeBar,
 } as const;
 
 const noBack = () => null;
@@ -57,6 +59,7 @@ export const modalOptions = {
   ...barOf(layers.white[1]),
   presentation: 'modal',
   headerLeft: noBack,
+  ...nativeModal,
 } as const;
 
 /** Botão de texto da barra ("Fechar", "Todas"), em preto como os de ícone. */

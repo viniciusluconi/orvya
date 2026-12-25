@@ -71,7 +71,7 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
 
   const copy = async (comment: RecordComment) => {
     await Clipboard.setStringAsync(comment.text);
-    toast.success('Comentário copiado.');
+    toast.copied('Comentário copiado.');
   };
 
   const remove = async (comment: RecordComment) => {

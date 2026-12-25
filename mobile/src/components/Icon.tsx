@@ -24,6 +24,10 @@ interface Drawing {
   stroke?: true;
 }
 
+/** O desenho de um ícone, para quem o entrega ao sistema em vez de pôr na tela. */
+export const drawingOf = (name: IconName): Drawing =>
+  name in APP_ICONS ? APP_ICONS[name as keyof typeof APP_ICONS] : ICON_PATHS[name as keyof typeof ICON_PATHS];
+
 const GRID = 24;
 /** Uma marca preenche a própria caixa; na grade, os outros desenhos deixam uma folga em volta. */
 const BRAND = 20 / GRID;
@@ -50,10 +54,7 @@ export function Glyph({
   stroke?: number;
 }) {
   const paint = useShade()(color);
-  const icon: Drawing =
-    name in APP_ICONS
-      ? APP_ICONS[name as keyof typeof APP_ICONS]
-      : ICON_PATHS[name as keyof typeof ICON_PATHS];
+  const icon = drawingOf(name);
   const brand = name in ICON_PATHS && !icon.stroke;
   const side = brand ? size * BRAND : size;
   return (

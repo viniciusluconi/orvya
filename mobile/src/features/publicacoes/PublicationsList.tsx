@@ -15,6 +15,7 @@ import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { useCursorList } from '@/lib/lists';
+import { useBackClose } from '@/lib/useBackClose';
 import { space } from '@/theme';
 import { PublicationCard } from './PublicationCard';
 import { LISTS, useListAnalyses, useSearches } from './queries';
@@ -121,6 +122,8 @@ export function PublicationsList({
       setBusy(false);
     }
   };
+
+  useBackClose(!!selected, () => onSelected(() => null));
 
   return (
     <>

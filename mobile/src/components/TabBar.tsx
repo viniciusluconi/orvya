@@ -57,8 +57,6 @@ export interface TabBarItem {
   label: string;
   icon: IconName;
   badge?: string;
-  /** A tela da aba é em blocos, com o fundo cinza bem claro. */
-  grouped?: boolean;
   /** O que o VoiceOver diz, com a posição. */
   spoken: string;
 }
@@ -98,7 +96,6 @@ export function TabBar({
     transform: [{ translateY: away.get() * (HEIGHT + bottom + space.md) }],
   }));
   const routes = useMemo(() => new Map(state.routes.map((route) => [route.name, route])), [state.routes]);
-  const backdrop = items[index]?.grouped ? colors.grouped : colors.background;
 
   return (
     <Animated.View
@@ -110,7 +107,10 @@ export function TabBar({
       {/* O conteúdo clareia ao passar por trás da barra, para os nomes das abas continuarem legíveis. */}
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, gradient('to bottom', alpha(backdrop, 0), alpha(backdrop, 0.92))]}
+        style={[
+          StyleSheet.absoluteFill,
+          gradient('to bottom', alpha(colors.background, 0), alpha(colors.background, 0.92)),
+        ]}
       />
       <Glass
         accessibilityRole="tablist"

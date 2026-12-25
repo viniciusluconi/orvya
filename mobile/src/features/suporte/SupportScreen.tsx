@@ -8,6 +8,7 @@ import { ScrollScreen } from '@/components/Screen';
 import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useOpenOrCopy } from '@/features/configuracoes/useOpenOrCopy';
+import { SYSTEM, THIS_DEVICE } from '@/lib/device';
 import { SITE_LINKS } from '@/lib/config';
 import { openExternalLink } from '@/lib/links';
 import { colors, iconSize, size, space } from '@/theme';
@@ -17,7 +18,7 @@ const SUPPORT_EMAIL = 'suporte@orvya.net';
 
 /** Mensagem nova para o suporte, já com a versão do app e do iPhone. Nada do escritório nem dos clientes entra. */
 function supportMail(): string {
-  const about = `Orvya ${Application.nativeApplicationVersion ?? ''} · ${Device.modelName ?? 'iPhone'} · iOS ${Device.osVersion ?? ''}`;
+  const about = `Orvya ${Application.nativeApplicationVersion ?? ''} · ${Device.modelName ?? THIS_DEVICE} · ${SYSTEM} ${Device.osVersion ?? ''}`;
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Suporte Orvya')}&body=${encodeURIComponent(`\n\n${about}`)}`;
 }
 

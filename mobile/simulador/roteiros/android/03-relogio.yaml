@@ -1,0 +1,21 @@
+appId: net.orvya.ios
+name: Android, data e hora
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+- tapOn: 'Adicionar'
+- tapOn: 'Evento'
+- extendedWaitUntil:
+    visible: 'Título do evento.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: a06-novo-evento
+- tapOn: 'Hora, obrigatório.*'
+- extendedWaitUntil:
+    visible: '(?i)Aplicar'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: a07-relogio
+- back

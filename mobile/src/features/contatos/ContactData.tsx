@@ -278,7 +278,7 @@ function Copyable({ value, detail, label }: { value: string; detail?: string | n
       accessibilityLabel={[label, spoken(value), detail].filter(Boolean).join(', ')}
       accessibilityHint="Copia o valor"
       hitSlop={space.xs + 2}
-      onPress={() => void Clipboard.setStringAsync(value).then(() => toast.success('Copiado.'))}
+      onPress={() => void Clipboard.setStringAsync(value).then(() => toast.copied('Copiado.'))}
       style={({ pressed }) => [styles.copyable, pressed && styles.pressed]}
     >
       <View style={styles.value}>

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
   LinearTransition,
@@ -18,8 +18,8 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth } from '@/lib/auth';
+import { COPY_SHOWN_BY_SYSTEM } from '@/lib/device';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { colors, radius, space, type Color } from '@/theme';
@@ -27,6 +27,7 @@ import { Button, IconButton } from './Button';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
+import { ToastLayer } from './ToastLayer';
 
 type Tone = 'success' | 'info' | 'warning' | 'error' | 'loading';
 
@@ -54,6 +55,8 @@ const LOOK: Record<Exclude<Tone, 'loading'>, { icon: IconName; color: Color; dur
 
 export interface Toasts {
   success: (title: string, options?: ToastOptions) => number;
+  /** Algo foi copiado. Onde o próprio sistema já mostra o que foi, o app não repete: um aviso cobriria o outro. */
+  copied: (title: string) => void;
   info: (title: string, options?: ToastOptions) => number;
   warning: (title: string, options?: ToastOptions) => number;
   /** Texto pronto ou qualquer erro, já traduzido para a pessoa. */
@@ -114,6 +117,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
     return {
       success: (title, options) => show('success', title, options),
+      copied: (title) => {
+        if (COPY_SHOWN_BY_SYSTEM) haptics.success();
+        else show('success', title);
+      },
       info: (title, options) => show('info', title, options),
       warning: (title, options) => show('warning', title, options),
       loading: (title, options) => show('loading', title, options),
@@ -139,23 +146,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {/* Com o app bloqueado, o aviso novo ficaria por cima do bloqueio, com o texto e os botões à mostra. */}
       {items.length > 0 && !locked && (
-        <Overlay>
+        <ToastLayer>
           <ToastList items={items} raised={raised?.height ?? 0} onDismiss={dismiss} />
-        </Overlay>
+        </ToastLayer>
       )}
     </ToastContext.Provider>
-  );
-}
-
-/**
- * No iPhone, a camada de janela inteira fica acima das folhas nativas. Ela não prende o VoiceOver: o aviso é lido, e a tela
- * de baixo continua ao alcance.
- */
-function Overlay({ children }: { children: ReactNode }) {
-  return Platform.OS === 'ios' ? (
-    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>{children}</FullWindowOverlay>
-  ) : (
-    children
   );
 }
 
