@@ -24,8 +24,12 @@ export const EDGE = space.sm;
 /** Altura do nome da hora, com folga para a letra maior: numa linha sem altura, o iPhone não desenha o texto. */
 const LABEL = 24;
 const ALL_DAY_MAX = 4;
-/** Atividades que começam na mesma hora, lado a lado: na semana inteira, a coluna de cada dia é estreita. */
-const PER_HOUR_IN_WEEK = 2;
+/**
+ * Atividades que começam na mesma hora. Na semana inteira, a coluna de cada dia é estreita: cabem duas lado a lado ou uma, com a
+ * quantidade das outras ao lado.
+ */
+const WEEK = { most: 2, crowded: 1 };
+const COUNT_WIDTH = 24;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 export interface TimelineDay {
@@ -67,7 +71,7 @@ export function Timeline({
   const columns = days.map(({ day, items }) => ({
     day,
     allDay: items.filter((item) => !isTimed(item)),
-    ...layoutDay(items, week ? PER_HOUR_IN_WEEK : undefined),
+    ...(week ? layoutDay(items, WEEK.most, WEEK.crowded) : layoutDay(items)),
   }));
   const [hours, minutes] = splitDateTime(new Date(minute).toISOString()).time.split(':').map(Number);
   const now = hours * HOUR + minutes;
@@ -162,6 +166,9 @@ export function Timeline({
                     height={end - start - 2}
                     style={[
                       styles.slot,
+                      week &&
+                        hidden.some(({ hour }) => hour === Math.floor(start / HOUR)) &&
+                        styles.besideCount,
                       {
                         top: start,
                         height: end - start - 2,
@@ -177,7 +184,11 @@ export function Timeline({
                     count={count}
                     short={week}
                     onPress={() => onMore(day)}
-                    style={[styles.hourMore, { top: (hour + 1) * HOUR - 24 }]}
+                    style={
+                      week
+                        ? [styles.hourCount, { top: hour * HOUR }]
+                        : [styles.hourMore, { top: (hour + 1) * HOUR - 24 }]
+                    }
                   />
                 ))}
                 {day === today && (
@@ -343,6 +354,15 @@ const styles = StyleSheet.create({
   single: { justifyContent: 'center' },
   name: fonts.medium,
   struck: { textDecorationLine: 'line-through' },
+  besideCount: { paddingRight: COUNT_WIDTH + 1 },
+  hourCount: {
+    position: 'absolute',
+    right: 0,
+    width: COUNT_WIDTH,
+    height: HOUR,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   hourMore: {
     position: 'absolute',
     right: space.xs,

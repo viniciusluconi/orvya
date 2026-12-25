@@ -12,6 +12,7 @@ import {
   space,
   tagColors,
   typography,
+  wash,
   type Color,
 } from '.';
 import { contrast, READABLE } from './legible';
@@ -96,6 +97,16 @@ describe.each(SCHEMES)('leitura no tema %s', (scheme) => {
     for (const { background, text } of Object.values(tagColors))
       expect(contrast(background, text)).toBeGreaterThan(READABLE);
   });
+});
+
+test('o fundo de uma atividade é claro no claro, também o da audiência, que é preta', () => {
+  const seen = (color: Color) => {
+    const [r, g, b, part] = light(wash(color))
+      .match(/[\d.]+/g)!
+      .map(Number);
+    return [r, g, b].map((value) => Math.round(value * part + 255 * (1 - part)));
+  };
+  for (const color of Object.values(activityColors)) expect(Math.max(...seen(color))).toBeGreaterThan(232);
 });
 
 test('a mesma cor é sempre o mesmo valor, e a transparência vale para as duas versões', () => {

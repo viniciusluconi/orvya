@@ -185,10 +185,16 @@ export const illustrationColors: Record<Scheme, typeof illustrationDay> = {
   },
 };
 
-/** Fundo claro na cor de um tipo de atividade, atrás do texto. No escuro ela aparece menos, e leva mais cor. */
+/**
+ * Fundo claro na cor de um tipo de atividade, atrás do texto. No escuro ela aparece menos, e leva mais cor. O preto da
+ * audiência leva menos no claro: com a mesma parte das outras, viraria um cinza pesado.
+ */
 export function wash(color: Color, pressed?: boolean): Color {
   const { light, dark } = shadesOf(color);
-  return pressed ? themed(fade(light, 0.26), fade(dark, 0.4)) : themed(fade(light, 0.14), fade(dark, 0.26));
+  const part = color === colors.strong ? 0.07 : 0.14;
+  return pressed
+    ? themed(fade(light, part + 0.1), fade(dark, 0.4))
+    : themed(fade(light, part), fade(dark, 0.26));
 }
 
 const px = (value: string) => Number.parseFloat(value);

@@ -200,12 +200,17 @@ export interface Slot {
   columns: number;
 }
 
-/** Posição de cada horário na grade do dia. Os que se sobrepõem dividem a largura, até um limite por hora. */
+/**
+ * Posição de cada horário na grade do dia. Os que se sobrepõem dividem a largura, até `most` começando na mesma hora; quando
+ * passam disso, aparecem só os primeiros (`crowded`), e os demais são contados.
+ */
 export function layoutDay(
   items: Activity[],
   most = PER_HOUR,
+  crowded = most,
 ): { slots: Slot[]; hidden: { hour: number; count: number }[] } {
   const perHour = new Map<number, number>();
+  const shown = (hour: number) => (perHour.get(hour)! > most ? crowded : most);
   const timed = items
     .filter(isTimed)
     .map((activity) => {
@@ -221,12 +226,13 @@ export function layoutDay(
       };
     })
     .sort((a, b) => a.start - b.start || b.end - a.end)
-    .filter(({ start }) => {
-      const hour = Math.floor(start / 60);
-      const count = (perHour.get(hour) ?? 0) + 1;
-      perHour.set(hour, count);
-      return count <= most;
-    });
+    .map((item) => {
+      const hour = Math.floor(item.start / 60);
+      const order = (perHour.get(hour) ?? 0) + 1;
+      perHour.set(hour, order);
+      return { ...item, hour, order };
+    })
+    .filter(({ hour, order }) => order <= shown(hour));
 
   const slots: Slot[] = [];
   let group: Slot[] = [];
@@ -237,7 +243,7 @@ export function layoutDay(
     group = [];
     ends = [];
   };
-  for (const item of timed) {
+  for (const { hour: _hour, order: _order, ...item } of timed) {
     if (group.length && item.start >= Math.max(...ends)) close();
     const free = ends.findIndex((end) => end <= item.start);
     const column = free < 0 ? ends.length : free;
@@ -249,7 +255,7 @@ export function layoutDay(
     slots,
     hidden: [...perHour]
       .filter(([, count]) => count > most)
-      .map(([hour, count]) => ({ hour, count: count - most })),
+      .map(([hour, count]) => ({ hour, count: count - crowded })),
   };
 }
 

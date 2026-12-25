@@ -82,7 +82,8 @@ flows() {
 darken() {
   step 'Passando para o tema escuro'
   xcrun simctl ui "$id" appearance dark
-  sleep 4
+  # O simulador do iPad demora a avisar o app.
+  sleep 15
   xcrun simctl io "$id" screenshot "$output/$1.png"
 }
 # Sem entrar, nenhum outro roteiro anda: para aqui, em vez de esperar cada um falhar.

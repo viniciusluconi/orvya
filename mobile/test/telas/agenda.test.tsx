@@ -205,6 +205,23 @@ describe('no iPad', () => {
     expect(queries().at(-1)).toMatchObject({ from: '2026-12-24', to: '2026-12-24' });
   });
 
+  test('na hora lotada, aparece uma atividade e, ao lado, quantas mais há', async () => {
+    const hearings = ['Conciliação', 'Instrução', 'Mediação'].map((title, index) =>
+      event({
+        id: `h${index}`,
+        title,
+        startAt: `2026-12-24T12:${index}0:00.000Z`,
+        endAt: null,
+        dueDate: '2026-12-24',
+      }),
+    );
+    await openWeek({ 'GET /activities': inRange(hearings) });
+    expect(await button(/^Evento: Conciliação, quinta-feira/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Instrução|Mediação/ })).toBeNull();
+    await fireEvent.press(await button('Ver mais 2 atividades'));
+    expect(await button(/^Evento: Mediação/)).toBeTruthy();
+  });
+
   test('no mês, o calendário fica ao lado da lista do dia, e não dentro dela', async () => {
     await open();
     await fireEvent.press(await tab('Mês'));

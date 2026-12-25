@@ -175,6 +175,19 @@ describe('grade do dia', () => {
     ]);
   });
 
+  it('numa coluna estreita, a hora lotada mostra só a primeira', () => {
+    const items = [
+      at('a', '12:00', null),
+      at('b', '12:15', null),
+      at('c', '12:30', null),
+      at('d', '15:00', null),
+      at('e', '15:30', null),
+    ];
+    const { slots, hidden } = layoutDay(items, 2, 1);
+    expect(slots.map(({ activity: item }) => item.id)).toEqual(['a', 'd', 'e']);
+    expect(hidden).toEqual([{ hour: 9, count: 2 }]);
+  });
+
   it('mostra quatro por hora e conta as demais', () => {
     const { slots, hidden } = layoutDay(
       Array.from({ length: 6 }, (_, index) => at(`x${index}`, '12:00', '22T12:30')),
