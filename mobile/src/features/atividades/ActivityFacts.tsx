@@ -17,6 +17,7 @@ import { RowLine } from '@/components/Surface';
 import { Text, type TextTone } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useMembers } from '@/features/comum/lookups';
+import { LETTER_WIDTH } from '@/lib/device';
 import { confirm } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
 import { colors, size, space } from '@/theme';
@@ -226,7 +227,7 @@ function Fact({
   menu,
 }: FactProps & { labelWidth: number; last: boolean }) {
   // Acompanha o tamanho de letra do iPhone até o limite do app.
-  const width = labelWidth * Math.min(useWindowDimensions().fontScale, 1.4);
+  const width = labelWidth * LETTER_WIDTH * Math.min(useWindowDimensions().fontScale, 1.4);
   const content: ReactNode = (
     <>
       <Text tone="muted" style={{ width }}>

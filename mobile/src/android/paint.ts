@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { Scheme } from '@/theme/themed';
 import { pairOf } from '@/theme/themed';
 
@@ -37,7 +38,15 @@ function paintObject(source: object, scheme: Scheme): object {
     next ??= { ...source };
     next[key] = painted;
   }
-  return next ?? source;
+  return withoutShadows(next ?? source);
+}
+
+/** Antes do Android 9 não há a sombra do estilo: vale a do sistema, sem a qual um botão branco some no branco. */
+const OLD = Number(Platform.Version) < 28;
+function withoutShadows(style: object): object {
+  if (!OLD || !('boxShadow' in style)) return style;
+  const { boxShadow: _shadow, ...rest } = style;
+  return { ...rest, elevation: 2 };
 }
 
 /** Listas e objetos comuns. Um estilo animado, um valor nativo e um elemento do React passam intactos. */

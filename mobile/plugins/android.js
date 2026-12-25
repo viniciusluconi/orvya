@@ -43,7 +43,12 @@ const APPEARANCE = {
   colorAccent: '#2781F6',
   dialogCornerRadius: '28dp',
   'android:dialogCornerRadius': '28dp',
+  // Fundo das perguntas, no tom das folhas em cada tema, e a letra do app.
+  colorBackgroundFloating: '@color/janela',
+  'android:fontFamily': '@font/xml_inter',
+  buttonBarButtonStyle: '@style/BotaoDePergunta',
 };
+const QUESTION_BUTTON = { 'android:textAllCaps': 'false', 'android:letterSpacing': '0' };
 const withAppearance = (config) =>
   withAndroidStyles(config, (mod) => {
     for (const [name, value] of Object.entries(APPEARANCE))
@@ -52,14 +57,27 @@ const withAppearance = (config) =>
         parent: AndroidConfig.Styles.getAppThemeGroup(),
         name,
         value,
-        targetApi: name.startsWith('android:') ? '28' : undefined,
+        targetApi: name === 'android:dialogCornerRadius' ? '28' : undefined,
+      });
+    for (const [name, value] of Object.entries(QUESTION_BUTTON))
+      mod.modResults = AndroidConfig.Styles.assignStylesValue(mod.modResults, {
+        add: true,
+        parent: { name: 'BotaoDePergunta', parent: 'Widget.AppCompat.Button.ButtonBar.AlertDialog' },
+        name,
+        value,
       });
     return mod;
   });
 
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
 const excluded = DOMAINS.map((domain) => `<exclude domain="${domain}" path="." />`);
+const windowColor = (color) => `<resources>
+  <color name="janela">${color}</color>
+</resources>
+`;
 const RULES = {
+  'main/res/values/janela.xml': windowColor('#FFFFFF'),
+  'main/res/values-night/janela.xml': windowColor('#2C2C2E'),
   'main/res/xml/sem_backup.xml': `<full-backup-content>
   ${excluded.join('\n  ')}
 </full-backup-content>

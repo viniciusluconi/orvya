@@ -20,5 +20,8 @@ export const SETTINGS = android
  */
 export const DRAWER_EDGE = android ? 56 : 24;
 
+/** A letra do Android (a Inter) é um pouco mais larga: vale para as colunas de largura fixa. */
+export const LETTER_WIDTH = android ? 1.08 : 1;
+
 /** Sistema do aparelho, para o suporte e a lista de acessos. */
 export const SYSTEM = android ? 'Android' : 'iOS';

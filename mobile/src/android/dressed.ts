@@ -5,6 +5,7 @@ import { createElement, type ComponentType, type ElementType } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -30,6 +31,7 @@ import {
 } from 'react-native-keyboard-controller';
 import Animated from 'react-native-reanimated';
 import { alpha, colors, type Color } from '@/theme';
+import { oldBold } from '@/theme/oldWeight';
 import { useScheme } from '@/theme/scheme';
 import { paint, paintProps } from './paint';
 
@@ -50,13 +52,25 @@ function dress<P extends object>(component: ComponentType<P>, adapt?: (props: P)
 }
 
 const base = StyleSheet.create({
-  text: { fontFamily: 'Inter', includeFontPadding: false },
-  input: { fontFamily: 'Inter', includeFontPadding: false, padding: 0 },
+  // Um pouco mais juntas, as letras da Inter ficam com a largura das do iPhone.
+  text: { fontFamily: 'Inter', includeFontPadding: false, letterSpacing: -0.15 },
+  input: { fontFamily: 'Inter', includeFontPadding: false, letterSpacing: -0.15, padding: 0 },
+  /** Na Inter, os algarismos de largura igual também alargam o hífen: "E-mail" viraria "E - mail". */
+  figures: { fontVariant: [] },
+  bold: oldBold,
   single: { textAlignVertical: 'center' },
   multiline: { textAlignVertical: 'top' },
 });
 
-const adaptText = (props: TextProps): TextProps => ({ ...props, style: [base.text, props.style] });
+/** Antes do Android 9, uma letra é normal ou negrito: o seminegrito dos títulos sairia normal. */
+const OLD = Number(Platform.Version) < 28;
+const boldOf = (style: TextProps['style']) =>
+  OLD && Number(StyleSheet.flatten(style)?.fontWeight) >= 600 && base.bold;
+
+const adaptText = (props: TextProps): TextProps => ({
+  ...props,
+  style: [base.text, props.style, base.figures, boldOf(props.style)],
+});
 
 /** O Android pinta o trecho selecionado com a cor inteira: ela vai para o cursor, e a seleção fica clara. */
 const adaptInput = (props: TextInputProps): TextInputProps => {

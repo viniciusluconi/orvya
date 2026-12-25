@@ -73,7 +73,7 @@ function sendNotice(done) {
     tenantId: tenant.id,
     userId: user.id,
     from: '1',
-    'google.message_id': 'm1',
+    'google.message_id': `m${Date.now()}`,
   };
   adb(
     [
@@ -152,7 +152,10 @@ http
     if (path === '/_aviso') return (ANDROID ? sendNotice : sendPush)((error) => reply(error ? 500 : 204));
     // Só no Android, para trocar o tema e a posição com o app aberto no meio de um roteiro.
     if (path === '/_tema')
-      return adb([`cmd uimode night ${url.search === '?escuro' ? 'yes' : 'no'}`], () => reply(204));
+      // Responde depois de as cores trocarem: numa máquina lenta, a captura chegaria antes delas.
+      return adb([`cmd uimode night ${url.search === '?escuro' ? 'yes' : 'no'}`], () =>
+        setTimeout(() => reply(204), 5000),
+      );
     if (path === '/_girar')
       return adb([`settings put system user_rotation ${url.search.slice(1)}`], () => reply(204));
     if (path === '/auth/csrf')

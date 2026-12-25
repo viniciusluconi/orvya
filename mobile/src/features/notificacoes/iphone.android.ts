@@ -28,9 +28,10 @@ export const iphone: typeof contract = {
 
   token: async () => {
     await prepareNotices();
-    const token = String((await Notifications.getDevicePushTokenAsync()).data);
     await quiet(Notifications.registerTaskAsync(TASK));
-    return token;
+    // O emulador dos testes não tem o serviço do Google: quem entrega o aviso é o servidor de mentira.
+    if (!Device.isDevice) return 'aparelho-ficticio-do-emulador-1234567890';
+    return String((await Notifications.getDevicePushTokenAsync()).data);
   },
   onToken(listener) {
     const subscription = Notifications.addPushTokenListener(({ data }) => listener(String(data)));

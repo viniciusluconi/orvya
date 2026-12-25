@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -88,12 +89,19 @@ class OrvyaMenu(
     popup.verticalOffset = dp(4f)
     val place = IntArray(2).also { anchor.getLocationInWindow(it) }
     val atEnd = place[0] + anchor.width / 2 > anchor.rootView.width / 2 && anchor.width < popup.width
+    // Preso a uma linha inteira, ele não encosta na borda da tela.
+    if (anchor.width > popup.width * 1.4) popup.horizontalOffset = if (atEnd) -dp(12f) else dp(12f)
     popup.setDropDownGravity(if (atEnd) Gravity.END else Gravity.START)
     popup.setBackgroundDrawable(
-      GradientDrawable().apply {
+      // O respiro de dentro por aqui, e não por `setPadding`, que só existe do Android 10 em diante.
+      object : GradientDrawable() {
+        override fun getPadding(padding: Rect): Boolean {
+          padding.set(0, dp(6f), 0, dp(6f))
+          return true
+        }
+      }.apply {
         cornerRadius = 22 * density
         setColor(color("background"))
-        setPadding(0, dp(6f), 0, dp(6f))
       },
     )
     popup.setOnItemClickListener { _, _, index, _ ->

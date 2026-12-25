@@ -35,6 +35,11 @@ yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null
 echo no | "$tools/avdmanager" create avd --force -n "orvya-$kind" -k "$image" -d "$profile" > /dev/null
 config=$ANDROID_AVD_HOME/orvya-$kind.avd/config.ini
 sed -i '/^hw.keyboard=/d; /^hw.ramSize=/d; /^disk.dataPartition.size=/d' "$config"
+# O tablet, como o iPad: em pé é a posição de partida.
+if [ "$kind" = tablet ]; then
+  sed -i '/^hw.lcd.width=/d; /^hw.lcd.height=/d; /^hw.initialOrientation=/d' "$config"
+  printf 'hw.lcd.width=1536\nhw.lcd.height=2048\nhw.initialOrientation=portrait\n' >> "$config"
+fi
 printf 'hw.keyboard=no\nhw.ramSize=4096\ndisk.dataPartition.size=4G\n' >> "$config"
 
 "$ANDROID_HOME/emulator/emulator" -avd "orvya-$kind" -no-window -no-audio -no-boot-anim -no-snapshot \
@@ -66,7 +71,8 @@ step 'Reiniciando em português'
 "$adb" shell 'setprop persist.sys.locale pt-BR; setprop persist.sys.timezone America/Sao_Paulo'
 "$adb" shell 'stop; setprop sys.boot_completed 0; start'
 ready
-# O voltar é pelo gesto, o padrão dos aparelhos novos; o Android 8 só tem os três botões. As capturas mostram sempre a mesma barra do alto, e o teclado aparece como num aparelho de verdade.
+# O voltar é pelo gesto, o padrão dos aparelhos novos; o Android 8 só tem os três botões. As capturas mostram sempre a mesma
+# barra do alto, e o teclado aparece como num aparelho de verdade.
 "$adb" shell 'settings put secure show_ime_with_hard_keyboard 1
   settings put global sysui_demo_allowed 1
   settings put system accelerometer_rotation 0
@@ -91,6 +97,11 @@ grep -rl 'appId: net.orvya.ios' "$flows" | xargs sed -i "s/appId: net.orvya.ios/
 # O menu lateral se puxa um pouco depois da borda, que é do gesto de voltar do sistema.
 sed -i 's/start: 0%, 50%/start: 9%, 50%/' "$flows/08-contatos.yaml"
 
+# O aviso rápido some em quatro segundos, e o Maestro esperaria a tela parar antes de olhar.
+sed -i "s/^- tapOn: 'Copiar número CNJ'/- tapOn:\n    text: 'Copiar número CNJ'\n    waitToSettleTimeoutMs: 300/" "$flows/07-processos.yaml"
+# A permissão e a barra de notificações são outras: o do Android é android/04-aviso.yaml.
+rm "$flows/20-aviso.yaml"
+
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=180000
 failed=0
@@ -111,6 +122,21 @@ else
   if [ "$kind" = celular ]; then run resultado "$flows" || failed=1; fi
   run android "$flows/android" || failed=1
 fi
+if [ "$kind" = tablet ]; then
+  step 'Outros tamanhos de tela'
+  "$adb" shell settings put system user_rotation 0
+  # Largura x altura e densidade: tablet de 8, de 13 deitado, dobrável aberto e metade da tela de um tablet.
+  for size in '8-polegadas 1200x1920 240' '13-deitado 2560x1600 200' 'dobravel 1840x2208 420' 'metade 800x1600 200'; do
+    read -r name pixels density <<< "$size"
+    "$adb" shell "wm size $pixels; wm density $density"
+    sleep 6
+    shot "97-$name"
+  done
+  "$adb" shell 'wm size reset; wm density reset'
+  sleep 4
+fi
+# O Android 8 não tem tema escuro.
+if [ "$kind" = pequeno ]; then exit $failed; fi
 step 'Passando para o tema escuro'
 "$adb" shell cmd uimode night yes
 sleep 4
