@@ -6,7 +6,7 @@
 #
 # APK para instalar num aparelho: Actions › App Android › Run workflow. Ele tem outro identificador
 # (net.orvya.android.teste) e convive com o app da loja; fala com o Orvya de verdade.
-# Segredo, opcional: FIREBASE_ANDROID_JSON_BASE64, o google-services.json em base64. Sem ele, o app monta sem avisos.
+# Segredo, opcional: FIREBASE_ANDROID_JSON, o texto do google-services.json. Sem ele, o app monta sem avisos.
 name: App Android
 
 on:
@@ -53,6 +53,8 @@ jobs:
     name: APK (${{ matrix.para }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      TEM_AVISOS: ${{ secrets.FIREBASE_ANDROID_JSON != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -78,10 +80,17 @@ jobs:
       - name: Chave de testes
         run: tar -xzOf node_modules/expo/template.tgz package/android/app/debug.keystore > android/app/debug.keystore
       - name: Avisos
-        if: env.ARQUIVO != ''
+        if: matrix.para == 'aparelho' && env.TEM_AVISOS == 'true'
         env:
-          ARQUIVO: ${{ secrets.FIREBASE_ANDROID_JSON_BASE64 }}
-        run: base64 -d <<< "$ARQUIVO" > android/app/google-services.json
+          ARQUIVO: ${{ secrets.FIREBASE_ANDROID_JSON }}
+        run: |
+          printf '%s' "$ARQUIVO" > android/app/google-services.json
+          node -e '
+            const { client } = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            const names = client.map((item) => item.client_info.android_client_info.package_name);
+            const ready = names.includes("net.orvya.android.teste");
+            console.log(ready ? "Este APK recebe avisos." : "O arquivo não tem o app de teste: este APK sai sem avisos.");
+          ' android/app/google-services.json
       - name: Build
         env:
           EXPO_PUBLIC_ORVYA_URL: ${{ matrix.servidor }}

@@ -75,7 +75,7 @@ cd mobile/android && ./gradlew :app:assembleRelease -PorvyaTeste   # precisa de 
 ```
 
 O arquivo do Firebase (`android/app/google-services.json`) nunca é versionado: no GitHub, vem do segredo
-`FIREBASE_ANDROID_JSON_BASE64`. A chave de envio da Google Play também não: o envio à loja ainda não está montado.
+`FIREBASE_ANDROID_JSON`. A chave de envio da Google Play também não: o envio à loja ainda não está montado.
 
 ## Simulador e capturas
 
