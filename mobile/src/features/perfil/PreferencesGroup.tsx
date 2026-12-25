@@ -7,7 +7,7 @@ import { OptionSheet } from '@/components/Select';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useAuth, useMe } from '@/lib/auth';
-import { CalendarSheet } from './CalendarSheet';
+import { CALENDAR_TITLE, CalendarSheet } from './CalendarSheet';
 import { THIS_DEVICE } from '@/lib/device';
 
 /** Avisos, fuso horário e agenda no Calendário: as abas "Notificações" e "Agenda" do perfil no web. */
@@ -57,12 +57,7 @@ export function PreferencesGroup() {
           disabled={saving}
           onPress={() => setSheet('timezone')}
         />
-        <MenuRow
-          icon="calendar-plus"
-          label={`Agenda no Calendário do ${THIS_DEVICE}`}
-          last
-          onPress={() => setSheet('calendar')}
-        />
+        <MenuRow icon="calendar-plus" label={CALENDAR_TITLE} last onPress={() => setSheet('calendar')} />
       </MenuGroup>
       <OptionSheet
         open={sheet === 'timezone'}

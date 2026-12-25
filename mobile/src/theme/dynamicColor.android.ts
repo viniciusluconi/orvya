@@ -1,7 +1,5 @@
+import { processColor } from 'react-native';
 import type { Color } from './themed';
-
-const HEX = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i;
-const RGBA = /^rgba\((\d+, \d+, \d+), ([\d.]+)\)$/;
 
 let count = 0;
 
@@ -11,17 +9,9 @@ let count = 0;
  * versão do tema de agora.
  */
 export function dynamicColor(light: string, _dark: string): Color {
-  const hex = HEX.exec(light);
-  const [base, opacity] = hex
-    ? [
-        hex
-          .slice(1)
-          .map((part) => Number.parseInt(part, 16))
-          .join(', '),
-        '1',
-      ]
-    : (RGBA.exec(light)?.slice(1) ?? []);
-  if (!base) throw new Error(`Cor fora do formato do tema: ${light}`);
+  // Uma cor vinda de um texto colado pode estar em qualquer formato; a que nem o sistema entende não pinta nada.
+  const packed = Number(processColor(light) ?? 0) >>> 0;
+  const [a, r, g, b] = [24, 16, 8, 0].map((shift) => (packed >>> shift) & 255);
   const mark = (++count).toString(2).replaceAll('0', ' ').replaceAll('1', '\t');
-  return `rgba(${base}, ${opacity}${mark})`;
+  return `rgba(${r}, ${g}, ${b}, ${Number((a / 255).toFixed(3))}${mark})`;
 }

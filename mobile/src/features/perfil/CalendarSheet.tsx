@@ -8,8 +8,22 @@ import { Banner, QueryView } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { openExternalLink } from '@/lib/links';
+import { SYSTEM, THIS_DEVICE } from '@/lib/device';
 import { space } from '@/theme';
-import { THIS_DEVICE } from '@/lib/device';
+
+/** O Google Agenda só recebe uma agenda por link no computador; daí em diante, ela aparece também no celular. */
+const GOOGLE = SYSTEM === 'Android';
+const TEXTS = GOOGLE
+  ? {
+      title: 'Agenda no Google Agenda',
+      description: `Copie o link e, no computador, abra o Google Agenda. Em "Outras agendas", escolha "Do URL" e cole. Seus compromissos do Orvya aparecem também no app Google Agenda deste ${THIS_DEVICE}, só para consulta.`,
+    }
+  : {
+      title: `Agenda no Calendário do ${THIS_DEVICE}`,
+      description: `Veja seus compromissos do Orvya no app Calendário. A agenda é só para consulta, e o ${THIS_DEVICE} a atualiza de tempos em tempos.`,
+    };
+
+export const CALENDAR_TITLE = TEXTS.title;
 
 /** Assinatura da agenda no Calendário. O endereço dá acesso aos compromissos: só é pedido com a folha aberta. */
 export function CalendarSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -38,12 +52,7 @@ export function CalendarSheet({ open, onClose }: { open: boolean; onClose: () =>
   };
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={`Agenda no Calendário do ${THIS_DEVICE}`}
-      description={`Veja seus compromissos do Orvya no app Calendário. A agenda é só para consulta, e o ${THIS_DEVICE} a atualiza de tempos em tempos.`}
-    >
+    <Sheet open={open} onClose={onClose} title={TEXTS.title} description={TEXTS.description}>
       <View style={styles.body}>
         <QueryView
           query={query}
@@ -58,20 +67,23 @@ export function CalendarSheet({ open, onClose }: { open: boolean; onClose: () =>
           {({ url, webcalUrl }) => (
             <>
               <View style={styles.actions}>
-                <Button
-                  title="Adicionar ao Calendário"
-                  icon="calendar-plus"
-                  size="lg"
-                  block
-                  haptic
-                  onPress={() => void add(webcalUrl)}
-                />
+                {!GOOGLE && (
+                  <Button
+                    title="Adicionar ao Calendário"
+                    icon="calendar-plus"
+                    size="lg"
+                    block
+                    haptic
+                    onPress={() => void add(webcalUrl)}
+                  />
+                )}
                 <Button
                   title="Copiar link"
-                  variant="neutral"
                   icon="copy"
-                  hug
                   onPress={() => void copy(url)}
+                  {...(GOOGLE
+                    ? { size: 'lg' as const, block: true }
+                    : { variant: 'neutral' as const, hug: true })}
                 />
               </View>
               <Banner tone="gray">Não compartilhe este link: quem o tiver vê seus compromissos.</Banner>

@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "test": "jest",
+    "test:android": "jest --config jest.android.config.js",
     "test:scripts": "node --test \"scripts/*.test.mjs\" \"simulador/*.test.mjs\"",
     "doctor": "expo-doctor"
   },

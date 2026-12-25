@@ -1,5 +1,6 @@
 # App do Orvya no Android: monta o APK de teste e percorre as telas no emulador, em celular e tablet, no claro e no escuro.
-# Só roda quando o app ou os pacotes que ele usa do web mudam. Os testes de código são os de mobile.yml.
+# Só roda quando o app ou os pacotes que ele usa do web mudam. Tipos, lint e os testes
+# do iPhone são de mobile.yml.
 #
 # Nada daqui vai para a Google Play. O repositório é público: os passos escrevem nomes e versões, nunca um segredo.
 #
@@ -38,6 +39,17 @@ defaults:
     working-directory: mobile
 
 jobs:
+  testes:
+    name: Testes na variante do Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:android -- --ci
+
   montar:
     name: APK (${{ matrix.para }})
     runs-on: ubuntu-24.04
