@@ -13,7 +13,18 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { alpha, colors, column, gradient, radius, size, space, useLayout, useWindowControls } from '@/theme';
+import {
+  alpha,
+  colors,
+  column,
+  gradient,
+  radius,
+  size,
+  space,
+  useLayout,
+  useWindowControls,
+  WHITE_PAGES,
+} from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
@@ -22,7 +33,7 @@ import { SkeletonRows } from './Loading';
 import { LastRow } from './Row';
 import { useSideDrawer } from './SideDrawer';
 import { ErrorState } from './States';
-import { Block, InBlock, Page, useBackdrop, useFill, useGrouped } from './Surface';
+import { Block, InBlock, Page, useBackdrop, useBlockLift, useFill, useGrouped } from './Surface';
 import { Text } from './Text';
 
 /** Cabeçalho das telas de abertura das abas: o botão do menu lateral, o título e as ações, em botões de vidro. */
@@ -189,16 +200,26 @@ export function Footer({ children, style }: { children: ReactNode; style?: Style
 
 /**
  * Linha de uma lista. Numa tela em blocos, as linhas formam um bloco só, com os cantos na primeira e na última; no branco,
- * vão de ponta a ponta.
+ * vão de ponta a ponta. Onde a própria página é branca, cada linha de uma tela em blocos é um bloco.
  */
 function Cell({ first, last, children }: { first: boolean; last: boolean; children: ReactNode }) {
+  const grouped = useGrouped();
+  const lift = useBlockLift();
   const row = (
-    <LastRow value={last}>
+    <LastRow value={last || (WHITE_PAGES && grouped)}>
       <DrawnGlass>{children}</DrawnGlass>
     </LastRow>
   );
   const backgroundColor = useFill();
-  if (!useGrouped()) return row;
+  if (!grouped) return row;
+  if (WHITE_PAGES)
+    return (
+      <View
+        style={[styles.cell, styles.cellFirst, styles.cellLast, styles.cellAlone, lift, { backgroundColor }]}
+      >
+        <InBlock>{row}</InBlock>
+      </View>
+    );
   return (
     <View style={[styles.cell, { backgroundColor }, first && styles.cellFirst, last && styles.cellLast]}>
       <InBlock>{row}</InBlock>
@@ -452,6 +473,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderCurve: 'continuous',
   },
+  cellAlone: { marginBottom: space.md },
   cellFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   cellLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   blockInset: { marginHorizontal: space.lg },

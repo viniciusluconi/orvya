@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/Icon';
-import { blockShape, useFill, useGrouped } from '@/components/Surface';
+import { blockShape, useBlockLift, useFill, useGrouped } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { bytes } from '@/lib/format';
 import { colors, radius, space } from '@/theme';
@@ -20,6 +20,7 @@ export function OpenCard({
   /** No lugar do tamanho (ex.: o arquivo que vai ser trocado). */
   note?: string;
 }) {
+  const lift = useBlockLift();
   const fill = useFill();
   const corners = useGrouped() ? radius.card : radius.control;
   const link = document.kind === 'LINK';
@@ -38,6 +39,7 @@ export function OpenCard({
       onPress={() => void actions.open(document)}
       style={({ pressed }) => [
         styles.card,
+        lift,
         { borderRadius: corners, backgroundColor: pressed ? colors.neutralPressed : fill },
       ]}
     >

@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { createContext, use, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { colors, hairline, layers, radius, space, type Color } from '@/theme';
+import { blockLift, colors, hairline, layers, radius, space, type Color } from '@/theme';
 
 /**
  * O que está atrás: `white`, o branco do app; `page`, o cinza bem claro das telas em blocos; `fill`, o cinza de um bloco dentro
@@ -39,6 +39,9 @@ export function useGrouped() {
   const { tone } = use(SurfaceContext);
   return tone === 'page' || tone === 'fill';
 }
+
+/** O destaque de um bloco colocado direto na página. */
+export const useBlockLift = () => use(SurfaceContext).tone === 'page' && blockLift;
 
 /** Dentro de um bloco: a divisória das linhas para antes da borda dele. Numa lista solta, ela vai até o fim da tela. */
 const BlockContext = createContext(false);
@@ -115,9 +118,13 @@ export interface BlockProps extends ViewProps {
 
 /** Bloco de conteúdo, no lugar dos cartões com contorno: branco no cinza e, dentro de outro bloco ou no branco, cinza. */
 export function Block({ children, padded, style, ...props }: BlockProps) {
-  const backgroundColor = colorOf(blockOn(use(SurfaceContext)));
+  const surface = use(SurfaceContext);
+  const backgroundColor = colorOf(blockOn(surface));
   return (
-    <View {...props} style={[styles.block, { backgroundColor }, padded && styles.padded, style]}>
+    <View
+      {...props}
+      style={[styles.block, useBlockLift(), { backgroundColor }, padded && styles.padded, style]}
+    >
       <InBlock>{children}</InBlock>
     </View>
   );

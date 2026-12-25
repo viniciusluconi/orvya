@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { DRAWER_EDGE } from '@/lib/device';
 import { haptics } from '@/lib/haptics';
 import { useBackClose } from '@/lib/useBackClose';
-import { colors, glassShadow, radius, size } from '@/theme';
+import { colors, glassShadow, hairline, radius, size, WHITE_PAGES } from '@/theme';
 import { motion } from '@/theme/motion';
 import { OnSidebar } from './Surface';
 
@@ -155,7 +155,12 @@ const styles = StyleSheet.create({
   // O fundo do menu aparece também nos cantos da tela empurrada.
   host: { flex: 1, overflow: 'hidden', backgroundColor: colors.sidebar },
   menu: { position: 'absolute', top: 0, bottom: 0, left: 0 },
-  docked: { width: size.sidebar, backgroundColor: colors.sidebar },
+  docked: {
+    width: size.sidebar,
+    backgroundColor: colors.sidebar,
+    // Branco ao lado de branco: a linha fina diz onde o menu acaba.
+    ...(WHITE_PAGES && { borderRightWidth: hairline, borderRightColor: colors.border }),
+  },
   screen: {
     flex: 1,
     overflow: 'hidden',

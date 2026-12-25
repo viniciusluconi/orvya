@@ -63,6 +63,9 @@ verdade.
 
 O mesmo arranjo, as mesmas cores, ícones, pílulas e cantos. O que segue a plataforma:
 
+- **Fundo:** no claro, as páginas e o menu lateral são brancos, sem o cinza (`src/theme/look.android.ts`). Quem separa um bloco
+  da página é uma sombra leve (`blockLift`), e cada item de uma lista em blocos é um bloco, também os processos. Com o menu
+  aberto, a página atrás dele escurece.
 - **Letra:** a Inter, a fonte do web. É a que mais se parece com a do iPhone, e a do sistema muda de um fabricante para outro.
 - **Vidro:** superfície cheia, sem desfoque, com o tom e a sombra da marca.
 - **Barra:** o título fica à esquerda, ao lado do botão de voltar. Ela é do app (`ScreenHeader`), com os botões em pílulas.

@@ -17,7 +17,7 @@ import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { ApiError } from '@/lib/errors';
 import { useCursorList, useRefetchOnFocus } from '@/lib/lists';
-import { colors, space } from '@/theme';
+import { colors, space, WHITE_PAGES } from '@/theme';
 import {
   filterLabels,
   NO_FILTERS,
@@ -48,7 +48,7 @@ const isReadOnlyRefusal = (error: unknown) =>
 export function MattersScreen() {
   const add = useAddMenu(['MATTER']);
   return (
-    <Page tab>
+    <Page tab grouped={WHITE_PAGES}>
       <TabHeader
         title="Processos"
         actions={add.available && <IconButton icon="plus" label="Adicionar processo" {...add.button} />}

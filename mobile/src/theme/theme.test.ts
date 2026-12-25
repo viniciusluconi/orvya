@@ -13,6 +13,7 @@ import {
   tagColors,
   typography,
   wash,
+  WHITE_PAGES,
   type Color,
 } from '.';
 import { contrast, READABLE } from './legible';
@@ -35,9 +36,11 @@ test('no claro, as cores da identidade em uso no web', () => {
   expect(light(activityColors.DEADLINE)).toBe(colors.danger);
 });
 
-test('no claro, o centro é branco, e o que está em volta, quase', () => {
+test('no claro, o centro é branco, e o que está em volta, quase; no Android, a página e o menu também', () => {
   expect(layers.white.map(light)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF']);
-  for (const gray of [colors.grouped, colors.sidebar, ...layers.fill]) {
+  const around = [colors.grouped, colors.sidebar];
+  if (WHITE_PAGES) expect(around.map(light)).toEqual(['#FFFFFF', '#FFFFFF']);
+  for (const gray of [...(WHITE_PAGES ? [] : around), ...layers.fill]) {
     expect(contrast(light(gray), '#FFFFFF')).toBeGreaterThan(1);
     // O cinza dos Ajustes do iPhone, que era o fundo antes, tem 1,12.
     expect(contrast(light(gray), '#FFFFFF')).toBeLessThan(1.1);

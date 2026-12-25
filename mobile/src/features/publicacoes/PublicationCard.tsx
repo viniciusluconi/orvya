@@ -14,7 +14,7 @@ import { Menu, type MenuAction, type MenuIcon } from '@/components/Menu';
 import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { date, plural } from '@/lib/format';
-import { colors, radius, size, space } from '@/theme';
+import { blockLift, colors, radius, size, space } from '@/theme';
 import { communicationLabel, matterTitle, processNumber, publicationDate, treatedLabel } from './rules';
 import { publicationPreview } from './text';
 import type { ListAnalysis, Publication, PublicationStatus } from './types';
@@ -358,7 +358,8 @@ const styles = StyleSheet.create({
   },
   rest: { flexGrow: 1, height: size.small },
   suggested: { width: '100%' },
-  swipe: { borderRadius: radius.card, borderCurve: 'continuous' },
+  // A sombra é daqui: o arrasto corta a do bloco de dentro.
+  swipe: { ...blockLift, borderRadius: radius.card, borderCurve: 'continuous' },
   panel: {
     flex: 1,
     flexDirection: 'row',
