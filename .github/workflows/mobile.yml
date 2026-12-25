@@ -44,6 +44,11 @@ on:
         type: choice
         options: [macos-26, macos-26-intel]
         default: macos-26
+      aparelho:
+        description: Aparelho do simulador. Um só, para conferir mais rápido uma correção
+        type: choice
+        options: [iPhone e iPad, iPhone, iPad]
+        default: iPhone e iPad
       simulador:
         description: Passar pelo simulador antes. Desligue só para um código que já passou por ele no PR
         type: boolean
@@ -164,10 +169,11 @@ jobs:
           curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Roteiros e capturas no iPhone
+        if: inputs.aparelho != 'iPad'
         run: simulador/rodar.sh "$APP" 'iPhone 17 Pro' build/capturas/iphone
       # Também depois de uma falha no iPhone: uma volta mostra os problemas dos dois.
       - name: Roteiros e capturas no iPad
-        if: success() || failure()
+        if: (success() || failure()) && inputs.aparelho != 'iPhone'
         run: simulador/rodar.sh "$APP" 'iPad Pro 11-inch' build/capturas/ipad
       - name: Capturas
         if: always()

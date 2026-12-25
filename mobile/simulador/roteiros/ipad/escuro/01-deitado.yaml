@@ -4,7 +4,7 @@ name: iPad deitado, no escuro
 - launchApp
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
-    visible: 'Contatos'
+    visible: 'Meu perfil'
     timeout: 120000
 - waitForAnimationToEnd
 - takeScreenshot: 94-ipad-escuro-agenda

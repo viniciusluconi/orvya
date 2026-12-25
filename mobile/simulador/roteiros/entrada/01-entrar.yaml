@@ -40,6 +40,13 @@ name: Entrada
 - tapOn:
     text: Agora Não|Not Now
     optional: true
+# No iPad, a pergunta é de outro app, e o roteiro não a enxerga: o toque vai direto no lugar do botão.
+- runFlow:
+    when:
+      true: ${IPAD == 'sim'}
+    commands:
+      - tapOn:
+          point: 41%, 59%
 - extendedWaitUntil:
     visible: 'Hoje, .*'
     timeout: 120000

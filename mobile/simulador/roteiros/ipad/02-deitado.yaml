@@ -13,8 +13,9 @@ name: iPad deitado
 - waitForAnimationToEnd
 - takeScreenshot: 85-ipad-menu
 - setOrientation: LANDSCAPE_LEFT
+# Só o menu fixo tem este nome: na barra de baixo, ele vem com a posição da aba.
 - extendedWaitUntil:
-    notVisible: 'Abrir o menu'
+    visible: 'Meu perfil'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 86-ipad-deitado-agenda

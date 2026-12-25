@@ -19,6 +19,8 @@ defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 types=$(xcrun simctl list devicetypes | sed -nE 's/^(.*) \(com\.apple.*$/\1/p')
 if ! grep -qFx "$model" <<< "$types"; then model=$(grep -F -m1 "$model" <<< "$types"); fi
 echo "Aparelho: $model"
+# Para o que muda num roteiro que serve aos dois.
+case $model in iPad*) ipad=sim ;; *) ipad=nao ;; esac
 id=$(xcrun simctl create "Orvya $model" "$model")
 APARELHO=$id node "$here/servidor.mjs" > "$output/servidor.log" 2>&1 &
 server=$!
@@ -58,7 +60,7 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 run() {
   local report=$1
   shift
-  maestro --device "$id" test --format junit --output "$output/$report.xml" --test-output-dir "$output" \
+  maestro --device "$id" test --env IPAD="$ipad" --format junit --output "$output/$report.xml" --test-output-dir "$output" \
     --debug-output "$output/detalhes" "$@"
 }
 # Numa máquina lenta, o controle do simulador às vezes cai no meio, ou um toque se perde antes de chegar ao app. Só isso
@@ -85,7 +87,7 @@ darken() {
 }
 # Sem entrar, nenhum outro roteiro anda: para aqui, em vez de esperar cada um falhar.
 flows entrada "$here/roteiros/entrada"
-if [[ $model == iPad* ]]; then
+if [ "$ipad" = sim ]; then
   flows ipad "$here/roteiros/ipad"
   darken 79-ipad-virou-escuro
   flows ipad-escuro "$here/roteiros/ipad/escuro"

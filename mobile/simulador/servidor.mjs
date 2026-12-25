@@ -16,8 +16,10 @@ const { recordedOn, answers } = JSON.parse(await readFile(file, 'utf8'));
 const CSRF = 'protecao-ficticia';
 const SESSION = 'sessao-ficticia-do-simulador-123456';
 
-const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-const days = Math.round((Date.parse(today) - Date.parse(recordedOn)) / 86_400_000);
+const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+/** Dias da gravação até hoje. A cada pedido, porque uma volta pode passar da meia-noite. */
+const daysSince = () =>
+  Math.round((Date.parse(calendar.format(new Date())) - Date.parse(recordedOn)) / 86_400_000);
 
 /** Soma dias a todas as datas de um texto, no formato da API (2026-12-22) e no dos textos (22/12/2026). */
 export function shift(text, by) {
@@ -89,6 +91,7 @@ const read = (request) =>
 http
   .createServer(async (request, response) => {
     const sent = await read(request);
+    const days = daysSince();
     const url = new URL(shift(decodeURI(request.url), -days), 'http://servidor');
     url.pathname = url.pathname.replace(/^\/api\/v1/, '');
     const { pathname: path } = url;
@@ -140,5 +143,5 @@ http
     return reply(404, { error: { code: 'NOT_FOUND', message: 'Recurso não encontrado.' } });
   })
   .listen(port, () =>
-    console.log(`Servidor do simulador em http://localhost:${port} (${days} dia(s) depois)`),
+    console.log(`Servidor do simulador em http://localhost:${port} (${daysSince()} dia(s) depois)`),
   );
