@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToday } from '@/components/Calendar';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { storage } from '@/lib/storage';
+import { useTabPress } from '@/lib/navigation';
 import type { Activity } from '../types';
 import {
   byDay,
@@ -118,10 +119,9 @@ export function useAgenda() {
     go({ ...patch, filters });
   };
   // Tocar na aba encerra o atalho: sem isto, ela continuaria só nas atrasadas até a pessoa escolher outra visão.
-  const onTabPress = useEffectEvent(() => {
+  useTabPress('agenda', () => {
     if (state.visiting) leave({ view: chosen, day: today });
   });
-  useEffect(() => navigation.addListener('tabPress' as never, () => onTabPress()), [navigation]);
 
   const query = useQuery(calendarQuery(state));
   // O escritório que nunca teve atividades vê a apresentação da agenda no lugar da grade vazia.

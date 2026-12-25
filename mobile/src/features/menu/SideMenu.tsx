@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Counter } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
+import { releaseUnsaved } from '@/components/FormScreen';
 import { Glass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
@@ -19,6 +20,7 @@ import { useUnreadCount } from '@/features/notificacoes/useUnreadCount';
 import { useAuth, useMe, usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
+import { chooseTab } from '@/lib/navigation';
 import { colors, fonts, radius, size, space } from '@/theme';
 import { useTabs, type Tab } from './useTabs';
 
@@ -68,15 +70,18 @@ export function SideMenu({ docked }: { docked?: boolean }) {
   const financial = perms.can('financial.access');
   const bottom = Math.max(insets.bottom - space.xs, space.md);
 
-  /** A tela entra por cima enquanto o menu se recolhe: na volta, a pessoa está de novo na aba. */
-  const go = (href: string) => () => {
-    if (docked) {
-      if (pathname === href) return;
-      if (router.canDismiss()) router.dismissAll();
-    }
-    router.push(href as Href);
+  /** Com o menu fixo, a tela ao lado pode ter algo por salvar: a pergunta de sempre vem antes da troca. */
+  const choose = (open: () => void, href?: string) => async () => {
+    if (docked && (pathname === href || !(await releaseUnsaved()))) return;
+    open();
     drawer?.close();
   };
+  /** A tela entra por cima enquanto o menu se recolhe: na volta, a pessoa está de novo na aba. */
+  const go = (href: string) =>
+    choose(() => {
+      if (docked && router.canDismiss()) router.dismissAll();
+      router.push(href as Href);
+    }, href);
   const isHere = (name: string) => (docked ? area === name : pathname === `/${name}`);
 
   const tabs = useTabs();
@@ -85,10 +90,10 @@ export function SideMenu({ docked }: { docked?: boolean }) {
     label,
     current: isHere(name),
     badge: badge ? { text: badge, spoken: `${badge} a tratar` } : undefined,
-    onPress: () => {
+    onPress: choose(() => {
       openHref(`/${name}` as Href);
-      drawer?.close();
-    },
+      chooseTab(name);
+    }),
   });
   const areaOf = (name: (typeof MENU_AREAS)[number], entry: Omit<Entry, 'onPress' | 'current'>): Entry => ({
     ...entry,

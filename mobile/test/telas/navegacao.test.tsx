@@ -1,6 +1,6 @@
 import { renderRouter } from 'expo-router/testing-library';
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as AppRoot from '@/app/_layout';
@@ -9,11 +9,13 @@ import SignInScreen from '@/app/entrar';
 import * as AppStack from '@/app/(app)/_layout';
 import * as AppTabs from '@/app/(app)/(abas)/_layout';
 import { TabHeader } from '@/components/Screen';
+import { useUnsavedGuard } from '@/components/FormScreen';
+import { useHeaderLeft } from '@/components/Header';
 import { useHiddenTabBar } from '@/components/TabBar';
 import { AssistantTab } from '@/features/assistente/AssistantScreen';
 import { api } from '@/lib/api';
 import { openHref } from '@/lib/links';
-import { goBack } from '@/lib/navigation';
+import { goBack, useTabPress } from '@/lib/navigation';
 import { secureStore } from '@/lib/secure-store';
 import { storage } from '@/lib/storage';
 import { CONFIG, messageBox, status, type } from '../dados/assistente';
@@ -35,6 +37,17 @@ jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () 
 jest.mock('@/features/notificacoes/AppBackground', () => ({ AppBackground: () => null }));
 
 const Blank = () => null;
+/** Um processo com uma nota por salvar. */
+function Matter() {
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
+  return <Text onPress={() => setDirty(true)}>Escrever uma nota</Text>;
+}
+/** Diz se a tela tem, ou não, o botão de voltar. */
+const Contacts = () => {
+  const left = useHeaderLeft();
+  return <Text>{left?.({}) === null ? 'Sem voltar' : 'Com voltar'}</Text>;
+};
 const Search = () => (
   <>
     <Text onPress={goBack}>Voltar da pesquisa</Text>
@@ -52,9 +65,12 @@ function Publications() {
 /** A tela inicial, com o cabeçalho de verdade e uma escolha da pessoa, como os filtros da Agenda. */
 function Agenda() {
   const [filter, setFilter] = useState('todos');
+  const [taps, setTaps] = useState(0);
+  useTabPress('agenda', () => setTaps(taps + 1));
   return (
     <>
       <TabHeader title="Título da Agenda" />
+      <Text>{`Toques na aba: ${taps}`}</Text>
       <Text onPress={() => setFilter('Carla')}>{`Responsável: ${filter}`}</Text>
     </>
   );
@@ -108,9 +124,9 @@ async function openTabs(received: number, me = ME, answers: Record<string, unkno
       '(app)/busca': Search,
       '(app)/configuracoes': Blank,
       '(app)/notificacoes': Blank,
-      '(app)/contatos/index': Blank,
+      '(app)/contatos/index': Contacts,
       '(app)/contatos/(folha)/novo': Blank,
-      '(app)/processos/[id]': Blank,
+      '(app)/processos/[id]': Matter,
     },
     { initialUrl: '/' },
   );
@@ -235,6 +251,7 @@ describe('menu lateral', () => {
 describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
   beforeEach(() => onTablet());
   const menu = () => within(screen.getByTestId('menu-fixo'));
+  const backOf = () => screen.queryByText('Com voltar');
 
   test('ele tem todas as abas, no lugar da barra de baixo, e nada para abrir', async () => {
     await openTabs(12, ME, { 'GET /captain/status': status(), 'GET /captain/chat/config': CONFIG });
@@ -278,6 +295,42 @@ describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
     expect(menu().getByLabelText('Contatos')).not.toBeSelected();
     await testRouter.back();
     expect(screen).toHavePathname('/agenda');
+  });
+
+  test('só a área escolhida no menu fica sem o botão de voltar', async () => {
+    await openTabs(0);
+    await fireEvent.press(menu().getByLabelText('Contatos'));
+    expect(backOf()).toBeNull();
+    // Aberta de dentro de um registro, a área tem para onde voltar.
+    await testRouter.push('/processos/p1');
+    await testRouter.push('/contatos');
+    expect(backOf()).toBeTruthy();
+  });
+
+  test('com algo por salvar na tela, pergunta antes de trocar de área', async () => {
+    const answers: string[] = [];
+    let answer = 'Continuar editando';
+    jest.spyOn(Alert, 'alert').mockImplementation((title, _message, buttons = []) => {
+      answers.push(String(title));
+      buttons.find(({ text }) => text === answer)?.onPress?.();
+    });
+    await openTabs(0);
+    await testRouter.push('/processos/p1');
+    await fireEvent.press(await screen.findByText('Escrever uma nota'));
+    await fireEvent.press(menu().getByLabelText('Contatos'));
+    expect(screen).toHavePathname('/processos/p1');
+    answer = 'Descartar alterações';
+    await fireEvent.press(menu().getByLabelText('Contatos'));
+    await waitFor(() => expect(screen).toHavePathname('/contatos'));
+    expect(answers).toEqual(['Descartar alterações?', 'Descartar alterações?']);
+    jest.restoreAllMocks();
+  });
+
+  test('escolher a aba no menu vale como tocar nela', async () => {
+    await openTabs(0);
+    expect(screen.getByText('Toques na aba: 0')).toBeTruthy();
+    await fireEvent.press(menu().getByLabelText('Agenda'));
+    expect(screen.getByText('Toques na aba: 1')).toBeTruthy();
   });
 
   test('um registro aberto continua na área dele, e a pesquisa abre ao lado', async () => {

@@ -42,11 +42,12 @@ export const stackHeaderOptions = {
 
 const noBack = () => null;
 
-/**
- * Área escolhida no menu fixo do iPad: é uma tela principal, que entra sem deslizar e não tem para onde voltar.
- */
-export const areaOptions = { animation: 'fade', headerBackVisible: false, headerLeft: noBack } as const;
+/** Área escolhida no menu fixo do iPad: é uma tela principal, sem para onde voltar. */
 export const AreaScreen = createContext(false);
+export const backOptions = (area: boolean) => ({
+  headerBackVisible: area ? false : undefined,
+  headerLeft: area ? noBack : stackHeaderOptions.headerLeft,
+});
 
 /** O começo da barra, para a tela que põe ali outro botão e depois o devolve. */
 export const useHeaderLeft = () => (use(AreaScreen) ? noBack : stackHeaderOptions.headerLeft);
