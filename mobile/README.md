@@ -1,6 +1,6 @@
 # App do Orvya
 
-App do escritório em React Native (Expo SDK 58, TypeScript). Nesta etapa, só iPhone e iPad. As telas, as regras e o
+App do escritório em React Native (Expo SDK 58, TypeScript), para iPhone, iPad, celulares e tablets Android. As telas, as regras e o
 visual seguem o app web deste repositório; o levantamento e as decisões estão em [PLANO.md](PLANO.md).
 
 ## Pastas
@@ -12,7 +12,8 @@ visual seguem o app web deste repositório; o levantamento e as decisões estão
 | `src/components`, `src/theme` | Componentes visuais e tema, com as cores e medidas de `frontend/packages/tokens`; o guia é o [VISUAL.md](VISUAL.md) |
 | `src/lib`                     | Cliente da API, sessão, erros, datas, arquivos e navegação                                                          |
 | `ios`                         | Projeto nativo do iPhone, gerado de `app.config.ts`                                                                 |
-| `android`                     | Reservada para a próxima etapa                                                                                      |
+| `android`                     | Projeto nativo do Android, também gerado de `app.config.ts`                                                         |
+| `modules/orvya-android`       | O pouco de código nativo do Android escrito para o app: a lista suspensa e a capa dos apps recentes                 |
 | `simulador`                   | Servidor de mentira, dados fictícios e roteiros do app no simulador                                                 |
 | `test`                        | Servidor de mentira e testes das telas                                                                              |
 
@@ -24,8 +25,9 @@ mudou aqui.
 ```bash
 cd mobile
 npm ci
-npm run typecheck && npm run lint && npm test && npm run test:scripts
+npm run typecheck && npm run lint && npm test && npm run test:android && npm run test:scripts
 npx expo run:ios            # Mac com Xcode 26; EXPO_PUBLIC_ORVYA_URL troca o servidor
+npx expo run:android        # SDK do Android, com um aparelho ou emulador ligado
 ```
 
 Sem Mac, a prévia no navegador mostra as telas com o servidor local do `docker compose`. Alertas, menus e gestos do iPhone
@@ -45,6 +47,35 @@ endereço. Avisos e links do servidor chegam com os endereços do web (`/app/...
 
 Mudou `app.config.ts`, um ícone (também os de `assets/menus`, que aparecem nos menus do iPhone) ou uma biblioteca nativa: rode
 `npx expo prebuild --platform ios --no-install --clean`, confira a diferença em `ios/` e versione.
+
+No Android é igual, com `--platform android`; o que ele tem de próprio está em `plugins/android.js`.
+
+## Android
+
+O código das telas é um só. O que muda fica em arquivos com final `.android`, ao lado dos do iPhone, e em `src/android`:
+
+- **Tema:** o Android não tem cor que troque sozinha. `src/theme/dynamicColor.android.ts` dá a cada par de cores um valor próprio,
+  e `src/android/dressed.ts` põe a cor do tema de agora nos componentes das bibliotecas. Quem faz a ligação é o `metro.config.js`,
+  só na montagem do Android. Um componente novo de uma biblioteca que receba cor ou estilo precisa entrar na lista de `dressed.ts`.
+- **Barra, folhas, menus, relógio, toque:** `nativeBar`, `SheetFrame`, `NativeMenu`, `systemClock` e `PressScale`, em `src/components`.
+- **Voltar:** o que se abre dentro de uma tela, sem ser folha nem menu, usa `useBackClose`.
+- **Avisos:** o servidor manda só a identificação, e `src/features/notificacoes/androidNotices.ts` busca o texto e monta a
+  notificação, também com o app fechado. Precisa do arquivo do Firebase; sem ele, o app funciona sem avisos.
+
+`npm run test:android` roda os testes das telas na variante do Android, e os de `test/android`, o que só ela tem.
+
+### Emulador e APK de teste
+
+O workflow **App Android** monta o app e percorre os roteiros num celular, num tablet e num aparelho com Android 8, nos dois
+temas (`simulador/rodar-android.sh`). As capturas e o APK ficam no resultado da execução. O `orvya-teste-aparelho.apk` fala com o
+Orvya de verdade e tem outro identificador, `net.orvya.android.teste`: convive com o app da loja.
+
+```bash
+cd mobile/android && ./gradlew :app:assembleRelease -PorvyaTeste   # precisa de android/app/debug.keystore, que não é versionado
+```
+
+O arquivo do Firebase (`android/app/google-services.json`) nunca é versionado: no GitHub, vem do segredo
+`FIREBASE_ANDROID_JSON_BASE64`. A chave de envio da Google Play também não: o envio à loja ainda não está montado.
 
 ## Simulador e capturas
 

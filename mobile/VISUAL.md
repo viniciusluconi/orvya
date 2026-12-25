@@ -59,6 +59,20 @@ verdade.
   é uma tela principal, sem botão de voltar.
 - Texto que fala do aparelho usa `THIS_DEVICE`.
 
+## Android
+
+O mesmo arranjo, as mesmas cores, ícones, pílulas e cantos. O que segue a plataforma:
+
+- **Letra:** a Inter, a fonte do web. É a que mais se parece com a do iPhone, e a do sistema muda de um fabricante para outro.
+- **Vidro:** superfície cheia, sem desfoque, com o tom e a sombra da marca.
+- **Barra:** o título fica à esquerda, ao lado do botão de voltar. Ela é do app (`ScreenHeader`), com os botões em pílulas.
+- **Folhas:** as do app, que também fecham com o voltar do sistema. Com alterações, a pergunta vem antes.
+- **Toque:** a onda do Android, no contorno do botão, no lugar do botão que encolhe.
+- **Listas suspensas:** as do sistema, saindo do botão, com os ícones e as cores do app.
+- **Hora:** o relógio do Android. A data continua no calendário do app.
+- **Tablet:** `wide` e `docked` valem como no iPad. O celular fica só em pé.
+- Texto que manda a pessoa às configurações do aparelho usa `SETTINGS`.
+
 ## Botões e ícones
 
 - Todo botão é `Button`, `IconButton` ou, na barra, `HeaderButton` e `HeaderIcons`.
