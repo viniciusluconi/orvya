@@ -163,8 +163,12 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Roteiros e capturas
-        run: simulador/rodar.sh "$APP" 'iPhone 17 Pro' build/capturas
+      - name: Roteiros e capturas no iPhone
+        run: simulador/rodar.sh "$APP" 'iPhone 17 Pro' build/capturas/iphone
+      # Também depois de uma falha no iPhone: uma volta mostra os problemas dos dois.
+      - name: Roteiros e capturas no iPad
+        if: success() || failure()
+        run: simulador/rodar.sh "$APP" 'iPad Pro 11-inch' build/capturas/ipad
       - name: Capturas
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,56 @@
+appId: net.orvya.ios
+name: iPad deitado
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+# Gira com o menu aberto: ele passa a ficar fixo ao lado da tela.
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 85-ipad-menu
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    notVisible: 'Abrir o menu'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 86-ipad-deitado-agenda
+- tapOn: 'Semana'
+- waitForAnimationToEnd
+- takeScreenshot: 87-ipad-deitado-semana
+- tapOn: 'Contatos'
+- extendedWaitUntil:
+    visible: 'Aline Almeida Pereira.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 88-ipad-deitado-contatos
+- tapOn: 'Aline Almeida Pereira.*'
+- extendedWaitUntil:
+    visible: 'WhatsApp'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 89-ipad-deitado-contato
+- tapOn: 'Financeiro'
+- extendedWaitUntil:
+    visible: 'Honorários advocatícios, Pedro.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 90-ipad-deitado-financeiro
+- tapOn: 'Assistente'
+- extendedWaitUntil:
+    visible: 'Mensagem para o Assistente.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 91-ipad-deitado-assistente
+- tapOn: 'Meu perfil'
+- extendedWaitUntil:
+    visible: 'Celular.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 92-ipad-deitado-perfil
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd
+- takeScreenshot: 93-ipad-de-volta-em-pe

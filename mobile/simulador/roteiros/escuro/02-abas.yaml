@@ -1,0 +1,31 @@
+appId: net.orvya.ios
+name: Escuro, as outras abas
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+- tapOn: 'Processos, aba.*'
+- extendedWaitUntil:
+    visible: '.*Carlos Pereira Dias x Bruno.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 67-escuro-processos
+- tapOn: 'Publicações, .*aba.*'
+- extendedWaitUntil:
+    visible: 'Concluir'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 68-escuro-publicacoes
+- tapOn: 'Assistente, aba.*'
+- extendedWaitUntil:
+    visible: 'Mensagem para o Assistente.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 69-escuro-assistente
+- tapOn: 'Meu perfil, aba.*'
+- extendedWaitUntil:
+    visible: 'Celular.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 70-escuro-perfil

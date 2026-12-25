@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Abre o app no simulador do iPhone com o servidor de mentira, percorre os roteiros e guarda as capturas.
+# Abre o app no simulador com o servidor de mentira, percorre os roteiros nos temas claro e escuro e guarda as capturas.
 #
 # Uso: simulador/rodar.sh <Orvya.app> [aparelho] [pasta das capturas]
+# O aparelho é um iPhone ou um iPad, que tem os próprios roteiros. O nome pode ser só o começo ("iPad Pro 11-inch"): o resto
+# muda com o Xcode.
 # Precisa do Xcode e do Maestro (https://maestro.dev). O app tem de ter sido montado com
 # EXPO_PUBLIC_ORVYA_URL=http://localhost:8099.
 set -euo pipefail
@@ -14,6 +16,9 @@ mkdir -p "$output"
 
 # O teclado do iPhone precisa aparecer nas capturas dos formulários.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+types=$(xcrun simctl list devicetypes | sed -nE 's/^(.*) \(com\.apple.*$/\1/p')
+if ! grep -qFx "$model" <<< "$types"; then model=$(grep -F -m1 "$model" <<< "$types"); fi
+echo "Aparelho: $model"
 id=$(xcrun simctl create "Orvya $model" "$model")
 APARELHO=$id node "$here/servidor.mjs" > "$output/servidor.log" 2>&1 &
 server=$!
@@ -71,6 +76,21 @@ flows() {
   step "O simulador perdeu o toque: de novo ${again[*]##*/}"
   run "$1-de-novo" "${again[@]}"
 }
+# Com o app aberto: as cores têm de trocar na hora, sem ele ser reaberto.
+darken() {
+  step 'Passando para o tema escuro'
+  xcrun simctl ui "$id" appearance dark
+  sleep 4
+  xcrun simctl io "$id" screenshot "$output/$1.png"
+}
 # Sem entrar, nenhum outro roteiro anda: para aqui, em vez de esperar cada um falhar.
 flows entrada "$here/roteiros/entrada"
-flows resultado "$here/roteiros"
+if [[ $model == iPad* ]]; then
+  flows ipad "$here/roteiros/ipad"
+  darken 79-ipad-virou-escuro
+  flows ipad-escuro "$here/roteiros/ipad/escuro"
+else
+  flows resultado "$here/roteiros"
+  darken 60-virou-escuro
+  flows escuro "$here/roteiros/escuro"
+fi

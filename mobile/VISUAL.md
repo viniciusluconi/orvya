@@ -5,16 +5,22 @@ As regras que mantêm as telas com a mesma cara. Os valores estão em `src/theme
 
 ## Fundo e blocos
 
-| Tela                                                                                       | Fundo                       |
-| ------------------------------------------------------------------------------------------ | --------------------------- |
-| Listas, formulários, entrada e conversa do Assistente                                      | Branco                      |
-| Em blocos: o registro aberto, Publicações, Financeiro, Cobranças, Painéis, Perfil, Ajustes | Cinza bem claro (`grouped`) |
-| Folhas (`Sheet`)                                                                           | Vidro branco                |
+| Tela                                                                                       | No claro                 | No escuro            |
+| ------------------------------------------------------------------------------------------ | ------------------------ | -------------------- |
+| Listas, formulários, entrada e conversa do Assistente                                      | Branco                   | Preto                |
+| Em blocos: o registro aberto, Publicações, Financeiro, Cobranças, Painéis, Perfil, Ajustes | Quase branco (`grouped`) | Preto                |
+| Menu lateral                                                                               | Quase branco             | Um degrau mais claro |
+| Folhas (`Sheet`)                                                                           | Vidro branco             | Vidro grafite        |
+
+O centro é sempre branco, e o que está em volta dele, um cinza quase branco. Não escureça esses cinzas: o tema claro é claro de
+verdade.
 
 - A tela em blocos usa `ScrollScreen grouped` ou, com abas e listas dentro, `<Page grouped>` em volta de tudo. As duas também
   pintam a barra do iPhone.
 - Bloco é `Block`, `Card` (com título) ou `MenuGroup` (linhas). Não tem contorno nem sombra: é branco no cinza e cinza no
-  branco, sozinho. Dentro de outro bloco, ele se inverte.
+  branco, sozinho, e dentro de outro bloco se inverte. No escuro, cada camada é um degrau mais clara que a de trás.
+- Quem sabe a camada são `Page`, `Block` e `Sheet`: `useBackdrop()` dá a cor do que está atrás, para uma barra ou linha se
+  confundir com ela, e `useFill()`, a de um campo. Não pinte um fundo com `colors.background` fora do começo de uma tela.
 - Financeiro e Cobranças vão direto à lista, sem cartões de valores no alto.
 - As listas (`PagedList`, `GroupedList`) viram um bloco só dentro de uma tela em blocos. Se cada item já é um bloco, `blocks`.
 - Entre itens, uma linha fina, bem clara e recuada (`colors.border`, e nenhuma outra cor). `Row` e `MenuRow` já têm a delas; em
@@ -22,11 +28,43 @@ As regras que mantêm as telas com a mesma cara. Os valores estão em `src/theme
 - O nome que abre um registro, numa lista, é azul (`RowTitle`). Nas listas de valores ele é preto: ali a cor diz se o dinheiro
   entra ou sai.
 
+## Tema claro e escuro
+
+- O app acompanha o tema do aparelho. Cada cor de `colors` já tem as duas versões, e quem troca é o sistema: num estilo, use a cor
+  e pronto.
+- Preenchimento e texto são papéis diferentes. O preenchimento é igual nos dois temas, com branco em cima; o texto e o ícone
+  clareiam no escuro:
+
+  | Cor      | Preenchimento                                      | Texto e ícone     |
+  | -------- | -------------------------------------------------- | ----------------- |
+  | Azul     | `primary`                                          | `link`            |
+  | Vermelho | `danger`                                           | `alert`           |
+  | Verde    | `success`                                          | `done`            |
+  | Laranja  | `warning`                                          | `attention`       |
+  | Preto    | `strong`, branco no escuro, com `onStrong` em cima | `action` e `text` |
+
+- Fundo suave na cor de uma atividade: `wash(cor)`. Degradê: `gradient(...)`. Sombra: só as do tema.
+- Um desenho em SVG e o tom do vidro não trocam sozinhos: peça a cor já escolhida a `useShade()`. `Icon` e `Glass` já fazem isso.
+- Cor que vem dentro de um texto (Word, tribunal) passa por `paintOf`, que a clareia até ser lida.
+- Cor nova é um par, `themed(clara, escura)`, em `src/theme/index.ts`. O teste do tema confere o contraste das duas.
+
+## iPhone e iPad
+
+- `useLayout()` diz o arranjo pela largura da janela, e não pelo aparelho: o iPad dividido com outro app pode ser estreito como um
+  iPhone. `wide` vale a partir de 700; `docked`, de 1.000.
+- O que não encosta nas laterais usa `column`: cabeçalho, abas, listas, blocos e formulários começam e terminam no mesmo lugar.
+- Em janela larga, a folha é um cartão no meio da tela, os dados de uma ficha (`Details`) ficam em duas colunas, a semana da Agenda
+  mostra os sete dias, e o mês, a lista ao lado do calendário.
+- Com `docked`, o menu lateral fica fixo ao lado da tela, com todas as abas, e a barra de baixo não aparece. A área escolhida nele
+  é uma tela principal, sem botão de voltar.
+- Texto que fala do aparelho usa `THIS_DEVICE`.
+
 ## Botões e ícones
 
 - Todo botão é `Button`, `IconButton` ou, na barra, `HeaderButton` e `HeaderIcons`.
-- Vidro branco com ícone e texto **pretos**. Só a ação principal é azul (`primary`) e só a que destrói é vermelha (`danger`),
-  as duas com ícone e texto brancos. `dangerSoft` é o vidro branco com texto vermelho, para excluir e encerrar.
+- Vidro sem cor com ícone e texto **pretos**, ou brancos no escuro. Só a ação principal é azul (`primary`) e só a que destrói é
+  vermelha (`danger`), as duas com ícone e texto brancos. `dangerSoft` é o vidro sem cor com texto vermelho, para excluir e
+  encerrar.
 - `Icon` recebe o papel, e o papel dá o tamanho: `button` (24) no cabeçalho, na barra de abas e nos botões só de ícone;
   `text` (20, o padrão) ao lado de um texto; `small` (16) num metadado e na seta de lista suspensa. O traço de todos tem o
   peso da seta de voltar do iPhone (`iconStroke`). Mudou? Refaça `assets/imagens/voltar.png`, que é a seta da barra.
@@ -53,8 +91,8 @@ Seis tamanhos: 22 (`title`), 20 (`section`), 17 (`heading`, `input`, `reading`),
 
 ## Folhas
 
-- `Sheet` sobe do fim da tela, encostada nas laterais e embaixo, com o fundo de vidro. Não tem botão de fechar no cabeçalho:
-  fecha arrastando ou tocando fora.
+- `Sheet` sobe do fim da tela, encostada nas laterais e embaixo, com o fundo de vidro; no iPad, é um cartão. Não tem botão de
+  fechar no cabeçalho: fecha arrastando ou tocando fora.
 - À direita do título só cabe uma ação da própria folha, como "Limpar" ou copiar.
 
 ## Abas, pesquisa e vidro

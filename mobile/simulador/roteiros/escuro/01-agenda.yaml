@@ -1,0 +1,51 @@
+appId: net.orvya.ios
+name: Escuro, agenda, menus e folhas
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 61-escuro-agenda
+- tapOn: 'Adicionar'
+- extendedWaitUntil:
+    visible: 'Tarefa'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 62-escuro-adicionar
+- tapOn: 'Tarefa'
+- extendedWaitUntil:
+    visible: 'Título da tarefa.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 63-escuro-nova-tarefa
+- swipe:
+    start: 50%, 12%
+    end: 50%, 90%
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 60000
+- tapOn: 'Filtrar.*'
+- extendedWaitUntil:
+    visible: 'Tipos de atividade'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 64-escuro-filtros
+- tapOn: 'Aplicar'
+- waitForAnimationToEnd
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 65-escuro-menu
+- tapOn: 'Contatos'
+- extendedWaitUntil:
+    visible: 'Aline Almeida Pereira.*'
+    timeout: 60000
+- tapOn: 'Aline Almeida Pereira.*'
+- extendedWaitUntil:
+    visible: 'WhatsApp'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 66-escuro-contato

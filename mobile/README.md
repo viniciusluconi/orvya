@@ -48,7 +48,8 @@ Mudou `app.config.ts`, um ícone (também os de `assets/menus`, que aparecem nos
 
 ## Simulador e capturas
 
-`simulador/rodar.sh` abre o app no simulador, percorre `simulador/roteiros` (Maestro) e guarda as capturas. Roda no
+`simulador/rodar.sh` abre o app no simulador, percorre `simulador/roteiros` (Maestro) e guarda as capturas: no iPhone e no iPad,
+nos temas claro e escuro, com a troca de tema e de posição com o app aberto. Roda no
 workflow **App móvel** do GitHub, a cada mudança num PR, e em **iOS – Capturas no simulador** do Codemagic, à mão; as
 imagens ficam no resultado da execução. As respostas são de `simulador/dados.json`, gravadas da base de demonstração, que
 é fictícia:
