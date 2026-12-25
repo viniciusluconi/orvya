@@ -1,13 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useCanGoBack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loginSchema } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
+import { Button, IconButton } from '@/components/Button';
 import { Checkbox, PasswordField, TextField, type TextInputRef } from '@/components/Field';
 import { GlassPressable } from '@/components/Glass';
 import { KeyboardScroll, MainAction } from '@/components/KeyboardScroll';
@@ -16,12 +15,14 @@ import { StatusBarCover } from '@/components/Screen';
 import { Banner } from '@/components/States';
 import { Block, Divider } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { api, ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { useAuth, useAuthState } from '@/lib/auth';
 import { SITE_LINKS } from '@/lib/config';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { lastLogin, type LoginMethod } from '@/lib/last-login';
+import { goBack } from '@/lib/navigation';
+import { usePublicSettings } from '@/lib/publicSettings';
 import {
   appleSignInAvailable,
   ProviderError,
@@ -29,11 +30,7 @@ import {
   signInWithGoogle,
   signInWithPassword,
 } from '@/lib/sign-in';
-import { storage } from '@/lib/storage';
 import { colors, size, space, useLayout, useScheme } from '@/theme';
-
-/** Se o Google estava ligado na última abertura desta tela. */
-const GOOGLE_ENABLED = 'entrada-com-google';
 
 /** Recusas em que o servidor indica uma página do web; no app, o caminho é outro. */
 const REFUSALS: Record<string, string> = {
@@ -52,8 +49,8 @@ const refusalOf = (error: unknown) =>
       errorMessage(error);
 
 /**
- * Entrada: Apple e Google para as contas conectadas, ou e-mail e senha. Não há cadastro no app: quem administra o
- * escritório cria os acessos.
+ * Entrada: Apple e Google para as contas conectadas, ou e-mail e senha. O cadastro de um escritório novo, com ele aberto, é
+ * o do navegador; os outros acessos, quem administra o escritório cria.
  */
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
@@ -95,18 +92,9 @@ export default function SignInScreen() {
     }, [handled]),
   );
 
-  const settings = useQuery({
-    queryKey: ['public', 'google-enabled'],
-    queryFn: async () => {
-      const answer = await api.get<{ googleLoginEnabled: boolean }>('/public/settings');
-      storage.set(GOOGLE_ENABLED, answer.googleLoginEnabled);
-      return answer.googleLoginEnabled;
-    },
-    // Enquanto a resposta não chega, vale a última: o botão já abre no lugar, sem empurrar o formulário.
-    placeholderData: () => storage.get<boolean>(GOOGLE_ENABLED) === true,
-    staleTime: Infinity,
-  });
-  const google = settings.data === true;
+  const { google, signup } = usePublicSettings();
+  // Sem a apresentação por baixo (sessão vencida, senha nova), não há para onde voltar.
+  const back = useCanGoBack();
 
   useEffect(() => {
     void appleSignInAvailable().then(setApple);
@@ -168,13 +156,20 @@ export default function SignInScreen() {
         contentContainerStyle={[
           styles.content,
           wide && styles.centered,
-          { paddingTop: insets.top + 40, paddingBottom: insets.bottom + space.xxl },
+          { paddingTop: insets.top + size.touch + space.lg, paddingBottom: insets.bottom + space.xxl },
         ]}
       >
-        <Logo width={112} />
-        <Text variant="title" align="center" accessibilityRole="header" style={styles.title}>
-          Entrar no Orvya
-        </Text>
+        <View style={styles.brand}>
+          <Logo width={132} />
+          <View style={styles.words}>
+            <Text variant="title" align="center" accessibilityRole="header">
+              Entrar no Orvya
+            </Text>
+            <Text variant="input" tone="muted" align="center">
+              Que bom ter você aqui
+            </Text>
+          </View>
+        </View>
 
         {state.status === 'signedOut' && state.expired && !handled && !errors.provider && (
           <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar.</Banner>
@@ -318,9 +313,23 @@ export default function SignInScreen() {
           />
         </View>
 
-        <Text tone="muted" align="center">
-          Seu acesso é criado pelo administrador do escritório.
-        </Text>
+        {signup ? (
+          <Text tone="muted" align="center">
+            Ainda não tem conta?{' '}
+            <Text
+              variant="strong"
+              tone="primary"
+              accessibilityRole="link"
+              onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.signup)}
+            >
+              Criar conta
+            </Text>
+          </Text>
+        ) : (
+          <Text tone="muted" align="center">
+            Seu acesso é criado pelo administrador do escritório.
+          </Text>
+        )}
         <Text align="center">
           Ao acessar, você aceita os{' '}
           <Text
@@ -342,6 +351,15 @@ export default function SignInScreen() {
         </Text>
       </KeyboardScroll>
       <StatusBarCover />
+      {back && (
+        <IconButton
+          icon="back"
+          label="Voltar"
+          onPress={goBack}
+          testID="voltar-da-entrada"
+          style={[styles.back, { top: insets.top + space.xs }]}
+        />
+      )}
     </>
   );
 }
@@ -358,7 +376,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
   },
   centered: { justifyContent: 'center' },
-  title: { marginTop: space.xl },
+  brand: { alignItems: 'center', gap: space.xxl, paddingBottom: space.sm },
+  words: { gap: space.xs },
+  back: { position: 'absolute', left: space.lg },
   providers: { gap: space.sm },
   apple: { height: size.large },
   google: { flexDirection: 'row', gap: space.sm },

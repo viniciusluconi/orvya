@@ -2,9 +2,18 @@ import { onlineManager } from '@tanstack/react-query';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import * as WebBrowser from 'expo-web-browser';
 import { Alert } from 'react-native';
 import { followAppState } from '../dados/notificacoes';
-import { answerAlert, clearDevice, deletion, deviceValues, holdDialogs, openApp } from '../dados/perfil';
+import {
+  answerAlert,
+  clearDevice,
+  deletion,
+  deviceValues,
+  holdDialogs,
+  openApp,
+  passWelcome,
+} from '../dados/perfil';
 import { keyboardKeeps } from '../dados/teclado';
 import { act, fireEvent, ME, person, Refusal, screen, server, waitFor } from '../telas';
 
@@ -52,6 +61,42 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.EXPO_PUBLIC_APPLE_SIGN_IN;
   jest.restoreAllMocks();
+});
+
+describe('apresentação', () => {
+  const OPEN = { 'GET /public/settings': { googleLoginEnabled: false, signupEnabled: true } };
+
+  test('é a primeira tela, passa para o lado e leva à entrada, de onde se volta', async () => {
+    await openApp({}, { welcome: true });
+    expect(await screen.findByText('Processos sob controle')).toBeTruthy();
+    expect(screen).toHavePathname('/boas-vindas');
+    await fireEvent.scroll(screen.getByTestId('apresentacao'), {
+      nativeEvent: { contentOffset: { x: 786, y: 0 }, layoutMeasurement: { width: 393, height: 400 } },
+    });
+    expect(screen.getByLabelText('Página 3 de 4')).toBeTruthy();
+    await passWelcome();
+    expect(await screen.findByText('Entrar no Orvya')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('voltar-da-entrada'));
+    await waitFor(() => expect(screen).toHavePathname('/boas-vindas'));
+  });
+
+  test('criar conta abre o cadastro no navegador, nas duas telas', async () => {
+    const browser = jest.spyOn(WebBrowser, 'openBrowserAsync').mockResolvedValue({ type: 'cancel' } as never);
+    await openApp(OPEN, { welcome: true });
+    await fireEvent.press(await screen.findByTestId('boas-vindas-criar-conta'));
+    expect(browser).toHaveBeenLastCalledWith('https://app.orvya.net/signup');
+    await passWelcome();
+    expect(await screen.findByText(/Ainda não tem conta/)).toBeTruthy();
+    expect(screen.queryByText('Seu acesso é criado pelo administrador do escritório.')).toBeNull();
+  });
+
+  test('com o cadastro fechado, só há como entrar', async () => {
+    await openApp({}, { welcome: true });
+    await screen.findByTestId('boas-vindas-entrar');
+    expect(screen.queryByTestId('boas-vindas-criar-conta')).toBeNull();
+    await passWelcome();
+    expect(await screen.findByText('Seu acesso é criado pelo administrador do escritório.')).toBeTruthy();
+  });
 });
 
 describe('entrada com e-mail e senha', () => {
@@ -104,6 +149,7 @@ describe('entrada com e-mail e senha', () => {
     deviceValues('expo-secure-store').set('sessao', 'sessao-ficticia-de-outra-pessoa-000');
     jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('Keychain'));
     server.on({ 'GET /auth/me': ME });
+    await passWelcome();
     await fill('carla@exemplo.com.br', 'segredo');
     await enter();
     await waitFor(() => expect(screen).toHavePathname('/agenda'));
@@ -305,7 +351,7 @@ describe('fim do acesso', () => {
     await fireEvent.press(await screen.findByText('Sair'));
     expect(server.sent('POST /auth/logout')).toEqual([]);
     await answerAlert('Sair');
-    expect(await screen.findByText('Entrar no Orvya')).toBeTruthy();
+    expect(await screen.findByTestId('boas-vindas-entrar')).toBeTruthy();
     expect(server.sent('POST /auth/logout')).toHaveLength(1);
     expect(screen.queryByText(EXPIRED)).toBeNull();
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
@@ -333,7 +379,7 @@ describe('fim do acesso', () => {
       ),
     );
     await answerAlert('Sair mesmo assim');
-    expect(await screen.findByText('Entrar no Orvya')).toBeTruthy();
+    expect(await screen.findByTestId('boas-vindas-entrar')).toBeTruthy();
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   });
 });

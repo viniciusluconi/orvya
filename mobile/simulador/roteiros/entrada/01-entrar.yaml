@@ -6,6 +6,14 @@ name: Entrada
     clearKeychain: true
 - extendedWaitUntil:
     visible:
+      id: boas-vindas-entrar
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 00-boas-vindas
+- tapOn:
+    id: boas-vindas-entrar
+- extendedWaitUntil:
+    visible:
       id: email
     timeout: 120000
 - waitForAnimationToEnd

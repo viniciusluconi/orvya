@@ -20,7 +20,7 @@ o app web deste repositório.
 
 | Área                  | Telas                                                                                                                                                                                                                                                                    |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Acesso                | Entrada (senha, Apple, Google), recuperar a senha com código, Face ID, acesso bloqueado, conta sem escritório                                                                                                                                                            |
+| Acesso                | Apresentação, entrada (senha, Apple, Google), recuperar a senha com código, Face ID, acesso bloqueado, conta sem escritório                                                                                                                                              |
 | Agenda e atividades   | A tela inicial: lista, semana e mês, filas da equipe, prazos um a um, aviso da plataforma, menu Adicionar, filtros, detalhe, criar e editar tarefa, evento, prazo e audiência, registro, repetição, concluir, cancelar, reagendar, trocar responsável, anexos, excluir   |
 | Publicações           | Lista com visões e filtros, detalhe com destaques, vincular processo, criar atividades e concluir, dispensar, não é do escritório, seleção múltipla, nomes acompanhados                                                                                                  |
 | Processos             | Lista, visões e filtros, detalhe (visão geral, andamentos, atividades, publicações, documentos, financeiro, mensagens, comentários), criar e editar por partes, andamento manual, recursos, desdobramentos, valores, apensos, etiquetas, seguir, histórico de alterações |
@@ -53,7 +53,7 @@ o app web deste repositório.
 
 ### Fora do app
 
-Painel de superadministrador, Portal do Cliente, cadastro de escritório, compra de plano ou de créditos (sem preço, botão
+Painel de superadministrador, Portal do Cliente, cadastro de escritório (a apresentação abre o do navegador, quando ele está aberto), compra de plano ou de créditos (sem preço, botão
 ou link de compra) e as páginas de integração.
 
 ## Decisões
