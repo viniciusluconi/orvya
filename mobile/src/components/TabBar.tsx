@@ -4,12 +4,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alpha, colors, fonts, radius, space } from '@/theme';
+import { alpha, colors, fonts, gradient, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { BottomSpace } from './BottomSpace';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
-import { AssistantSymbol } from './Logo';
 import { Text } from './Text';
 
 const HEIGHT = 62;
@@ -22,8 +21,16 @@ const HideContext = createContext<(hidden: boolean) => void>(() => undefined);
 const HiddenContext = createContext(false);
 
 /** Diz às telas quanto espaço a barra ocupa e deixa que uma delas a esconda. */
-export function TabBarSpace({ children }: { children: ReactNode }) {
-  const [hidden, setHidden] = useState(false);
+export function TabBarSpace({
+  hidden: absent,
+  children,
+}: {
+  /** A barra não existe nesta janela: o menu fixo faz o papel dela. */
+  hidden?: boolean;
+  children: ReactNode;
+}) {
+  const [covered, setHidden] = useState(false);
+  const hidden = !!absent || covered;
   const total = useTabBarBottom() + HEIGHT;
   return (
     <HideContext value={setHidden}>
@@ -48,13 +55,16 @@ export interface TabBarItem {
   /** Nome da rota da aba. */
   name: string;
   label: string;
-  icon: IconName | 'assistant';
+  icon: IconName;
   badge?: string;
   /** O que o VoiceOver diz, com a posição. */
   spoken: string;
 }
 
-/** Barra de abas de vidro, solta sobre o conteúdo, com a marca que desliza até a aba atual. */
+/**
+ * Barra de abas de vidro, solta sobre o conteúdo. Os ícones são os do cabeçalho, no mesmo tamanho e na mesma cor: quem diz a
+ * aba atual é a marca que desliza até ela e o nome mais forte.
+ */
 export function TabBar({
   state,
   emitter,
@@ -94,7 +104,14 @@ export function TabBar({
       importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       style={[styles.host, { paddingBottom: bottom }, bar]}
     >
-      <View pointerEvents="none" style={styles.fade} />
+      {/* O conteúdo clareia ao passar por trás da barra, para os nomes das abas continuarem legíveis. */}
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          gradient('to bottom', alpha(colors.background, 0), alpha(colors.background, 0.92)),
+        ]}
+      />
       <Glass
         accessibilityRole="tablist"
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -122,21 +139,12 @@ export function TabBar({
   );
 }
 
-/** Ícone de uma aba, na barra e no menu. O do Assistente é a marca dele, na mesma cor dos outros. */
-export const TabIcon = ({ name, size, color }: { name: TabBarItem['icon']; size: number; color: string }) =>
-  name === 'assistant' ? (
-    <AssistantSymbol size={size} color={color} />
-  ) : (
-    <Icon name={name} size={size} color={color} />
-  );
-
 function TabButton({ item, focused, onPress }: { item: TabBarItem; focused: boolean; onPress: () => void }) {
   const lift = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
     lift.set(withSpring(focused ? 1 : 0, motion.slide));
   }, [focused, lift]);
   const icon = useAnimatedStyle(() => ({ transform: [{ scale: 1 + lift.get() * 0.06 }] }));
-  const color = focused ? colors.primary : colors.icon;
   return (
     <Pressable
       accessibilityRole="tab"
@@ -146,7 +154,7 @@ function TabButton({ item, focused, onPress }: { item: TabBarItem; focused: bool
       style={styles.tab}
     >
       <Animated.View style={icon}>
-        <TabIcon name={item.icon} size={24} color={color} />
+        <Icon name={item.icon} size="button" />
         {!!item.badge && (
           <View style={styles.badge}>
             <Text variant="tiny" tone="inverse" maxFontSizeMultiplier={1}>
@@ -156,11 +164,12 @@ function TabButton({ item, focused, onPress }: { item: TabBarItem; focused: bool
         )}
       </Animated.View>
       <Text
+        variant="tiny"
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.85}
         maxFontSizeMultiplier={1}
-        style={[styles.label, { color }]}
+        style={[styles.label, focused && styles.current]}
       >
         {item.label}
       </Text>
@@ -176,12 +185,7 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
     paddingTop: space.md,
-    paddingHorizontal: space.xl,
-  },
-  // O conteúdo clareia ao passar por trás da barra, para os nomes das abas continuarem legíveis.
-  fade: {
-    ...StyleSheet.absoluteFill,
-    backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${alpha(colors.background, 0.92)})`,
+    paddingHorizontal: space.lg,
   },
   bar: {
     flexDirection: 'row',
@@ -200,7 +204,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.glassMark,
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 },
-  label: { ...fonts.medium, fontSize: 10, lineHeight: 13 },
+  label: { color: colors.action },
+  current: fonts.semibold,
   badge: {
     position: 'absolute',
     top: -5,

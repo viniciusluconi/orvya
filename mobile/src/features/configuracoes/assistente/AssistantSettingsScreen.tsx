@@ -1,14 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 import { SkeletonCards } from '@/components/Loading';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, EmptyState, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Tabs, type TabItem } from '@/components/Tabs';
 import { useSection } from '@/features/comum/context';
 import { usePerms } from '@/lib/auth';
 import { refreshAreas } from '@/lib/refresh';
-import { colors } from '@/theme';
 import { adminOnly } from '../adminOnly';
 import { AccessPanel } from './AccessPanel';
 import { useAccount } from './account';
@@ -32,9 +31,9 @@ function AssistantSettings() {
   const { query, save } = useAccount();
   const [section, setSection] = useSection(SECTIONS, 'funcionalidades');
   return (
-    <View style={styles.screen}>
+    <Page grouped>
       <Stack.Screen options={{ title: TITLE }} />
-      {query.data?.available && <Tabs items={TABS} value={section} onChange={setSection} />}
+      {query.data?.available && <Tabs fixed items={TABS} value={section} onChange={setSection} />}
       <ScrollScreen key={section} onRefresh={() => refreshAreas(client, 'captain')}>
         <QueryView query={query} loading={<SkeletonCards />}>
           {(account) =>
@@ -63,12 +62,8 @@ function AssistantSettings() {
           }
         </QueryView>
       </ScrollScreen>
-    </View>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-});
 
 export const AssistantSettingsScreen = adminOnly(TITLE, AssistantSettings);

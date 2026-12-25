@@ -9,7 +9,9 @@ import { api } from '@/lib/api';
 import { NetworkError } from '@/lib/errors';
 import { openFile } from '@/lib/files';
 import { todayIso } from '@/lib/format';
-import { answerAlert, chooseFromMenus, courtMovement, movement, overview } from '../dados/processos';
+import { colors } from '@/theme';
+import { answerAlert, courtMovement, movement, overview } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import {
   act,
   fireEvent,
@@ -156,7 +158,7 @@ describe('andamentos', () => {
     await fireEvent.press(screen.getByLabelText('Filtrar'));
     await fireEvent.press(await screen.findByLabelText('Automáticos'));
     await fireEvent.press(screen.getByLabelText('Instância'));
-    await fireEvent.press(await screen.findByLabelText('Recurso · 2º Grau'));
+    await fireEvent.press(await screen.findByRole('menuitem', { name: 'Recurso · 2º Grau' }));
     await fireEvent.press(screen.getByLabelText('Aplicar'));
     await waitFor(() =>
       expect(Object.fromEntries(lists().at(-1)!)).toEqual({
@@ -168,7 +170,7 @@ describe('andamentos', () => {
     await fireEvent.press(screen.getByLabelText('Remover Automáticos'));
     await waitFor(() => expect(lists().at(-1)!.get('source')).toBe('NOT_PUBLICATION'));
 
-    await fireEvent.changeText(screen.getByPlaceholderText('Pesquisar andamentos'), 'linha 7');
+    await fireEvent.changeText(screen.getByLabelText('Pesquisar andamentos'), 'linha 7');
     await act(async () => void jest.advanceTimersByTime(400));
     await waitFor(() => expect(lists().at(-1)!.get('q')).toBe('linha 7'));
     expect(await screen.findByText('Linha 7')).toBeTruthy();
@@ -187,8 +189,8 @@ describe('andamentos', () => {
       'source=NOT_PUBLICATION',
     );
     expect(lists()[0].get('cursor')).toBe(offsetCursor(7));
-    expect(screen.getByTestId('andamento-sentenca')).toHaveStyle({ backgroundColor: '#EEF5FE' });
-    expect(screen.getByTestId('andamento-ligacao')).not.toHaveStyle({ backgroundColor: '#EEF5FE' });
+    expect(screen.getByTestId('andamento-sentenca')).toHaveStyle({ backgroundColor: colors.primarySoft });
+    expect(screen.getByTestId('andamento-ligacao')).not.toHaveStyle({ backgroundColor: colors.primarySoft });
 
     await fireEvent.press(screen.getByText('Ver 7 andamentos mais recentes'));
     expect(await screen.findByText('AUDIÊNCIA DE CONCILIAÇÃO DESIGNADA')).toBeTruthy();
@@ -218,7 +220,7 @@ describe('andamentos', () => {
     const menus = chooseFromMenus('Copiar texto', 'Criar prazo');
     await fireEvent.press(screen.getByLabelText('Mais ações do andamento de 09/12/2026'));
     // Andamento do tribunal não se edita nem se exclui.
-    expect(menus[0]).toEqual(['Criar prazo', 'Criar audiência', 'Criar tarefa', 'Copiar texto']);
+    expect(menus[0].options).toEqual(['Criar prazo', 'Criar audiência', 'Criar tarefa', 'Copiar texto']);
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(expect.stringMatching(/^SENTENÇA\nLinha 1 do/));
     await fireEvent.press(screen.getByLabelText('Mais ações do andamento de 09/12/2026'));
     expect(screen).toHavePathnameWithParams(
@@ -248,22 +250,26 @@ describe('andamentos', () => {
   test('colaborador só cria tarefa; em escritório só para consulta, só se copia', async () => {
     await open([CALL], { me: person({ membership: { profile: 'COLLABORATOR', isAdmin: false } }) });
     await screen.findByText('Liguei para o cartório.');
-    let menus = chooseFromMenus();
+    const menus = chooseFromMenus();
     await fireEvent.press(screen.getByLabelText(/^Mais ações do andamento/));
-    expect(menus[0]).toEqual(['Criar tarefa', 'Copiar texto', 'Editar andamento', 'Excluir andamento']);
+    expect(menus[0].options).toEqual([
+      'Criar tarefa',
+      'Copiar texto',
+      'Editar andamento',
+      'Excluir andamento',
+    ]);
 
     await open([CALL], { me: person({ tenant: { readOnly: true } }) });
     await screen.findByText('Liguei para o cartório.');
-    menus = chooseFromMenus();
     await fireEvent.press(screen.getByLabelText(/^Mais ações do andamento/));
-    expect(menus[0]).toEqual(['Copiar texto']);
+    expect(menus[1].options).toEqual(['Copiar texto']);
   });
 
   test('sem andamentos, explica de onde eles vêm e deixa adicionar', async () => {
     await open([]);
     expect(await screen.findByText('Nenhum andamento encontrado')).toBeTruthy();
     expect(screen.getByText('Adicione andamentos manuais ou vincule o processo ao tribunal.')).toBeTruthy();
-    expect(screen.queryByPlaceholderText('Pesquisar andamentos')).toBeNull();
+    expect(screen.queryByLabelText('Pesquisar andamentos')).toBeNull();
     await fireEvent.press(screen.getByText('Adicionar andamento'));
     expect(screen).toHavePathname('/processos/p1/andamentos/novo');
   });

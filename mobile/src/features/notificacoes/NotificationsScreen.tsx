@@ -1,19 +1,18 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { HeaderButton, HeaderIcons } from '@/components/Header';
-import { GroupedList, ListHeader } from '@/components/Screen';
+import { HeaderButton, headerIcons, useHeaderLeft } from '@/components/Header';
+import { GroupedList, GroupTitle, ListHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Segmented, Tabs } from '@/components/Tabs';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { isOffline } from '@/lib/errors';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
 import { useCursorList, useRefetchOnFocus, type CursorPage } from '@/lib/lists';
-import { colors, hairline, space } from '@/theme';
+import { useBackClose } from '@/lib/useBackClose';
 import { destinationOf, type Destination } from './access';
 import { AlertSheet } from './AlertSheet';
 import {
@@ -60,6 +59,8 @@ export function NotificationsScreen() {
   const marks = useAlertMarks(items, scope);
   const selection = useAlertSelection({ rows: marks.items, total, hasMore: query.hasNextPage, filter });
   const unread = unreadOf(tab, counts);
+  const headerLeft = useHeaderLeft();
+  useBackClose(selection.active, selection.stop);
 
   useRefetchOnFocus(query);
 
@@ -81,7 +82,7 @@ export function NotificationsScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <Page>
       <Stack.Screen
         options={
           selection.active
@@ -103,46 +104,47 @@ export function NotificationsScreen() {
               }
             : {
                 title: 'Notificações',
-                headerLeft: undefined,
-                headerRight: () => (
-                  <HeaderIcons
-                    items={[
-                      {
-                        icon: 'check-double',
-                        label: 'Marcar todas como lidas',
-                        disabled: marks.busy || !unread,
-                        onPress: () => void marks.markAll(true, tabFilter(tab)),
+                headerLeft,
+                headerRight: () =>
+                  headerIcons([
+                    {
+                      icon: 'check-square',
+                      label: 'Selecionar',
+                      disabled: !marks.items.length,
+                      onPress: selection.start,
+                    },
+                    {
+                      icon: 'ellipsis-h',
+                      label: 'Mais opções',
+                      menu: {
+                        actions: [
+                          {
+                            label: 'Marcar todas como lidas',
+                            icon: 'envelope-open',
+                            disabled: marks.busy || !unread,
+                            onPress: () => void marks.markAll(true, tabFilter(tab)),
+                          },
+                          {
+                            label: 'Marcar todas como não lidas',
+                            icon: 'envelope',
+                            // Como no web, só onde aparecem notificações lidas.
+                            hidden: reading === 'UNREAD',
+                            disabled: marks.busy || (total ?? 0) <= (reading === 'ALL' ? unread : 0),
+                            onPress: () => void marks.markAll(false, tabFilter(tab)),
+                          },
+                          {
+                            label: 'Preferências de notificação',
+                            icon: 'bell',
+                            onPress: () => router.push('/perfil/notificacoes'),
+                          },
+                        ],
                       },
-                      {
-                        icon: 'ellipsis-h',
-                        label: 'Mais opções',
-                        onPress: () =>
-                          showMenu([
-                            {
-                              label: 'Marcar todas como não lidas',
-                              // Como no web, só onde aparecem notificações lidas.
-                              hidden: reading === 'UNREAD',
-                              disabled: marks.busy || (total ?? 0) <= (reading === 'ALL' ? unread : 0),
-                              onPress: () => void marks.markAll(false, tabFilter(tab)),
-                            },
-                            {
-                              label: 'Selecionar',
-                              hidden: !marks.items.length,
-                              onPress: selection.start,
-                            },
-                            {
-                              label: 'Preferências de notificação',
-                              onPress: () => router.push('/perfil/notificacoes'),
-                            },
-                          ]),
-                      },
-                    ]}
-                  />
-                ),
+                    },
+                  ]),
               }
         }
       />
-      <Tabs items={tabsOf(counts, tab)} value={tab} onChange={(value) => change({ tab: value })} />
+      <Tabs fixed items={tabsOf(counts, tab)} value={tab} onChange={(value) => change({ tab: value })} />
       <GroupedList
         // Outro filtro é outra lista: começa do topo.
         key={scope}
@@ -174,11 +176,7 @@ export function NotificationsScreen() {
           </>
         }
         empty={<EmptyState illustration="notifications" title={emptyTitle(tab, reading)} />}
-        renderHeader={(section) => (
-          <Text variant="small" tone="muted" accessibilityRole="header" style={styles.day}>
-            {section.title}
-          </Text>
-        )}
+        renderHeader={(section) => <GroupTitle title={section.title} />}
         renderItem={(row) => (
           <NotificationRow
             alert={row}
@@ -205,17 +203,6 @@ export function NotificationsScreen() {
         reason={shown?.reason ?? null}
       />
       <LinkedAlert id={aviso} />
-    </View>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  day: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm - 2,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
-  },
-});

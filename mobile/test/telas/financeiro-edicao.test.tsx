@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
-import { fireEvent, openScreen, Refusal, screen, server, waitFor } from '../telas';
+import { fireEvent, openScreen, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import {
   CHARGE,
   choose,
@@ -20,7 +20,7 @@ import type { EntryDetail } from '@/features/financeiro/entries';
 import { EntryScreen } from '@/features/financeiro/EntryScreen';
 
 const layout = Stack as ComponentType;
-const OTHERS = { others: ['inicio'] };
+const OTHERS = { others: ['agenda'] };
 
 beforeEach(freezeToday);
 afterEach(() => jest.useRealTimers());
@@ -84,7 +84,7 @@ describe('edição', () => {
     await openEdit(entry());
     await screen.findByLabelText('Valor');
     await save();
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(sent()).toBeUndefined();
   });
 
@@ -185,9 +185,8 @@ describe('edição', () => {
     await openEdit({ ...TRANSFER, dueDate: day('2026-12-22') });
     expect(await screen.findByText('Transferências não podem ser editadas')).toBeTruthy();
     expect(screen.queryByText('Salvar')).toBeNull();
-    // A folha continua com por onde sair.
-    await fireEvent.press(screen.getByText('Cancelar'));
-    expect(screen).toHavePathname('/inicio');
+    await swipeDown();
+    expect(screen).toHavePathname('/agenda');
   });
 });
 
@@ -222,7 +221,7 @@ describe('transferência', () => {
       description: 'Reforço de caixa',
       responsibleId: 'u-carla',
     });
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test('origem e destino precisam ser diferentes', async () => {

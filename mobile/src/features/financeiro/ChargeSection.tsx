@@ -14,7 +14,7 @@ import { confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { openFile } from '@/lib/files';
 import { openExternalLink } from '@/lib/links';
-import { colors, hairline, space } from '@/theme';
+import { colors, space } from '@/theme';
 import {
   chargeStatusLabel,
   chargeTone,
@@ -137,7 +137,7 @@ export function ChargeSection({
   ].filter((code): code is typeof code & { value: string } => open && !!code.value);
 
   return (
-    <Card title="Cobrança (boleto/Pix)" compact flush>
+    <Card title="Cobrança (boleto/Pix)" flush>
       <View style={styles.block}>
         {issued && (
           <View style={styles.status}>
@@ -166,6 +166,7 @@ export function ChargeSection({
               title="Emitir boleto/Pix"
               icon="qrcode"
               variant="neutral"
+              size="lg"
               loading={issuing}
               disabled={busy && !issuing}
               onPress={() => void issue()}
@@ -175,6 +176,7 @@ export function ChargeSection({
       </View>
       {alive && link && (
         <View style={styles.actions}>
+          <Divider inset={space.lg} end={space.lg} />
           {boletoUrl && (
             <MenuRow
               icon="file-pdf"
@@ -220,7 +222,7 @@ function CopyRow({ label, value, done }: { label: string; value: string; done: s
       return;
     }
     setCopied(true);
-    toast.success(done);
+    toast.copied(done);
   };
   return (
     <>
@@ -239,7 +241,7 @@ function CopyRow({ label, value, done }: { label: string; value: string; done: s
             {value}
           </Text>
         </View>
-        <Icon name={copied ? 'copy-check' : 'copy'} size={18} color={colors.primary} />
+        <Icon name={copied ? 'copy-check' : 'copy'} color={copied ? colors.done : colors.action} />
       </Pressable>
     </>
   );
@@ -247,12 +249,8 @@ function CopyRow({ label, value, done }: { label: string; value: string; done: s
 
 const styles = StyleSheet.create({
   block: { gap: space.md, paddingHorizontal: space.lg },
-  actions: {
-    marginTop: space.lg,
-    marginBottom: -space.lg,
-    borderTopWidth: hairline,
-    borderTopColor: colors.border,
-  },
+  // As linhas vão até o fim do bloco, sem o respiro de baixo.
+  actions: { marginTop: space.lg, marginBottom: -space.lg },
   status: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -4,7 +4,7 @@ import { openBrowserAsync } from 'expo-web-browser';
 import type { ComponentType } from 'react';
 import { Linking } from 'react-native';
 import { answerAlert, OFFICE } from '../dados/configuracoes';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import { AssistantSettingsScreen } from '@/features/configuracoes/assistente/AssistantSettingsScreen';
 import { NewTeamScreen, TeamFormScreen } from '@/features/configuracoes/equipes/TeamFormScreen';
 import { TeamsScreen } from '@/features/configuracoes/equipes/TeamsScreen';
@@ -118,13 +118,13 @@ test.each([
   ['Escritório em modo somente leitura', NewTeamScreen, READ_ONLY],
   ['Escritório em modo somente leitura', NewTagScreen, READ_ONLY],
   ['Escritório em modo somente leitura', HolidayFormScreen, READ_ONLY],
-])('formulário aberto por um link diz por que não abre e tem por onde sair: %s', async (reason, Form, me) => {
-  await openScreen('/tela', { _layout: Stack as ComponentType, tela: Form }, {}, { me, others: ['inicio'] });
+])('formulário aberto por um link diz por que não abre, e a folha fecha: %s', async (reason, Form, me) => {
+  await openScreen('/tela', { _layout: Stack as ComponentType, tela: Form }, {}, { me, others: ['agenda'] });
   expect(await screen.findByText(reason)).toBeTruthy();
   expect(screen.queryByText('Salvar')).toBeNull();
   expect(server.requests).toEqual([]);
-  await press('Cancelar');
-  expect(screen).toHavePathname('/inicio');
+  await swipeDown();
+  expect(screen).toHavePathname('/agenda');
 });
 
 describe('dados do escritório', () => {
@@ -190,7 +190,7 @@ describe('dados do escritório', () => {
   test('escritório só para consulta: sem "Editar"', async () => {
     await open('/configuracoes/escritorio', {}, { me: READ_ONLY });
     expect(await screen.findByText('Silva Advocacia')).toBeTruthy();
-    expect(screen.queryByText('Editar')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
   });
 
   test('sem internet, avisa e carrega ao tentar de novo', async () => {
@@ -205,7 +205,7 @@ describe('dados do escritório', () => {
     await open('/configuracoes/escritorio', {
       'PUT /office': ({ body }: { body: object }) => ({ ...OFFICE, ...body }),
     });
-    await fireEvent.press(await screen.findByText('Editar'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Editar' }));
     expect(screen).toHavePathname('/configuracoes/escritorio/editar');
     expect((await screen.findByLabelText('CPF/CNPJ')).props.value).toBe('11.222.333/0001-81');
     await type('Nome', '  Silva & Prado Advocacia ');
@@ -336,11 +336,11 @@ describe('dados do escritório', () => {
 
   test('sair com alterações pergunta antes', async () => {
     await open('/configuracoes/escritorio');
-    await fireEvent.press(await screen.findByText('Editar'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Editar' }));
     await screen.findByLabelText('CCM');
     await type('CCM', '1');
     const alert = answerAlert('Continuar editando');
-    await press('Cancelar');
+    await swipeDown();
     expect(alert).toHaveBeenCalledWith(
       'Descartar alterações?',
       expect.anything(),
@@ -349,7 +349,7 @@ describe('dados do escritório', () => {
     );
     expect(screen).toHavePathname('/configuracoes/escritorio/editar');
     answerAlert('Descartar alterações');
-    await press('Cancelar');
+    await swipeDown();
     await waitFor(() => expect(screen).toHavePathname('/configuracoes/escritorio'));
     expect(server.sent('PUT /office')).toEqual([]);
   });

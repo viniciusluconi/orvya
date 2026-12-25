@@ -9,7 +9,7 @@ import {
   queryOf,
   rangeOf,
   requestOf,
-  savedAgenda,
+  savedFilters,
   stepped,
   type AgendaState,
 } from './rules';
@@ -112,14 +112,12 @@ describe('endereço e preferências', () => {
     expect(requestOf({})).toBeNull();
   });
 
-  it('abre na semana e volta ao padrão com um valor estranho guardado', () => {
-    expect(savedAgenda(undefined)).toEqual({ view: 'semana', filters: CLEARED });
-    expect(savedAgenda({ view: 'mes', filters: { types: ['ERRADO'], status: 'DONE', people: [1] } })).toEqual(
-      {
-        view: 'mes',
-        filters: { ...CLEARED, status: 'DONE' },
-      },
-    );
+  it('voltam ao padrão com um valor estranho guardado', () => {
+    expect(savedFilters(undefined)).toEqual(CLEARED);
+    expect(savedFilters({ filters: { types: ['ERRADO'], status: 'DONE', people: [1] } })).toEqual({
+      ...CLEARED,
+      status: 'DONE',
+    });
   });
 });
 
@@ -175,6 +173,19 @@ describe('grade do dia', () => {
       [1, 3],
       [2, 3],
     ]);
+  });
+
+  it('numa coluna estreita, a hora lotada mostra só a primeira', () => {
+    const items = [
+      at('a', '12:00', null),
+      at('b', '12:15', null),
+      at('c', '12:30', null),
+      at('d', '15:00', null),
+      at('e', '15:30', null),
+    ];
+    const { slots, hidden } = layoutDay(items, 2, 1);
+    expect(slots.map(({ activity: item }) => item.id)).toEqual(['a', 'd', 'e']);
+    expect(hidden).toEqual([{ hour: 9, count: 2 }]);
   });
 
   it('mostra quatro por hora e conta as demais', () => {

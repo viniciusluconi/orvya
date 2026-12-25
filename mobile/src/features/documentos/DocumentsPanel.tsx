@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { DOCUMENT_KIND_LABEL, DOCUMENT_KINDS, type DocumentKind } from '@orvya/shared';
 import { Button, IconButton } from '@/components/Button';
 import { ListHeader, PagedList } from '@/components/Screen';
-import { OptionSheet } from '@/components/Select';
+import { optionsMenu } from '@/components/Select';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { SearchToolbar } from '@/components/Toolbar';
@@ -32,7 +32,6 @@ export function DocumentsPanel({
   const actions = useDocumentActions();
   const [term, setTerm] = useState('');
   const [kind, setKind] = useState<DocumentKind | null>(null);
-  const [choosing, setChoosing] = useState(false);
   const list = useDocumentList({
     matterId: matter?.id,
     contactId: contact?.id,
@@ -50,65 +49,57 @@ export function DocumentsPanel({
   // Sem nenhum documento, a pesquisa não teria o que procurar.
   const blank = !filtered && list.total === 0;
   return (
-    <>
-      <PagedList
-        testID="documentos"
-        list={list}
-        header={
-          blank ? undefined : (
-            <ListHeader>
-              <SearchToolbar term={term} onSearch={setTerm} placeholder="Pesquisar documentos">
-                {!perms.readOnly && (
-                  <IconButton icon="plus" label="Adicionar documento" variant="primary" onPress={add} />
-                )}
-              </SearchToolbar>
-              <View style={styles.summary}>
-                <Button
-                  title={kind ? DOCUMENT_KIND_LABEL[kind] : 'Todos os tipos'}
-                  accessibilityLabel={`Tipo de documento: ${kind ? DOCUMENT_KIND_LABEL[kind] : 'todos'}`}
-                  variant="neutral"
-                  size="sm"
-                  menu
-                  onPress={() => setChoosing(true)}
-                />
-                {!!list.total && <Text tone="muted">{plural(list.total, 'documento', 'documentos')}</Text>}
-              </View>
-            </ListHeader>
-          )
-        }
-        renderItem={(document) => (
-          <DocumentRow
-            document={document}
-            actions={actions}
-            hideRecord={!!(matter || consultation)}
-            hideContact={!!contact}
-          />
-        )}
-        empty={
-          <EmptyState
-            illustration="documents"
-            title="Nenhum documento encontrado"
-            description={filtered ? 'Verifique os filtros selecionados.' : undefined}
-            action={
-              filtered
-                ? { label: 'Limpar filtros', onPress: clear }
-                : perms.readOnly
-                  ? undefined
-                  : { label: 'Adicionar documento', onPress: add }
-            }
-          />
-        }
-      />
-      <OptionSheet
-        open={choosing}
-        onClose={() => setChoosing(false)}
-        title="Tipo de documento"
-        options={KIND_OPTIONS}
-        value={kind}
-        onSelect={setKind}
-        clearLabel="Todos os tipos"
-      />
-    </>
+    <PagedList
+      testID="documentos"
+      list={list}
+      header={
+        blank ? undefined : (
+          <ListHeader>
+            <SearchToolbar term={term} onSearch={setTerm} searchLabel="Pesquisar documentos">
+              {!perms.readOnly && <IconButton icon="plus" label="Adicionar documento" onPress={add} />}
+            </SearchToolbar>
+            <View style={styles.summary}>
+              <Button
+                title={kind ? DOCUMENT_KIND_LABEL[kind] : 'Todos os tipos'}
+                accessibilityLabel={`Tipo de documento: ${kind ? DOCUMENT_KIND_LABEL[kind] : 'todos'}`}
+                variant="neutral"
+                size="sm"
+                arrow
+                menu={optionsMenu({
+                  options: KIND_OPTIONS,
+                  value: kind,
+                  onSelect: setKind,
+                  clearLabel: 'Todos os tipos',
+                })}
+              />
+              {!!list.total && <Text tone="muted">{plural(list.total, 'documento', 'documentos')}</Text>}
+            </View>
+          </ListHeader>
+        )
+      }
+      renderItem={(document) => (
+        <DocumentRow
+          document={document}
+          actions={actions}
+          hideRecord={!!(matter || consultation)}
+          hideContact={!!contact}
+        />
+      )}
+      empty={
+        <EmptyState
+          illustration="documents"
+          title="Nenhum documento encontrado"
+          description={filtered ? 'Verifique os filtros selecionados.' : undefined}
+          action={
+            filtered
+              ? { label: 'Limpar filtros', onPress: clear }
+              : perms.readOnly
+                ? undefined
+                : { label: 'Adicionar documento', onPress: add }
+          }
+        />
+      }
+    />
   );
 }
 

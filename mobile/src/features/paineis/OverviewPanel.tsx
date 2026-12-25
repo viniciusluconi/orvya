@@ -104,7 +104,7 @@ function MovementCard({
             key={grouping}
             title={weekly ? 'andamentos por semana' : 'andamentos por mês'}
             columns={(periods ?? []).map(({ key, label, count }) => ({ key, label, values: { count } }))}
-            series={[{ key: 'count', label: 'Andamentos', color: colors.navy }]}
+            series={[{ key: 'count', label: 'Andamentos', color: colors.strong }]}
           />
         </View>
       )}

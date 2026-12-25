@@ -58,5 +58,5 @@ export function Thinking() {
 const styles = StyleSheet.create({
   thinking: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 24 },
   dots: { flexDirection: 'row', gap: space.xs },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.link },
 });

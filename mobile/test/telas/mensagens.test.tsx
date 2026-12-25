@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { Linking } from 'react-native';
 import { CONTEXT, MESSAGES, TEMPLATES } from '../dados/contatos';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import { MessagesPanel } from '@/features/mensagens/MessagesPanel';
 import { SendMessageScreen } from '@/features/mensagens/SendMessageScreen';
 import { confirmDiscard } from '@/lib/dialogs';
@@ -197,15 +197,15 @@ describe('enviar mensagem', () => {
   });
 
   test('sair com um texto escrito pergunta antes; sem nada escrito, só fecha', async () => {
-    await openForm({}, FORM, { others: ['inicio'] });
+    await openForm({}, FORM, { others: ['agenda'] });
     await screen.findByText('ana.lima@exemplo.com.br');
     await write('Mensagem', 'Bom dia.');
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+    await swipeDown();
     await waitFor(() => expect(confirmDiscard).toHaveBeenCalledTimes(1));
     expect(screen.getByDisplayValue('Bom dia.')).toBeTruthy();
     await write('Mensagem', '');
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await swipeDown();
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(confirmDiscard).toHaveBeenCalledTimes(1);
   });
 
@@ -335,14 +335,14 @@ describe('enviar mensagem', () => {
         },
       },
       FORM,
-      { others: ['inicio'] },
+      { others: ['agenda'] },
     );
     await screen.findByText('ana.lima@exemplo.com.br');
     await write('Assunto', 'Oi');
     await write('Mensagem', 'Bom dia.');
     await fireEvent.press(screen.getByRole('button', { name: 'Enviar e-mail' }));
     expect(await screen.findByText('E-mail enviado.')).toBeTruthy();
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test.each([

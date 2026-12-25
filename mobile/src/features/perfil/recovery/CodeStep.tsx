@@ -99,7 +99,7 @@ function Code({ request }: { request: ResetRequest }) {
         <ButtonRow style={styles.links}>
           <Button
             title={wait > 0 ? `Reenviar em ${wait} s` : 'Reenviar código'}
-            variant="link"
+            variant="neutral"
             loading={resending}
             disabled={wait > 0}
             onPress={() => void resend()}
@@ -107,7 +107,7 @@ function Code({ request }: { request: ResetRequest }) {
           {!account && (
             <Button
               title="Corrigir e-mail"
-              variant="link"
+              variant="neutral"
               disabled={resending}
               onPress={() => router.back()}
             />

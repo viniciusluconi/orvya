@@ -2,21 +2,23 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { DetailsCard } from '@/components/Card';
 import { Badge } from '@/components/Badge';
-import { Card, Details, type Detail } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import type { Detail } from '@/components/Card';
+import { headerIcons } from '@/components/Header';
 import type { IconName } from '@/components/Icon';
 import { SkeletonCards } from '@/components/Loading';
 import { MenuGroup, MenuRow } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useMembers } from '@/features/comum/lookups';
 import { usePerms } from '@/lib/auth';
 import { date, money } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
-import { fonts, space } from '@/theme';
+import { space } from '@/theme';
 import { FeeAttachments } from './FeeAttachments';
 import { feeHref, successLabel } from './FeeRow';
 import { useFee, useRemoveFee } from './queries';
@@ -107,14 +109,13 @@ function FeeLayout<T extends Fee>({
   };
 
   return (
-    <>
+    <Page grouped>
       <Stack.Screen
         options={{
           title,
           headerRight: () =>
-            editable && (
-              <HeaderIcons
-                items={[
+            editable
+              ? headerIcons([
                   {
                     icon: 'edit',
                     label: 'Editar',
@@ -127,9 +128,8 @@ function FeeLayout<T extends Fee>({
                     disabled: removing,
                     onPress: () => void exclude(fee),
                   },
-                ]}
-              />
-            ),
+                ])
+              : null,
         }}
       />
       <QueryView
@@ -148,9 +148,7 @@ function FeeLayout<T extends Fee>({
             <ScrollScreen onRefresh={query.refetch}>
               <View style={styles.hero}>
                 <View style={styles.amount}>
-                  <Text variant="title" style={styles.value}>
-                    {value}
-                  </Text>
+                  <Text variant="title">{value}</Text>
                   <Badge tone={status.tone}>{status.label}</Badge>
                 </View>
                 <Text variant="input" selectable>
@@ -171,16 +169,14 @@ function FeeLayout<T extends Fee>({
                   Já faturado. Para alterar, cancele a fatura antes.
                 </Banner>
               )}
-              <Card compact>
-                <Details inline items={details} />
-              </Card>
+              <DetailsCard items={details} />
               <Records fee={item} />
               {footer}
             </ScrollScreen>
           );
         }}
       </QueryView>
-    </>
+    </Page>
   );
 }
 
@@ -229,5 +225,4 @@ const styles = StyleSheet.create({
   loading: { padding: space.lg },
   hero: { gap: space.xs },
   amount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
-  value: fonts.semibold,
 });

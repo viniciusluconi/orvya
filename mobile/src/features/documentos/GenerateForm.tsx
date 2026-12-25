@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { generatedDocumentSchema, hasTitleVariables } from '@orvya/shared';
 import { Button } from '@/components/Button';
@@ -16,7 +17,6 @@ import { openFile } from '@/lib/files';
 import { goBack } from '@/lib/navigation';
 import { useRefreshAreas } from '@/lib/refresh';
 import { problemsOf } from '@/lib/validation';
-import { CancelHeader } from './CancelHeader';
 import { invalidLabels, LinkFields, useLinkDefaults } from './form';
 import { documentFile, linkIds } from './rules';
 import type { DocumentItem, DocumentTemplate } from './types';
@@ -151,7 +151,7 @@ export function GenerateForm() {
   if (!templates.data?.length)
     return (
       <ScrollScreen>
-        <CancelHeader title="Gerar documento" label="Fechar" />
+        <Stack.Screen options={{ title: 'Gerar documento' }} />
         {templates.data ? (
           <EmptyState
             illustration="documents"

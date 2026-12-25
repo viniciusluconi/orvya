@@ -5,19 +5,21 @@ import { StyleSheet, View } from 'react-native';
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
-import { Card, Details, Divider } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { Card, DetailsCard, Divider } from '@/components/Card';
+import { headerIcons } from '@/components/Header';
+import type { MenuContent } from '@/components/Menu';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, EmptyState, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm, showMenu } from '@/lib/dialogs';
+import { confirm } from '@/lib/dialogs';
 import { openFile, shareFile } from '@/lib/files';
 import { date } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
-import { colors, fonts, space } from '@/theme';
+import { space } from '@/theme';
 import { BILL_TONE, billAbilities, billKey, isOpenBill, useBill, type BillDetail } from './bills';
 import { ChargeSection } from './ChargeSection';
 import { hasActiveCharge, isOpenCharge } from './charges';
@@ -88,32 +90,43 @@ export function BillScreen() {
       await change('cancel', 'Cancelando fatura…', 'Fatura cancelada. Os itens voltaram para "A faturar".');
   };
 
-  const more = ({ number }: BillDetail) =>
-    showMenu([
-      { label: 'Compartilhar PDF', onPress: () => void pdf(shareFile, number, 'grouped') },
-      { label: 'PDF separado por tipo', onPress: () => void pdf(openFile, number, 'separated') },
-      { label: 'Desfazer pagamento', hidden: !can?.reopen, onPress: () => void reopen(number) },
+  const moreOf = ({ number }: BillDetail): MenuContent => ({
+    actions: [
+      {
+        label: 'Compartilhar PDF',
+        icon: 'share-alt',
+        onPress: () => void pdf(shareFile, number, 'grouped'),
+      },
+      {
+        label: 'PDF separado por tipo',
+        icon: 'file-alt',
+        onPress: () => void pdf(openFile, number, 'separated'),
+      },
+      {
+        label: 'Desfazer pagamento',
+        icon: 'undo',
+        hidden: !can?.reopen,
+        onPress: () => void reopen(number),
+      },
       {
         label: 'Cancelar fatura',
-        hidden: !can?.cancel,
+        icon: 'times-circle',
         destructive: true,
+        hidden: !can?.cancel,
         onPress: () => void cancel(number),
       },
-    ]);
+    ],
+  });
 
   return (
-    <View style={styles.screen}>
+    <Page grouped>
       <Stack.Screen
         options={{
           title: bill ? `Fatura nº ${bill.number}` : 'Fatura',
           headerRight: () =>
-            bill ? (
-              <HeaderIcons
-                items={[
-                  { icon: 'ellipsis-h', label: 'Mais ações', disabled: busy, onPress: () => more(bill) },
-                ]}
-              />
-            ) : null,
+            bill
+              ? headerIcons([{ icon: 'ellipsis-h', label: 'Mais ações', disabled: busy, menu: moreOf(bill) }])
+              : null,
         }}
       />
       <QueryView query={query} loading={<DetailSkeleton />}>
@@ -139,7 +152,7 @@ export function BillScreen() {
           onConfirm={pay}
         />
       )}
-    </View>
+    </Page>
   );
 }
 
@@ -194,10 +207,10 @@ function Content({
       }
     >
       <View style={styles.hero}>
-        <Text variant="record" accessibilityRole="header" selectable>
+        <Text variant="title" accessibilityRole="header" selectable>
           {bill.client.name}
         </Text>
-        <Text variant="title" style={styles.value} selectable>
+        <Text variant="section" selectable>
           {formatBRL(bill.netValue)}
         </Text>
         <View style={styles.status}>
@@ -210,26 +223,30 @@ function Content({
           Esta fatura tem uma cobrança em aberto. Ela será baixada quando o pagamento for confirmado.
         </Banner>
       )}
-      <Button title="Abrir PDF" icon="file-pdf" variant="neutral" loading={preparing} onPress={onOpenPdf} />
+      <Button
+        title="Abrir PDF"
+        icon="file-pdf"
+        variant="neutral"
+        size="lg"
+        loading={preparing}
+        onPress={onOpenPdf}
+      />
       {chargeFirst && charge}
-      <Card compact>
-        <Details
-          inline
-          items={[
-            {
-              label: 'Cliente',
-              value: <LinkValue href={`/contatos/${bill.client.id}`}>{bill.client.name}</LinkValue>,
-            },
-            { label: 'Emissão', value: date(bill.issueDate) },
-            { label: 'Pagamento', value: date(bill.paidAt) },
-            { label: 'Conta', value: bill.entry?.account.name },
-          ]}
-        />
-      </Card>
+      <DetailsCard
+        items={[
+          {
+            label: 'Cliente',
+            value: <LinkValue href={`/contatos/${bill.client.id}`}>{bill.client.name}</LinkValue>,
+          },
+          { label: 'Emissão', value: date(bill.issueDate) },
+          { label: 'Pagamento', value: date(bill.paidAt) },
+          { label: 'Conta', value: bill.entry?.account.name },
+        ]}
+      />
       <Items bill={bill} />
       <Totals bill={bill} />
       {!!bill.notes && (
-        <Card title="Observações" compact>
+        <Card title="Observações">
           <Text selectable>{bill.notes}</Text>
         </Card>
       )}
@@ -244,7 +261,7 @@ function Items({ bill }: { bill: BillDetail }) {
     ...bill.expenses.map((item) => ({ ...item, type: 'Despesa', day: item.date })),
   ];
   return (
-    <Card title="Itens da fatura" compact>
+    <Card title="Itens da fatura" style={items.length > 0 && styles.items}>
       {items.length ? (
         items.map((item, index) => (
           <Fragment key={item.id}>
@@ -280,7 +297,7 @@ function Items({ bill }: { bill: BillDetail }) {
 function Totals({ bill }: { bill: BillDetail }) {
   const taxes = bill.taxes?.items.filter((tax) => tax.applied) ?? [];
   return (
-    <Card title="Totais" compact>
+    <Card title="Totais">
       <View style={styles.totals}>
         <Total label="Valor bruto" value={formatBRL(bill.grossValue)} />
         {taxes.map((tax) => (
@@ -311,10 +328,8 @@ function Total({ label, value, strong }: { label: string; value: string; strong?
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   hero: { gap: space.xs, paddingBottom: space.xs },
-  value: fonts.semibold,
   status: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -322,6 +337,8 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingTop: space.xs,
   },
+  // As linhas já têm o respiro delas.
+  items: { gap: space.xs, paddingBottom: space.xs + 2 },
   item: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm + 2 },
   itemText: { flex: 1, gap: 2 },
   totals: { gap: space.sm },

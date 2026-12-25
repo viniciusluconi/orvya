@@ -23,7 +23,7 @@ import { confirm } from '@/lib/dialogs';
 import { unconfirmed } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useRefetchOnFocus, useRefresh } from '@/lib/lists';
-import { colors, floatingShadow, radius, size, space } from '@/theme';
+import { colors, column, floatingShadow, radius, space } from '@/theme';
 import { CommentCard, CommentsSkeleton, type RecordComment } from './CommentCard';
 import { CommentComposer } from './CommentComposer';
 
@@ -71,7 +71,7 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
 
   const copy = async (comment: RecordComment) => {
     await Clipboard.setStringAsync(comment.text);
-    toast.success('Comentário copiado.');
+    toast.copied('Comentário copiado.');
   };
 
   const remove = async (comment: RecordComment) => {
@@ -111,7 +111,7 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
 
   const comments = query.data;
   return (
-    <Animated.View style={[styles.panel, lift]}>
+    <Animated.View style={[styles.fill, lift]}>
       {comments?.length ? (
         <View style={styles.fill}>
           <FlatList
@@ -179,14 +179,11 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
 }
 
 const styles = StyleSheet.create({
-  panel: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   list: {
     flexGrow: 1,
     gap: space.md,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     padding: space.lg,
   },
   state: { flexGrow: 1 },
@@ -196,7 +193,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     padding: space.sm,
     borderRadius: radius.pill,
-    backgroundColor: colors.background,
+    backgroundColor: colors.raised,
     ...floatingShadow,
   },
 });

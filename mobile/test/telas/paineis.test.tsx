@@ -1,12 +1,4 @@
-import {
-  ANALYSIS,
-  COMPARISON,
-  EMPTY_OVERVIEW,
-  MEMBERS,
-  OVERVIEW,
-  PERSONAL,
-  STRATEGIC,
-} from '../dados/inicio';
+import { ANALYSIS, COMPARISON, EMPTY_OVERVIEW, MEMBERS, OVERVIEW, PERSONAL, STRATEGIC } from '../dados/filas';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { DashboardsScreen } from '@/features/paineis/DashboardsScreen';
 import { todayIso } from '@/lib/format';

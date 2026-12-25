@@ -83,7 +83,7 @@ function TeamForm({ team }: { team?: OfficeTeam }) {
           title="Excluir equipe"
           icon="trash-alt"
           variant="dangerSoft"
-          block
+          size="lg"
           loading={busy}
           disabled={form.submitting || removal.removed}
           onPress={removal.start}

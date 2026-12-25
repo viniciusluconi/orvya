@@ -1,11 +1,12 @@
 import { focusManager } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
-import { ActionSheetIOS, Alert } from 'react-native';
+import { Alert } from 'react-native';
 import { pickDocuments } from '@/lib/files';
 import { EditActivityScreen, NewActivityScreen } from '@/features/atividades/ActivityFormScreen';
 import { openActivityForm } from '@/features/atividades/openActivityForm';
 import type { ActivityDetail } from '@/features/atividades/types';
 import { activity, detail, event, freezeToday, LOOKUPS, MATTER, page } from '../dados/atividades';
+import { chooseFromMenus } from '../menu';
 import {
   act,
   fireEvent,
@@ -14,9 +15,10 @@ import {
   Refusal,
   screen,
   server,
+  type ServerRequest,
+  swipeDown,
   testRouter,
   waitFor,
-  type ServerRequest,
 } from '../telas';
 
 jest.mock('@/lib/files', () => ({
@@ -61,14 +63,8 @@ const chooseTitle = async (field: string, name: string) => {
 };
 const sent = (route: string) => server.sent(route).at(-1) as ServerRequest;
 const leftForm = () => waitFor(() => expect(screen).toHavePathname('/agenda'));
-function menuAnswers(label: string) {
-  const shown: string[][] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-    shown.push(options.options);
-    callback(options.options.indexOf(label));
-  });
-  return shown;
-}
+/** Escolhe uma opção da lista suspensa aberta. */
+const choose = async (name: string) => fireEvent.press(await screen.findByRole('menuitem', { name }));
 function alertAnswers(label: string) {
   const asked: string[] = [];
   jest.spyOn(Alert, 'alert').mockImplementation((title, message, buttons) => {
@@ -176,7 +172,7 @@ describe('nova atividade', () => {
     );
     await chooseTitle('Título da audiência', 'Audiência de Conciliação');
     await press('Modalidade');
-    await press('Virtual');
+    await choose('Virtual');
     expect(screen.queryByLabelText('Endereço ou local')).toBeNull();
     await fireEvent.changeText(await screen.findByLabelText('Link'), 'meet.exemplo.com.br');
     await press('Salvar');
@@ -206,7 +202,7 @@ describe('nova atividade', () => {
       text: 'Lista de tarefas',
     });
     await press('Lista de tarefas, obrigatório');
-    await press('Fila: Triagem');
+    await choose('Fila: Triagem');
     expect(
       await screen.findByText('Fila da equipe: a tarefa entra sem responsável até alguém pegar.'),
     ).toBeTruthy();
@@ -216,7 +212,7 @@ describe('nova atividade', () => {
     await press('Criar');
     await waitFor(() => expect(sent('POST /task-lists')?.body).toEqual({ name: 'Recursos' }));
     await press('Prioridade, obrigatório');
-    await press('Alta');
+    await choose('Alta');
     await press('Salvar');
     await leftForm();
     expect(sent('POST /activities').body).toMatchObject({ taskListId: 'l-nova', priority: 3, dueDate: null });
@@ -225,7 +221,7 @@ describe('nova atividade', () => {
   test('o título proposto e a lista padrão entram juntos quando os dois já estão no aparelho', async () => {
     await create({ tipo: 'TASK', titulo: 'ligar para o cliente' });
     await button('Título da tarefa, obrigatório');
-    await press('Cancelar');
+    await swipeDown();
     await leftForm();
     // Na segunda abertura, títulos e listas chegam no mesmo instante.
     await testRouter.push('/atividades/nova?tipo=TASK&titulo=ligar+para+o+cliente');
@@ -390,7 +386,7 @@ describe('nova atividade', () => {
   });
 
   test('os anexos vão depois; se falham, a pessoa é levada à atividade criada', async () => {
-    menuAnswers('Arquivos');
+    chooseFromMenus('Arquivos');
     jest
       .mocked(pickDocuments)
       .mockResolvedValue([
@@ -416,7 +412,7 @@ describe('nova atividade', () => {
   });
 
   test('com anexos, avisa uma vez só, depois do envio', async () => {
-    menuAnswers('Arquivos');
+    chooseFromMenus('Arquivos');
     jest
       .mocked(pickDocuments)
       .mockResolvedValue([
@@ -462,7 +458,7 @@ describe('nova atividade', () => {
     const asked = alertAnswers('Continuar editando');
     await create({ tipo: 'TASK' });
     await fireEvent.changeText(await screen.findByLabelText('Observações'), 'Rascunho');
-    await press('Cancelar');
+    await swipeDown();
     expect(asked).toHaveLength(1);
     expect(screen).toHavePathname('/atividades/nova');
   });
@@ -587,19 +583,33 @@ describe('edição', () => {
   });
 
   test('numa série, pergunta o alcance', async () => {
-    const shown = menuAnswers('Esta e as próximas');
+    const offered: (string | undefined)[][] = [];
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons = []) => {
+      offered.push(buttons.map(({ text }) => text));
+      buttons.find(({ text }) => text === 'Esta e as próximas')?.onPress?.();
+    });
     const series = event({ id: 'a1', recurrenceRule: 'WEEKLY' });
     await edit(detail(series), { 'PUT /activities/a1': detail(series) });
     await fireEvent.changeText(await screen.findByLabelText('Endereço ou local'), 'Sala 2');
     await press('Salvar');
     await leftForm();
-    expect(shown).toEqual([['Somente esta', 'Esta e as próximas', 'Cancelar']]);
+    expect(offered).toEqual([['Somente esta', 'Esta e as próximas', 'Cancelar']]);
     expect(sent('PUT /activities/a1').query.get('scope')).toBe('following');
     expect(sent('PUT /activities/a1').body).toEqual({
       modality: null,
       location: 'Sala 2',
       meetingUrl: null,
     });
+  });
+
+  test('desistir da pergunta deixa o formulário como estava, sem gravar', async () => {
+    alertAnswers('Cancelar');
+    await edit(detail(event({ id: 'a1', recurrenceRule: 'WEEKLY' })));
+    await fireEvent.changeText(await screen.findByLabelText('Endereço ou local'), 'Sala 2');
+    await press('Salvar');
+    expect(await button('Salvar')).toBeEnabled();
+    expect(screen.getByLabelText('Endereço ou local').props.value).toBe('Sala 2');
+    expect(server.sent('PUT /activities/a1')).toHaveLength(0);
   });
 
   test('a repetição só muda no primeiro evento da série', async () => {
@@ -717,11 +727,11 @@ describe('edição', () => {
     expect(screen.getByLabelText('Observações').props.value).toBe('Meu texto');
   });
 
-  test('atividade que não existe mais mostra o motivo, e o "Cancelar" continua no lugar', async () => {
+  test('atividade que não existe mais mostra o motivo, e a folha fecha sem perguntar', async () => {
     await start({ 'GET /activities/a1': new Refusal(404, 'NOT_FOUND', 'Atividade não encontrada.') });
     await testRouter.push('/atividades/a1/editar');
     expect(await screen.findByText('Registro não encontrado')).toBeTruthy();
-    await press('Cancelar');
+    await swipeDown();
     await leftForm();
   });
 
@@ -741,7 +751,7 @@ describe('edição', () => {
     await edit(detail(task), { 'PUT /activities/a1': detail(task) });
     expect(await screen.findByText('Lista atual')).toBeTruthy();
     await press('Prioridade, obrigatório');
-    await press('Baixa');
+    await choose('Baixa');
     await press('Salvar');
     await leftForm();
     expect(sent('PUT /activities/a1').body).toEqual({ priority: 1 });

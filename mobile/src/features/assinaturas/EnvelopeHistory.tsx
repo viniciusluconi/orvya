@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { SkeletonRows } from '@/components/Loading';
 import { ScrollScreen } from '@/components/Screen';
 import { EmptyState, QueryView } from '@/components/States';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
 import { colors, space } from '@/theme';
@@ -13,22 +14,28 @@ import type { EnvelopeEvent } from './types';
 export function EnvelopeHistory({ id }: { id: string }) {
   const query = useEnvelopeEvents(id);
   return (
-    <ScrollScreen onRefresh={() => query.refetch()} gap={0}>
+    <ScrollScreen onRefresh={() => query.refetch()}>
       <QueryView
         query={query}
-        loading={<SkeletonRows />}
+        loading={
+          <Block>
+            <SkeletonRows />
+          </Block>
+        }
         isEmpty={({ items }) => !items.length}
         empty={<EmptyState illustration="history" title="Nenhum evento registrado" />}
       >
-        {({ items }) =>
-          items.map((event, index) => (
-            <Event
-              key={event.id ?? `${index} ${event.createdAt}`}
-              event={event}
-              last={index === items.length - 1}
-            />
-          ))
-        }
+        {({ items }) => (
+          <Block padded>
+            {items.map((event, index) => (
+              <Event
+                key={event.id ?? `${index} ${event.createdAt}`}
+                event={event}
+                last={index === items.length - 1}
+              />
+            ))}
+          </Block>
+        )}
       </QueryView>
     </ScrollScreen>
   );
@@ -80,7 +87,7 @@ const DOT = 10;
 const styles = StyleSheet.create({
   event: { flexDirection: 'row', gap: space.md },
   rail: { width: DOT, alignItems: 'center' },
-  dot: { width: DOT, height: DOT, marginTop: 5, borderRadius: DOT / 2, backgroundColor: colors.primary },
+  dot: { width: DOT, height: DOT, marginTop: 5, borderRadius: DOT / 2, backgroundColor: colors.link },
   line: { flex: 1, width: 1, marginTop: space.xs, backgroundColor: colors.border },
   text: { flex: 1, gap: 2 },
   spaced: { paddingBottom: space.xl },

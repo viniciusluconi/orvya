@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { DateRangeField } from '@/components/DateFields';
 import { Field, RadioGroup } from '@/components/Field';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -32,8 +32,8 @@ import type { ConsultationListItem, ConsultationsPage } from './types';
 import { useConsultationCommands } from './useConsultationCommands';
 
 const VIEWS: ViewChoice[] = [
-  { id: 'all', name: 'Todos os atendimentos', icon: 'user-sound', params: {} },
-  { id: 'mine', name: 'Meus atendimentos', icon: 'user-check', params: { mine: 'true' } },
+  { id: 'all', name: 'Todos os atendimentos', params: {} },
+  { id: 'mine', name: 'Meus atendimentos', params: { mine: 'true' } },
 ];
 
 /** Lista de atendimentos, com as visões e os filtros do web. */
@@ -68,18 +68,15 @@ export function ConsultationsScreen() {
       <Stack.Screen
         options={{
           title: 'Atendimentos',
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Adicionar atendimento',
-                  hidden: !add.available,
-                  onPress: add.open,
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar atendimento',
+                hidden: !add.available,
+                ...add.button,
+              },
+            ]),
         }}
       />
       <PagedList
@@ -100,7 +97,7 @@ export function ConsultationsScreen() {
                 <SearchToolbar
                   term={filters.q}
                   onSearch={(q) => change({ q })}
-                  placeholder="Pesquisar atendimentos"
+                  searchLabel="Pesquisar atendimentos"
                   filterCount={filterCount(labels)}
                   onFilter={() => setChoosing(true)}
                   applied={labels.map(({ key, label, without }) => ({
@@ -114,7 +111,9 @@ export function ConsultationsScreen() {
                     <Text tone="muted" accessibilityLiveRegion="polite">
                       {`${(list.total ?? 0).toLocaleString('pt-BR')} de ${everything.toLocaleString('pt-BR')} atendimentos`}
                     </Text>
-                    {filtering && <Button title="Limpar filtros" variant="link" size="sm" onPress={clear} />}
+                    {filtering && (
+                      <Button title="Limpar filtros" variant="neutral" size="sm" onPress={clear} />
+                    )}
                   </View>
                 )}
               </ListHeader>
@@ -128,7 +127,7 @@ export function ConsultationsScreen() {
               illustration="consultations"
               title="Agilize e organize seus atendimentos"
               description="Registre as conversas com clientes e vincule documentos e atividades."
-              action={add.available ? { label: 'Adicionar atendimento', onPress: add.open } : undefined}
+              action={add.available ? { label: 'Adicionar atendimento', ...add.button } : undefined}
             />
           ) : (
             <EmptyState

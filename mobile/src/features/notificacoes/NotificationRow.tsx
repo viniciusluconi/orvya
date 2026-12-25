@@ -1,11 +1,13 @@
+import { use } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/Icon';
-import { Row } from '@/components/Row';
+import type { MenuAction } from '@/components/Menu';
+import { LastRow, Row } from '@/components/Row';
+import { RowLine, useBackdrop } from '@/components/Surface';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
-import { showMenu } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
-import { colors, hairline, space } from '@/theme';
+import { colors, iconSize, space } from '@/theme';
 import { HearingChips } from './HearingSuggestions';
 import {
   alertContext,
@@ -16,7 +18,7 @@ import {
   categoryLabel,
 } from './presentation';
 import type { AlertRow } from './types';
-import { ACTION_LABELS } from './useAlertMarks';
+import { ACTION_ICONS, ACTION_LABELS, type AlertAction } from './useAlertMarks';
 
 /**
  * Uma notificação. O toque abre; arrastar para a direita troca entre lida e não lida e, para a esquerda, guarda nos
@@ -41,16 +43,23 @@ export function NotificationRow({
   /** Marca ou desmarca a linha; fora da seleção, começa uma. */
   onSelect: () => void;
 }) {
+  const closing = use(LastRow);
+  const backgroundColor = useBackdrop();
   const unread = !alert.readAt;
   const title = alertText(alert.title);
   const context = alertContext(alert);
   const body = alertPreview(alert.body);
-  const read = ACTION_LABELS[unread ? 'read' : 'unread'].one;
-  const important = ACTION_LABELS[alert.important ? 'ordinary' : 'important'].one;
-  const actions = [
-    { label: read, onPress: onToggleRead },
-    { label: important, onPress: onToggleImportant },
-    { label: 'Selecionar', onPress: onSelect },
+  const actionOf = (action: AlertAction, onPress: () => void) => ({
+    label: ACTION_LABELS[action].one,
+    icon: ACTION_ICONS[action],
+    onPress,
+  });
+  const read = actionOf(unread ? 'read' : 'unread', onToggleRead);
+  const important = actionOf(alert.important ? 'ordinary' : 'important', onToggleImportant);
+  const actions: MenuAction[] = [
+    read,
+    important,
+    { label: 'Selecionar', icon: 'check-square', onPress: onSelect },
   ];
   const suggestions = alert.matter && !selection ? (alert.hearingSuggestions ?? []) : [];
   return (
@@ -69,18 +78,25 @@ export function NotificationRow({
         {
           label: alert.important ? 'Remover' : 'Importante',
           icon: 'exclamation',
-          color: alert.important ? colors.muted : colors.danger,
+          color: alert.important ? colors.gray : colors.danger,
           onPress: onToggleImportant,
         },
       ]}
     >
-      <View style={[styles.item, unread && styles.unread, selection?.checked && styles.checked]}>
+      <View
+        style={[
+          styles.item,
+          { backgroundColor },
+          unread && styles.unread,
+          selection?.checked && styles.checked,
+        ]}
+      >
         <Row
           last
           style={[styles.row, !selection && styles.rowWithMarks]}
           selected={selection?.checked}
           onPress={selection ? onSelect : onOpen}
-          onLongPress={selection ? undefined : () => showMenu(actions, { title })}
+          menu={selection ? undefined : { actions }}
           accessibilityLabel={[
             unread && 'Não lida',
             alert.important && 'Importante',
@@ -93,21 +109,18 @@ export function NotificationRow({
             .filter(Boolean)
             .join('. ')}
           accessibilityHint={selection || alert.link ? undefined : 'Abre o texto completo'}
-          accessibilityActions={selection ? undefined : actions.map(({ label }) => ({ name: label, label }))}
-          onAccessibilityAction={(name) => actions.find(({ label }) => label === name)?.onPress()}
           leading={
             <View style={styles.leading}>
               {selection && (
                 <Icon
                   name={selection.checked ? 'check-square' : 'square'}
-                  size={20}
-                  color={selection.checked ? colors.primary : colors.muted}
+                  color={selection.checked ? colors.link : colors.muted}
                 />
               )}
               <Icon
                 name={categoryIcon(alert.category)}
-                size={16}
-                color={unread ? colors.primary : colors.muted}
+                size="small"
+                color={colors.muted}
                 style={styles.category}
               />
             </View>
@@ -130,11 +143,11 @@ export function NotificationRow({
         </Row>
         {!selection && (
           <View style={styles.marks}>
-            <Mark label={read} onPress={onToggleRead}>
+            <Mark label={read.label} onPress={onToggleRead}>
               <View style={[styles.dot, unread ? styles.dotUnread : styles.dotRead]} />
             </Mark>
-            <Mark label={important} onPress={onToggleImportant}>
-              <Icon name="exclamation" size={16} color={alert.important ? colors.danger : colors.subtle} />
+            <Mark label={important.label} onPress={onToggleImportant}>
+              <Icon name="exclamation" size="small" color={alert.important ? colors.alert : colors.subtle} />
             </Mark>
           </View>
         )}
@@ -143,6 +156,7 @@ export function NotificationRow({
             <HearingChips origin={{ matter: alert.matter, alertId: alert.id }} suggestions={suggestions} />
           </View>
         )}
+        {!closing && <RowLine inset={TEXT_START + (selection ? iconSize.text + LEADING_GAP : 0)} />}
       </View>
     </SwipeRow>
   );
@@ -172,6 +186,9 @@ function Mark({
   );
 }
 
+const LEADING_GAP = space.md;
+/** Onde o texto começa, depois do ícone da categoria. */
+const TEXT_START = space.lg + iconSize.small + LEADING_GAP;
 const MARKS_WIDTH = 44;
 const MARK_HEIGHT = 34;
 
@@ -179,27 +196,25 @@ const styles = StyleSheet.create({
   item: {
     // Uma notificação de duas linhas ainda comporta os dois botões da direita.
     minHeight: MARK_HEIGHT * 2 + space.xs,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
   },
   unread: { backgroundColor: colors.primarySoft },
   checked: { backgroundColor: colors.neutral },
   row: { backgroundColor: 'transparent' },
   rowWithMarks: { paddingRight: space.xs + MARKS_WIDTH },
-  leading: { flexDirection: 'row', gap: space.md },
+  leading: { flexDirection: 'row', gap: LEADING_GAP },
   category: { marginTop: 2 },
   titleLine: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   title: { flex: 1 },
-  time: { lineHeight: 20 },
+  // Na altura da primeira linha do título, que é maior.
+  time: { marginTop: 1 },
   marks: { position: 'absolute', top: space.xs, right: 0, width: MARKS_WIDTH },
   mark: { height: MARK_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.5 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  dotUnread: { backgroundColor: colors.primary },
+  dotUnread: { backgroundColor: colors.link },
   dotRead: { borderWidth: 1.5, borderColor: colors.subtle },
   suggestions: {
-    paddingLeft: space.lg + 16 + space.md,
+    paddingLeft: TEXT_START,
     paddingRight: space.lg,
     paddingBottom: space.md,
   },

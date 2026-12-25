@@ -1,11 +1,11 @@
-import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Loading } from '@/components/Loading';
 import { ErrorState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { useAuth, useAuthState } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 
 /** Abertura: conferindo a sessão ou, sem resposta do servidor, a opção de tentar de novo sem perder o acesso. */
 export default function OpeningScreen() {
@@ -23,13 +23,9 @@ export default function OpeningScreen() {
     if (leaving) await forget();
   };
   return (
-    <View style={[styles.screen, { paddingBottom: insets.bottom + space.lg }]}>
+    <Page style={{ paddingBottom: insets.bottom + space.lg }}>
       <ErrorState error={state.error} title="Não foi possível verificar sua sessão." onRetry={retry} />
-      <Button title="Sair" variant="link" onPress={() => void leave()} />
-    </View>
+      <Button title="Sair" variant="neutral" hug onPress={() => void leave()} />
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-});

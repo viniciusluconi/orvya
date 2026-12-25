@@ -6,7 +6,7 @@ import { SelectField } from '@/components/Select';
 import { Segmented } from '@/components/Tabs';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
-import { colors, hairline, space } from '@/theme';
+import { size, space } from '@/theme';
 import {
   adjustmentsSummary,
   DISCOUNT_DAYS,
@@ -152,10 +152,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    paddingVertical: space.md,
-    borderTopWidth: hairline,
-    borderBottomWidth: hairline,
-    borderColor: colors.border,
+    minHeight: size.touch,
   },
   pressed: { opacity: 0.6 },
   titles: { flex: 1, gap: 2 },

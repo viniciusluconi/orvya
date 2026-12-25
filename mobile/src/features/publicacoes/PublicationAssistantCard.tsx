@@ -137,7 +137,7 @@ function Analysis({
       {(more || summary.length > SHORT) && (
         <Button
           title={open ? 'Ver menos' : 'Ver análise completa'}
-          variant="link"
+          variant="neutral"
           size="sm"
           onPress={() => setOpen(!open)}
           style={styles.toggle}

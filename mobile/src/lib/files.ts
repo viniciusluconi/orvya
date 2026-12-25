@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { Alert, Linking } from 'react-native';
+import { SETTINGS, THIS_DEVICE } from './device';
 import { api, queryString } from './api';
 import { NetworkError, StaleSessionError } from './errors';
 import {
@@ -216,10 +217,10 @@ export async function takePhoto({ square = false }: Pick<PickOptions, 'square'> 
   if (!permission.granted) {
     Alert.alert(
       'Câmera sem permissão',
-      `Para ${square ? 'tirar a sua foto' : 'fotografar um documento'}, permita o uso da câmera pelo Orvya nos Ajustes do iPhone.`,
+      `Para ${square ? 'tirar a sua foto' : 'fotografar um documento'}, permita o uso da câmera pelo Orvya ${SETTINGS.inside} do ${THIS_DEVICE}.`,
       [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Abrir Ajustes', onPress: () => void Linking.openSettings().catch(() => undefined) },
+        { text: SETTINGS.open, onPress: () => void Linking.openSettings().catch(() => undefined) },
       ],
     );
     return [];

@@ -1,26 +1,68 @@
+import { createContext, use, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { colors, fonts, space, typography } from '@/theme';
+import { goBack } from '@/lib/navigation';
+import { colors, layers, size, space, typography } from '@/theme';
 import { IconButton, type IconButtonProps } from './Button';
-import { SystemGlass } from './Glass';
+import { Glass, LIQUID_GLASS, SystemGlass, useOnGlass } from './Glass';
+import { nativeBar, nativeModal } from './nativeBar';
+import { barOf } from './Surface';
 import { Text } from './Text';
 
 /**
- * Barra de navegação das telas em pilha e das folhas: branca, sem linha, com a seta de voltar do iPhone em preto. Do iOS 26
- * em diante, o sistema põe os botões dela em cápsulas de vidro.
+ * Pílula de vidro dos botões da barra. Do iOS 26 em diante, quem a desenha é o próprio sistema; antes dele, o app. No
+ * cabeçalho das abas, os botões já estão numa.
+ */
+function Pill({ text, children }: { text?: boolean; children: ReactNode }) {
+  const onGlass = useOnGlass();
+  if (onGlass) return children;
+  if (LIQUID_GLASS) return <SystemGlass>{children}</SystemGlass>;
+  return <Glass style={[styles.pill, text && styles.textPill]}>{children}</Glass>;
+}
+
+/** Botão de voltar, antes do iOS 26: o do sistema não teria a pílula. */
+const Back = ({ canGoBack }: { canGoBack?: boolean }) =>
+  canGoBack ? headerIcons([{ icon: 'back', label: 'Voltar', onPress: goBack }]) : null;
+
+/**
+ * Barra de navegação das telas em pilha e das folhas: na cor da tela, sem linha, com os botões em pílulas de vidro e a seta
+ * de voltar no traço dos outros ícones. `Page` a deixa na cor da tela.
  */
 export const stackHeaderOptions = {
-  headerStyle: { backgroundColor: colors.background },
-  headerTintColor: colors.text,
-  headerTitleStyle: { ...fonts.semibold, fontSize: typography.bar.fontSize, color: colors.text },
+  ...barOf(colors.background),
+  headerTintColor: colors.action,
+  headerTitleStyle: {
+    fontWeight: typography.heading.fontWeight,
+    fontSize: typography.heading.fontSize,
+    color: colors.text,
+  },
+  headerBackIcon: { type: 'image', source: require('../../assets/imagens/voltar.png') },
   headerBackButtonDisplayMode: 'minimal',
+  headerLeft: LIQUID_GLASS ? undefined : Back,
   headerShadowVisible: false,
-  contentStyle: { backgroundColor: colors.background },
+  ...nativeBar,
 } as const;
 
-/** Formulário longo: folha nativa do iPhone, que desce com o dedo. */
-export const modalOptions = { presentation: 'modal' } as const;
+const noBack = () => null;
 
-/** Botão de texto da barra ("Cancelar", "Editar", "Salvar"). */
+/** Área escolhida no menu fixo do iPad: é uma tela principal, sem para onde voltar. */
+export const AreaScreen = createContext(false);
+export const backOptions = (area: boolean) => ({
+  headerBackVisible: area ? false : undefined,
+  headerLeft: area ? noBack : stackHeaderOptions.headerLeft,
+});
+
+/** O começo da barra, para a tela que põe ali outro botão e depois o devolve. */
+export const useHeaderLeft = () => (use(AreaScreen) ? noBack : stackHeaderOptions.headerLeft);
+
+/** Formulário longo: folha nativa do iPhone, que fecha arrastando para baixo, sem botão na barra. */
+export const modalOptions = {
+  ...barOf(layers.white[1]),
+  presentation: 'modal',
+  headerLeft: noBack,
+  ...nativeModal,
+} as const;
+
+/** Botão de texto da barra ("Fechar", "Todas"), em preto como os de ícone. */
 export function HeaderButton({
   title,
   accessibilityLabel = title,
@@ -38,43 +80,51 @@ export function HeaderButton({
   loading?: boolean;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
-      disabled={disabled || loading}
-      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.button, (pressed || disabled) && styles.faded]}
-    >
-      {loading ? (
-        <ActivityIndicator size="small" color={colors.primary} />
-      ) : (
-        <Text variant="input" tone="primary" maxFontSizeMultiplier={1.2} style={strong && fonts.semibold}>
-          {title}
-        </Text>
-      )}
-    </Pressable>
+    <Pill text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
+        disabled={disabled || loading}
+        hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+        onPress={onPress}
+        style={({ pressed }) => [styles.button, (pressed || disabled) && styles.faded]}
+      >
+        {loading ? (
+          <ActivityIndicator size="small" color={colors.action} />
+        ) : (
+          <Text variant={strong ? 'heading' : 'input'} maxFontSizeMultiplier={1.2} style={styles.title}>
+            {title}
+          </Text>
+        )}
+      </Pressable>
+    </Pill>
   );
 }
 
-/** Ícones de ação à direita da barra. */
-export function HeaderIcons({ items }: { items: (IconButtonProps & { hidden?: boolean })[] }) {
+/**
+ * Ícones de ação da barra, para `headerRight`. Com `menu`, o toque abre o menu do iPhone, que sai do próprio botão. É uma
+ * função, e não um componente, para devolver nada quando nenhum aparece: um elemento vazio ainda ganharia uma pílula.
+ */
+export function headerIcons(items: (IconButtonProps & { hidden?: boolean })[]) {
+  const visible = items.filter(({ hidden }) => !hidden);
+  if (!visible.length) return null;
   return (
-    <SystemGlass>
+    <Pill>
       <View style={styles.icons}>
-        {items
-          .filter((item) => !item.hidden)
-          .map(({ hidden: _hidden, ...item }) => (
-            <IconButton key={item.label} color={colors.text} size={36} {...item} />
-          ))}
+        {visible.map(({ hidden: _hidden, ...item }) => (
+          <IconButton key={item.label} {...item} />
+        ))}
       </View>
-    </SystemGlass>
+    </Pill>
   );
 }
 
 const styles = StyleSheet.create({
+  pill: { minHeight: size.touch, justifyContent: 'center', borderRadius: size.touch / 2 },
+  textPill: { paddingHorizontal: space.md },
   button: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.xs },
+  title: { color: colors.action },
   faded: { opacity: 0.5 },
-  icons: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  icons: { flexDirection: 'row', alignItems: 'center' },
 });

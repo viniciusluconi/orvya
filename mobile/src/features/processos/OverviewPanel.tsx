@@ -3,6 +3,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
 import { Card, Details } from '@/components/Card';
+import { Row } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -10,7 +11,7 @@ import { MatterAssistantCard } from '@/features/assistente/cards';
 import { HearingSuggestions } from '@/features/notificacoes/HearingSuggestions';
 import { useRefreshAreas } from '@/lib/refresh';
 import { space } from '@/theme';
-import { CardRow, EditAction } from './cards';
+import { EditAction } from './cards';
 import { ConsultationsCard } from './ConsultationsCard';
 import { DataCard, NotesCard } from './DataCards';
 import { editMatter, openActivity } from './links';
@@ -73,11 +74,12 @@ function UpcomingCard({
     <Card
       title="Próximas atividades"
       flush
+      style={styles.list}
       action={
         open > 0 && (
           <Button
             title={`Ver todas (${open.toLocaleString('pt-BR')})`}
-            variant="link"
+            variant="neutral"
             size="sm"
             onPress={onShowAll}
           />
@@ -89,7 +91,7 @@ function UpcomingCard({
           const when = activityWhen(activity);
           const late = isLate(activity, today);
           return (
-            <CardRow
+            <Row
               key={activity.id}
               last={index === items.length - 1}
               onPress={() => openActivity(activity.id)}
@@ -104,7 +106,7 @@ function UpcomingCard({
             >
               <Text tone="primary">{activity.title}</Text>
               <Text tone={late ? 'danger' : 'muted'}>{when}</Text>
-            </CardRow>
+            </Row>
           );
         })
       ) : (
@@ -154,5 +156,7 @@ function AccessCard({ matter, canEdit }: { matter: MatterDetail; canEdit: boolea
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // A última linha já traz o próprio respiro.
+  list: { paddingBottom: space.xs },
   person: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

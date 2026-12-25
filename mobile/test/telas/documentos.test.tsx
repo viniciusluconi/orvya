@@ -3,7 +3,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { DocumentsScreen } from '@/features/documentos/DocumentsScreen';
 import { openFile, shareFile } from '@/lib/files';
 import { documentItem, LINK, MEMBERS, pageOf, STANDARD } from '../dados/documentos';
-import { answerAlert, chooseFromMenus } from '../dados/processos';
+import { answerAlert } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
 jest.mock('@/lib/files', () => ({
@@ -80,7 +81,8 @@ describe('lista de documentos', () => {
     await open({ 'DELETE /documents/d1': undefined });
     const menus = chooseFromMenus('Baixar', 'Excluir', 'Editar');
     await menuOf('Petição inicial');
-    expect(menus[0]).toEqual(['Abrir', 'Baixar', 'Editar', 'Compartilhar com clientes', 'Excluir']);
+    expect(menus[0].options).toEqual(['Abrir', 'Baixar', 'Editar', 'Compartilhar com clientes', 'Excluir']);
+    expect(menus[0].destructive).toEqual(['Excluir']);
     await waitFor(() =>
       expect(shareFile).toHaveBeenCalledWith(expect.objectContaining({ path: '/documents/d1/download' })),
     );
@@ -138,7 +140,7 @@ describe('lista de documentos', () => {
     await open({}, { me: person({ features: { customerPortal: false } }) });
     const menus = chooseFromMenus();
     await menuOf('Petição inicial');
-    expect(menus[0]).toEqual(['Abrir', 'Baixar', 'Editar', 'Excluir']);
+    expect(menus[0].options).toEqual(['Abrir', 'Baixar', 'Editar', 'Excluir']);
   });
 
   test('quem não pode alterar só abre e baixa', async () => {
@@ -146,16 +148,17 @@ describe('lista de documentos', () => {
     const menus = chooseFromMenus();
     await menuOf('Petição inicial');
     await menuOf('Pasta de provas');
-    expect(menus).toEqual([['Abrir', 'Baixar'], ['Abrir link']]);
+    expect(menus.map(({ options }) => options)).toEqual([['Abrir', 'Baixar'], ['Abrir link']]);
+    // O VoiceOver encontra as mesmas na própria linha.
     const actions = (await row('Petição inicial')).props.accessibilityActions as { name: string }[];
-    expect(actions.map(({ name }) => name)).toEqual(['menu']);
+    expect(actions.map(({ name }) => name)).toEqual(['Abrir', 'Baixar']);
   });
 
   test('em escritório só para consulta, nada altera nem adiciona', async () => {
     await open({}, { me: person({ tenant: { readOnly: true } }) });
     const menus = chooseFromMenus();
     await menuOf('Petição inicial');
-    expect(menus[0]).toEqual(['Abrir', 'Baixar']);
+    expect(menus[0].options).toEqual(['Abrir', 'Baixar']);
     expect(screen.queryByLabelText('Novo documento')).toBeNull();
   });
 
@@ -203,11 +206,15 @@ describe('lista de documentos', () => {
     expect(await row('Pasta de provas')).toBeTruthy();
     expect(lastQuery().get('cursor')).toBe('eyJvIjozMH0');
 
-    await fireEvent.press(screen.getByText('Última edição: mais recentes'));
-    await fireEvent.press(await screen.findByText('Última edição: mais antigos'));
+    const menus = chooseFromMenus('Última edição: mais antigos');
+    await fireEvent.press(screen.getByLabelText('Última edição: mais recentes'));
+    expect(menus[0]).toMatchObject({
+      options: ['Última edição: mais recentes', 'Última edição: mais antigos'],
+      selected: 'Última edição: mais recentes',
+    });
     await waitFor(() => expect(lastQuery().get('sort')).toBe('UPDATED_ASC'));
 
-    const search = screen.getByPlaceholderText('Buscar documentos');
+    const search = screen.getByLabelText('Pesquisar documentos');
     await fireEvent.changeText(search, ' laudo ');
     await fireEvent(search, 'submitEditing');
     await waitFor(() => expect(lastQuery().get('q')).toBe('laudo'));
@@ -222,10 +229,9 @@ describe('lista de documentos', () => {
     });
     await row('Petição inicial');
     await fireEvent.press(screen.getByText('Filtrar'));
+    chooseFromMenus('Documento padrão', 'Rafael Costa');
     await fireEvent.press(await screen.findByLabelText('Tipo'));
-    await fireEvent.press(await screen.findByLabelText('Documento padrão'));
     await fireEvent.press(screen.getByLabelText('Responsável'));
-    await fireEvent.press(await screen.findByLabelText('Rafael Costa'));
     await fireEvent.press(screen.getByLabelText('Cliente'));
     await fireEvent.press(await screen.findByLabelText('Helena Prates'));
     await fireEvent.press(screen.getByLabelText('Processo ou atendimento'));
@@ -253,8 +259,8 @@ describe('lista de documentos', () => {
     await open();
     await row('Petição inicial');
     await fireEvent.press(screen.getByText('Filtrar'));
+    chooseFromMenus('Júlia Reis');
     await fireEvent.press(await screen.findByLabelText('Responsável'));
-    await fireEvent.press(await screen.findByLabelText('Júlia Reis'));
     await fireEvent.press(screen.getByText('Aplicar'));
     await waitFor(() => expect(lastQuery().get('responsibleId')).toBe('u-antiga'));
     expect(screen.getByText('Responsável: Júlia Reis')).toBeTruthy();
@@ -270,7 +276,7 @@ describe('lista de documentos', () => {
     await open({ 'GET /documents': pageOf([]) });
     expect(await screen.findByText('Crie, padronize e gerencie seus documentos')).toBeTruthy();
     // Sem documentos não há o que pesquisar.
-    expect(screen.queryByPlaceholderText('Buscar documentos')).toBeNull();
+    expect(screen.queryByLabelText('Pesquisar documentos')).toBeNull();
     const [add] = screen.getAllByLabelText('Novo documento').slice(-1);
     await fireEvent.press(add);
     expect(screen).toHavePathname('/documentos/novo');

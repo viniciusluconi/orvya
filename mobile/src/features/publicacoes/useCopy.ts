@@ -6,7 +6,7 @@ export function useCopy() {
   const toast = useToast();
   return async (text: string, done: string) => {
     const copied = await Clipboard.setStringAsync(text).catch(() => false);
-    if (copied) toast.success(done);
+    if (copied) toast.copied(done);
     else toast.error('Não foi possível copiar. Selecione o texto e copie manualmente.');
   };
 }

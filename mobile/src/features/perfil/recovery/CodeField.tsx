@@ -1,7 +1,7 @@
 import { useState, type Ref } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 import { Field, FieldFrame, type TextInputRef } from '@/components/Field';
-import { colors, fonts, space } from '@/theme';
+import { colors, space, typography } from '@/theme';
 
 export const CODE_LENGTH = 6;
 
@@ -37,11 +37,11 @@ export function CodeField({
           keyboardType="number-pad"
           autoComplete="one-time-code"
           textContentType="oneTimeCode"
-          selectionColor={colors.primary}
+          selectionColor={colors.link}
           maxFontSizeMultiplier={1.4}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={[styles.input, !!error && { color: colors.danger }]}
+          style={[styles.input, !!error && { color: colors.alert }]}
         />
       </FieldFrame>
     </Field>
@@ -54,8 +54,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingVertical: space.md,
     textAlign: 'center',
-    ...fonts.medium,
-    fontSize: 24,
+    fontWeight: typography.title.fontWeight,
+    fontSize: typography.title.fontSize,
     letterSpacing: 8,
     color: colors.text,
   },

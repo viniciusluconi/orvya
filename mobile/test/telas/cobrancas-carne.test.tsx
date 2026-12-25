@@ -16,7 +16,7 @@ const open = (path: string, answers: Record<string, unknown> = {}, options = {})
     path,
     { _layout: Stack, 'cobrancas/[id]': ChargeScreen },
     { ...CHARGE_ACCOUNTS, ...answers },
-    { others: ['inicio', 'cobrancas/nova'], ...options },
+    { others: ['agenda', 'cobrancas/nova'], ...options },
   );
 const press = async (label: string) => fireEvent.press(await screen.findByLabelText(label));
 

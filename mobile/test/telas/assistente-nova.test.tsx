@@ -131,7 +131,7 @@ describe('conversa nova', () => {
     await fireEvent.press(await screen.findByText('Minha semana'));
     await waitFor(() => expect(server.sent(SEND)).toHaveLength(1));
     expect(lastBody()).toMatchObject({ content: '', skill: 'agenda' });
-    expect(await screen.findByText('/Minha semana')).toBeTruthy();
+    expect(await screen.findByLabelText('Minha semana')).toBeTruthy();
   });
 
   test('sem internet, dá para escrever, e o envio espera', async () => {

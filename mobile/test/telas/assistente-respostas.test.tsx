@@ -17,7 +17,7 @@ import {
   question,
   tool,
 } from '../dados/assistente';
-import { chooseFromMenus } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import { act, fireEvent, openScreen, person, screen, server, waitFor } from '../telas';
 import { AssistantScreen } from '@/features/assistente/AssistantScreen';
 import type { Mention } from '@/features/assistente/types';

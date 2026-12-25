@@ -34,7 +34,7 @@ interface Edges {
  * vale a primeira. Quando os dois não cabem (tela baixa, letra grande), quem fica é o campo, com o nome dele.
  */
 export function roomFor(field: Edges, button: Edges, visible: Edges, label: number): number {
-  const line = Math.min(field.bottom, field.top + size.button);
+  const line = Math.min(field.bottom, field.top + size.touch);
   const wanted = button.bottom - line + GAP;
   const available = visible.bottom - visible.top - (line - field.top) - label;
   return Math.ceil(Math.max(GAP, Math.min(wanted, available)));

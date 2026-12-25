@@ -2,16 +2,9 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError, NetworkError } from '@/lib/errors';
 import { refreshAreas } from '@/lib/refresh';
 import { creationError, neutralError } from './charges';
-import { isNegative, sameMoney, shareOf, sumMoney } from './money';
+import { isNegative, sameMoney } from './money';
 
 describe('contas com dinheiro', () => {
-  test('soma decimais em texto sem erro de ponto flutuante', () => {
-    expect(sumMoney(['0.1', '0.2'])).toBe('0.30');
-    expect(sumMoney(['999999999999.99', '0.01', null, undefined, ''])).toBe('1000000000000.00');
-    expect(sumMoney(['1500', '-200.10'])).toBe('1299.90');
-    expect(sumMoney([])).toBe('0.00');
-  });
-
   test('compara pelo valor, e não pelo texto', () => {
     expect(sameMoney('1500', '1500.00')).toBe(true);
     expect(sameMoney('12.5', '12.50')).toBe(true);
@@ -19,12 +12,10 @@ describe('contas com dinheiro', () => {
     expect(sameMoney(null, '0.00')).toBe(true);
   });
 
-  test('negativo e participação', () => {
+  test('negativo', () => {
     expect(isNegative('-0.01')).toBe(true);
     expect(isNegative('-0.00')).toBe(false);
     expect(isNegative(null)).toBe(false);
-    expect(shareOf('25.00', '100')).toBe(0.25);
-    expect(shareOf('25.00', '0.00')).toBe(0);
   });
 });
 
@@ -74,7 +65,7 @@ describe('textos das recusas', () => {
   });
 });
 
-test('gravar um lançamento renova também o histórico dele e o Início', async () => {
+test('gravar um lançamento renova também o histórico dele', async () => {
   const client = new QueryClient();
   const shown = [
     ['history', 'ENTRY', 'l-1'],

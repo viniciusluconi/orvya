@@ -73,7 +73,7 @@ export function BillsTab({
             <SearchToolbar
               term={q}
               onSearch={(next) => onFilters({ ...filters, q: next })}
-              placeholder="Buscar faturas"
+              searchLabel="Pesquisar faturas"
               filterCount={status ? 1 : 0}
               onFilter={() => setFiltering(true)}
               applied={
@@ -89,7 +89,7 @@ export function BillsTab({
               }
             />
             {totals && list.items.length > 0 && (
-              <Text tone="muted">
+              <Text tone="muted" style={styles.count}>
                 {[
                   plural(list.items.length, 'fatura', 'faturas'),
                   `${formatBRL(totals.net)} líquido`,
@@ -187,7 +187,10 @@ function BillRow({ bill }: { bill: Bill }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
+  // À frente das abas: a sombra e o esmaecido delas cairiam sobre os botões do mês.
+  screen: { flex: 1, zIndex: 2 },
+  // Alinhado com o texto das linhas do bloco.
+  count: { paddingHorizontal: space.lg },
   trailing: { alignItems: 'flex-end', gap: space.xs, maxWidth: '46%' },
   end: { alignSelf: 'flex-end' },
 });

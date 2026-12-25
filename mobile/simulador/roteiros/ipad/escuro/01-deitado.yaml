@@ -1,0 +1,31 @@
+appId: net.orvya.ios
+name: iPad deitado, no escuro
+---
+- launchApp
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: 'Meu perfil'
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 94-ipad-escuro-agenda
+- tapOn: 'Filtrar.*'
+- extendedWaitUntil:
+    visible: 'Tipos de atividade'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 95-ipad-escuro-filtros
+- tapOn: 'Aplicar'
+- waitForAnimationToEnd
+- tapOn: 'Processos'
+- tapOn: 'Pesquisar processos'
+- inputText: letícia lima
+- extendedWaitUntil:
+    visible: '.*Letícia Lima Dias x Eduardo.*'
+    timeout: 60000
+- tapOn: '.*Letícia Lima Dias x Eduardo.*'
+- extendedWaitUntil:
+    visible: 'Etiquetas.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 96-ipad-escuro-processo
+- setOrientation: PORTRAIT

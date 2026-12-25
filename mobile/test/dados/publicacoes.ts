@@ -1,4 +1,4 @@
-import { ActionSheetIOS, Alert } from 'react-native';
+import { Alert } from 'react-native';
 import type {
   Publication,
   PublicationActivity,
@@ -7,6 +7,7 @@ import type {
   PublicationSearch,
   PublicationSuggestion,
 } from '@/features/publicacoes/types';
+import { onMenu } from '../menu';
 
 // Publicações fictícias: nomes, números e textos inventados para os testes.
 
@@ -149,12 +150,12 @@ export function answerAlert(label: string) {
   return asked;
 }
 
-/** Escolhe um item dos próximos menus e guarda os itens de cada um. */
-export function answerMenu(label: string) {
+/** Escolhe um item dos próximos menus (sem `label`, fecha sem escolher) e guarda os itens de cada um. */
+export function answerMenu(label?: string) {
   const shown: string[][] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(({ options }, choose) => {
+  onMenu(({ options }, choose) => {
     shown.push(options);
-    choose(options.indexOf(label));
+    if (label) choose(options.indexOf(label));
   });
   return shown;
 }

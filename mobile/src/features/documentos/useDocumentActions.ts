@@ -1,9 +1,10 @@
+import type { MenuAction, MenuContent } from '@/components/Menu';
 import { useToast } from '@/components/Toast';
 import { useAskAssistant } from '@/features/assistente/open';
 import { openForm } from '@/features/comum/context';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm, inform, showMenu, type MenuAction } from '@/lib/dialogs';
+import { confirm, inform } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { openFile, shareFile } from '@/lib/files';
 import { openExternalLink } from '@/lib/links';
@@ -97,21 +98,38 @@ export function useDocumentActions() {
     const manage = canManage(document);
     const portal = manage && perms.feature('customerPortal');
     return [
-      { label: link ? 'Abrir link' : 'Abrir', onPress: () => void open(document) },
+      {
+        label: link ? 'Abrir link' : 'Abrir',
+        icon: link ? 'external-link' : 'eye',
+        onPress: () => void open(document),
+      },
       askAssistant({ type: 'document', id: document.id, label: document.description }),
-      { label: 'Baixar', hidden: link, onPress: () => void download(document, shareFile) },
-      { label: 'Editar', hidden: !manage, onPress: () => edit(document) },
+      {
+        label: 'Baixar',
+        icon: 'download',
+        hidden: link,
+        onPress: () => void download(document, shareFile),
+      },
+      { label: 'Editar', icon: 'edit', hidden: !manage, onPress: () => edit(document) },
       {
         label: 'Compartilhar com clientes',
+        icon: 'share-alt',
         hidden: !portal || document.shareWithClient,
         onPress: () => void setVisible(document, true),
       },
       {
         label: 'Ocultar dos clientes',
+        icon: 'eye-slash',
         hidden: !portal || !document.shareWithClient,
         onPress: () => void setVisible(document, false),
       },
-      { label: 'Excluir', hidden: !manage, destructive: true, onPress: () => void remove(document) },
+      {
+        label: 'Excluir',
+        icon: 'trash-alt',
+        hidden: !manage,
+        destructive: true,
+        onPress: () => void remove(document),
+      },
     ];
   };
 
@@ -123,7 +141,7 @@ export function useDocumentActions() {
     download,
     edit,
     remove,
-    menu: (document: DocumentItem) => showMenu(actionsOf(document), { title: document.description }),
+    menuOf: (document: DocumentItem): MenuContent => ({ actions: actionsOf(document) }),
   };
 }
 

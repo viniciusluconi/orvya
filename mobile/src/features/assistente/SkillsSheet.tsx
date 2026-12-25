@@ -5,21 +5,17 @@ import { GroupTitle } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { ErrorState } from '@/components/States';
 import { useChatConfig } from './api';
-import { DeepRow, SkillRow } from './PickerRows';
+import { SkillRow } from './PickerRows';
 import type { Skill } from './types';
 
 /** Habilidades do Assistente, por assunto. A escolha só vale depois que a folha sai: ela pode abrir outra. */
 export function SkillsSheet({
   open,
-  deep,
   onChoose,
-  onDeep,
   onClose,
 }: {
   open: boolean;
-  deep: boolean;
   onChoose: (skill: Skill) => void;
-  onDeep: () => void;
   onClose: () => void;
 }) {
   const [chosen, setChosen] = useState<Skill | null>(null);
@@ -40,14 +36,6 @@ export function SkillsSheet({
       tall
     >
       <ScrollView>
-        <GroupTitle title="Modo de resposta" />
-        <DeepRow
-          selected={deep}
-          onPress={() => {
-            onDeep();
-            onClose();
-          }}
-        />
         {groups.map((group) => [
           <GroupTitle key={group} title={group} />,
           ...skills

@@ -27,5 +27,5 @@ module.exports = {
   testTimeout: 40_000,
   // Os pacotes do web ficam fora desta pasta e não têm node_modules próprio.
   modulePaths: ['<rootDir>/node_modules'],
-  testPathIgnorePatterns: ['/node_modules/', '/ios/'],
+  testPathIgnorePatterns: ['/node_modules/', '/ios/', '<rootDir>/test/android/'],
 };

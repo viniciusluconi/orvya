@@ -8,8 +8,8 @@ import { storage } from '@/lib/storage';
 export type Tab = Omit<TabBarItem, 'spoken'>;
 
 /**
- * As abas do app, na mesma ordem na barra de baixo e no menu lateral. Publicações depende do plano e do perfil da pessoa; o
- * Assistente, de o escritório o ter.
+ * As abas do app. Publicações depende do plano e do perfil da pessoa; o Assistente, de o escritório o ter. A última é a da
+ * própria pessoa.
  */
 export function useTabs(): Tab[] {
   const perms = usePerms();
@@ -17,13 +17,13 @@ export function useTabs(): Tab[] {
   const received = useReceivedBadge(publications);
   const assistant = useAssistantTab();
   const tabs: Tab[] = [
-    { name: 'inicio', label: 'Início', icon: 'home' },
     { name: 'agenda', label: 'Agenda', icon: 'calendar-alt' },
     { name: 'processos', label: 'Processos', icon: 'folder' },
   ];
   if (publications)
     tabs.push({ name: 'publicacoes', label: 'Publicações', icon: 'bullhorn', badge: received });
   if (assistant) tabs.push({ name: 'assistente', label: 'Assistente', icon: 'assistant' });
+  tabs.push({ name: 'perfil', label: 'Meu perfil', icon: 'user' });
   return tabs;
 }
 

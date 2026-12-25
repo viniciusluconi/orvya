@@ -9,9 +9,9 @@ import {
   DISPUTED,
   PAID,
   PLAIN_INFO,
-  TOTALS,
 } from '../dados/cobrancas';
-import { account, answerAlert, answerMenu, freezeToday } from '../dados/financeiro';
+import { account, answerAlert, freezeToday, pick } from '../dados/financeiro';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { ChargesScreen } from '@/features/cobrancas/ChargesScreen';
 import { ContactChargesPanel } from '@/features/cobrancas/ContactChargesPanel';
@@ -19,9 +19,10 @@ import { ContactChargesPanel } from '@/features/cobrancas/ContactChargesPanel';
 const ONE_ACCOUNT = { ...CHARGE_ACCOUNTS, 'GET /financial/accounts': [CHARGING] };
 const LISTS = {
   'GET /financial/charges': chargesPage([charge(), PAID, DISPUTED, CARNET_ROW]),
-  'GET /financial/charges/summary': TOTALS,
+  // A leitura nova, pedida ao puxar a tela, passa por esta rota.
+  'GET /financial/charges/summary': {},
 };
-const others = ['cobrancas/nova', 'cobrancas/[id]', 'inicio'];
+const others = ['cobrancas/nova', 'cobrancas/[id]', 'agenda'];
 const open = (answers: Record<string, unknown> = ONE_ACCOUNT, options = {}) =>
   openScreen(
     '/cobrancas',
@@ -42,59 +43,15 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('situação', () => {
-  test('mostra os quatro grupos do mês, e o toque filtra a lista', async () => {
-    await open();
-    await fireEvent.press(await screen.findByLabelText('Vencidas: R$ 1.600,00, 2 cobranças'));
-    expect(screen.getByLabelText('Recebidas: R$ 1.250,00, 1 cobrança')).toBeTruthy();
-    expect(screen.getByLabelText('Aguardando pagamento: R$ 2.150,00, 3 cobranças')).toBeTruthy();
-    // Sem nenhuma cobrança no grupo não há o que abrir.
-    expect(
-      screen.getByLabelText('Confirmadas: R$ 0,00, 0 cobranças').props.accessibilityRole,
-    ).toBeUndefined();
-    const december = { from: '2026-12-01', to: '2026-12-31' };
-    expect(queries('GET /financial/charges/summary')).toEqual([{ accountId: 'a-1', ...december }]);
-    await waitFor(() => expect(queries().at(-1)).toEqual({ ...ALL, ...december, status: 'OVERDUE' }));
-    expect(screen.getByText('Situação: Vencidas')).toBeTruthy();
-    expect(screen.getByText('Vencimento: Este mês')).toBeTruthy();
-  });
-
-  test('troca o período, que continua o mesmo na outra conta', async () => {
-    const november = { from: '2026-11-01', to: '2026-11-30' };
-    const lastTotals = () => queries('GET /financial/charges/summary').at(-1);
-    await open(CHARGE_ACCOUNTS);
-    await fireEvent.press(await screen.findByLabelText('Período: Este mês'));
-    await fireEvent.press(await screen.findByLabelText('Mês passado'));
-    await waitFor(() => expect(lastTotals()).toEqual({ accountId: 'a-1', ...november }));
-    await fireEvent.press(screen.getByLabelText('Conta: Conta principal'));
-    await fireEvent.press(await screen.findByLabelText('Conta de carnês'));
-    expect(await screen.findByLabelText('Conta: Conta de carnês')).toBeTruthy();
-    expect(screen.getByLabelText('Período: Mês passado')).toBeTruthy();
-    await waitFor(() => expect(lastTotals()).toEqual({ accountId: 'a-2', ...november }));
-  });
-
-  test('a falha dos totais não esconde a lista', async () => {
-    await open({
-      ...ONE_ACCOUNT,
-      'GET /financial/charges/summary': new Refusal(422, 'EFI_ERRO', 'Conta com pendência na Efí Bank.'),
-    });
-    expect(
-      await screen.findByText('O serviço de cobrança não respondeu agora. Tente novamente em instantes.'),
-    ).toBeTruthy();
-    expect(await screen.findByText('Otávio Lemos')).toBeTruthy();
-    expect(screen.queryByText(/ef[ií]/i)).toBeNull();
-  });
-});
-
-test('com tudo fora do ar, o motivo aparece uma vez só', async () => {
-  const down = new Refusal(422, 'EFI_ERRO', 'Conta com pendência na Efí Bank.');
+test('uma falha mostra o motivo, sem o nome do serviço, e tenta de novo', async () => {
   await open({
     ...ONE_ACCOUNT,
-    'GET /financial/charges': down,
-    'GET /financial/charges/summary': down,
+    'GET /financial/charges': new Refusal(422, 'EFI_ERRO', 'Conta com pendência na Efí Bank.'),
   });
-  expect(await screen.findByText('Não foi possível carregar os dados.')).toBeTruthy();
-  await waitFor(() => expect(screen.getAllByText('Tentar novamente')).toHaveLength(1));
+  expect(
+    await screen.findByText('O serviço de cobrança não respondeu agora. Tente novamente em instantes.'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/ef[ií]/i)).toBeNull();
   server.on(LISTS);
   await fireEvent.press(screen.getByText('Tentar novamente'));
   expect(await screen.findByText('Otávio Lemos')).toBeTruthy();
@@ -138,32 +95,48 @@ describe('lista', () => {
 
   test('pesquisa e filtra, e "Origem" só aparece na conta que a informa', async () => {
     await open(CHARGE_ACCOUNTS);
-    await fireEvent.changeText(await screen.findByPlaceholderText('Buscar cobranças'), 'marina');
+    await fireEvent.changeText(await screen.findByLabelText('Pesquisar cobranças'), 'marina');
     await fireEvent.press(screen.getByLabelText('Filtrar'));
     expect(screen.queryByLabelText('Origem')).toBeNull();
     await fireEvent.press(await screen.findByLabelText('Forma de pagamento'));
-    await fireEvent.press(await screen.findByLabelText('Pix'));
+    await pick('Pix');
     await fireEvent.press(screen.getByLabelText('Exibir'));
-    await fireEvent.press(await screen.findByLabelText('Minhas cobranças'));
+    await pick('Minhas cobranças');
     await fireEvent.press(screen.getByText('Aplicar'));
     await waitFor(() =>
       expect(queries().at(-1)).toEqual({ ...ALL, q: 'marina', billingType: 'PIX', mine: 'true' }),
     );
     expect(screen.getByLabelText('Filtrar (2)')).toBeTruthy();
     // Outra conta começa sem os filtros desta.
+    chooseFromMenus('Conta de carnês');
     await fireEvent.press(screen.getByLabelText('Conta: Conta principal'));
-    await fireEvent.press(await screen.findByLabelText('Conta de carnês'));
+    expect(openedMenus.at(-1)).toMatchObject({
+      options: ['Conta principal', 'Conta de carnês'],
+      selected: 'Conta principal',
+    });
     await waitFor(() => expect(queries().at(-1)).toEqual({ ...ALL, accountId: 'a-2' }));
     await fireEvent.press(screen.getByLabelText('Filtrar'));
     expect(await screen.findByLabelText('Origem')).toBeTruthy();
   });
 
-  test('uma situação escolhida logo depois de digitar continua aplicada', async () => {
+  test('filtra pela situação e pelo mês do vencimento, e puxar renova a leitura desse período', async () => {
+    const december = { from: '2026-12-01', to: '2026-12-31' };
     await open();
-    const overdue = await screen.findByLabelText('Vencidas: R$ 1.600,00, 2 cobranças');
-    await fireEvent.changeText(screen.getByPlaceholderText('Buscar cobranças'), 'marina');
-    await fireEvent.press(overdue);
-    await waitFor(() => expect(queries().at(-1)).toMatchObject({ q: 'marina', status: 'OVERDUE' }));
+    await fireEvent.press(await screen.findByLabelText('Filtrar'));
+    await fireEvent.press(await screen.findByLabelText('Situação'));
+    await pick('Vencidas');
+    await fireEvent.press(screen.getByLabelText('Vencimento'));
+    await pick('Este mês');
+    await fireEvent.press(screen.getByText('Aplicar'));
+    await waitFor(() => expect(queries().at(-1)).toEqual({ ...ALL, ...december, status: 'OVERDUE' }));
+    expect(screen.getByText('Situação: Vencidas')).toBeTruthy();
+    expect(screen.getByText('Vencimento: Este mês')).toBeTruthy();
+    await fireEvent(screen.getByTestId('cobrancas'), 'refresh');
+    await waitFor(() =>
+      expect(queries('GET /financial/charges/summary')).toEqual([
+        { accountId: 'a-1', ...december, fresh: 'true' },
+      ]),
+    );
   });
 
   test('continua na página seguinte até o total', async () => {
@@ -183,31 +156,27 @@ describe('lista', () => {
     expect(queries()).toHaveLength(2);
   });
 
-  test('puxar pede uma leitura nova de cada período antes de buscar de novo', async () => {
+  test('puxar pede uma leitura nova antes de buscar de novo', async () => {
     await open();
     await screen.findByText('Otávio Lemos');
     await fireEvent(screen.getByTestId('cobrancas'), 'refresh');
     await waitFor(() => expect(queries()).toHaveLength(2));
-    const summaries = queries('GET /financial/charges/summary');
-    expect(summaries.filter((query) => query.fresh)).toEqual([
-      { accountId: 'a-1', from: '2026-12-01', to: '2026-12-31', fresh: 'true' },
-      { accountId: 'a-1', fresh: 'true' },
-    ]);
+    expect(queries('GET /financial/charges/summary')).toEqual([{ accountId: 'a-1', fresh: 'true' }]);
   });
 
-  test('compartilha pelo toque longo com a mensagem do web', async () => {
+  test('compartilha pelo menu da linha com a mensagem do web', async () => {
     await open();
     const share = jest
       .spyOn(Share, 'share')
       .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
-    const shown = answerMenu('Compartilhar');
+    chooseFromMenus('Compartilhar');
     await fireEvent(await screen.findByLabelText(/^Marina Duarte.*1.250,00/), 'longPress');
-    expect(shown).toEqual([['Compartilhar', 'Cancelar', 'Cancelar']]);
+    expect(openedMenus).toMatchObject([{ options: ['Compartilhar', 'Cancelar'], destructive: ['Cancelar'] }]);
     expect(share.mock.calls[0][0]).toMatchObject({
       message: expect.stringContaining('https://pagar.exemplo.com.br/i/1'),
     });
     // A paga não tem o que mandar nem cancelar.
-    expect(screen.getByLabelText(/^Otávio Lemos/).props.accessibilityActions).toEqual([]);
+    expect(screen.getByLabelText(/^Otávio Lemos/).props.accessibilityActions).toBeUndefined();
   });
 
   test('cancela uma cobrança e um carnê, cada um pela própria rota', async () => {

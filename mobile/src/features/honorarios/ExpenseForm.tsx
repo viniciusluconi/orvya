@@ -90,7 +90,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
           title="Fotografar comprovante"
           icon="camera"
           variant="neutral"
-          block
+          size="lg"
           disabled={form.submitting}
           onPress={() => void photograph()}
         />
@@ -146,6 +146,8 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
               />
               <AddFileButton
                 label="Carregar documento (comprovante)"
+                // No botão largo, o texto não caberia num iPhone estreito.
+                variant="small"
                 // Os limites valem para o envio inteiro, que leva os arquivos de todas as linhas.
                 current={files}
                 disabled={form.submitting}
@@ -159,7 +161,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
         <Button
           title={advance ? 'Adicionar outro adiantamento' : 'Adicionar outra despesa'}
           icon="plus"
-          variant="link"
+          variant="neutral"
           style={{ alignSelf: 'flex-start' }}
           onPress={() => set({ items: [...values.items, blank] })}
         />

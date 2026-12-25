@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { SkeletonRows } from '@/components/Loading';
-import { SwitchRow } from '@/components/Row';
+import { MenuGroup, SwitchRow } from '@/components/Row';
 import { ListHeader, PagedList, ScrollScreen } from '@/components/Screen';
-import { OptionSheet, type LookupItem } from '@/components/Select';
+import { optionsMenu, type LookupItem } from '@/components/Select';
 import { Banner, EmptyState, ErrorState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Tabs } from '@/components/Tabs';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
@@ -16,7 +17,7 @@ import { RecordField } from '@/features/comum/fields';
 import { usePerms } from '@/lib/auth';
 import { plural, relative } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { AccountNotice, isActivated, NotActivated, SignaturesUnavailable } from './AccountNotice';
 import { EnvelopeRow } from './EnvelopeRow';
 import { SITUATIONS } from './labels';
@@ -30,7 +31,7 @@ export function EnvelopesScreen() {
   const enabled = usePerms().feature('odsign');
   const connection = useSignatureConnection();
   return (
-    <View style={styles.screen}>
+    <Page>
       <Stack.Screen options={{ title: 'Assinatura digital' }} />
       {!enabled ? (
         <SignaturesUnavailable />
@@ -47,7 +48,7 @@ export function EnvelopesScreen() {
       ) : (
         <SkeletonRows />
       )}
-    </View>
+    </Page>
   );
 }
 
@@ -74,7 +75,6 @@ function EnvelopeList({ connection }: { connection: SignatureConnection }) {
   const [sort, setSort] = useState<Sort>('updated:desc');
   const [filters, setFilters] = useState(CLEARED);
   const [filtering, setFiltering] = useState(false);
-  const [sorting, setSorting] = useState(false);
   const counts = useSituationCounts();
   const actions = useEnvelopeActions({ connected: connection.connected });
   const [by, dir] = sort.split(':');
@@ -126,6 +126,7 @@ function EnvelopeList({ connection }: { connection: SignatureConnection }) {
   return (
     <>
       <Tabs<Situation | 'all'>
+        fixed
         items={[
           { value: 'all', label: 'Todas', count: counts.data?.all },
           ...SITUATIONS.map((option) => ({ ...option, count: counts.data?.[option.value] })),
@@ -144,7 +145,7 @@ function EnvelopeList({ connection }: { connection: SignatureConnection }) {
             <SearchToolbar
               term={term}
               onSearch={setTerm}
-              placeholder="Pesquisar envelopes"
+              searchLabel="Pesquisar envelopes"
               filterCount={applied.length}
               onFilter={() => setFiltering(true)}
               applied={applied}
@@ -154,9 +155,13 @@ function EnvelopeList({ connection }: { connection: SignatureConnection }) {
                 title={SORTS.find((option) => option.value === sort)?.label ?? ''}
                 variant="neutral"
                 size="sm"
-                menu
+                arrow
                 accessibilityHint="Muda a ordem da lista"
-                onPress={() => setSorting(true)}
+                menu={optionsMenu({
+                  options: SORTS,
+                  value: sort,
+                  onSelect: (next) => next && setSort(next),
+                })}
               />
               {/* Sem pesquisa nem filtro, a quantidade já está na aba. */}
               {narrowed && !!list.total && (
@@ -196,14 +201,6 @@ function EnvelopeList({ connection }: { connection: SignatureConnection }) {
           )
         }
       />
-      <OptionSheet
-        open={sorting}
-        onClose={() => setSorting(false)}
-        title="Ordenar por"
-        options={SORTS}
-        value={sort}
-        onSelect={(next) => setSort(next ?? 'updated:desc')}
-      />
       <FilterSheet
         open={filtering}
         onClose={() => setFiltering(false)}
@@ -221,7 +218,7 @@ function EnvelopeList({ connection }: { connection: SignatureConnection }) {
               onChange={(matter) => change({ matter })}
               placeholder="Todos os processos"
             />
-            <View style={styles.switch}>
+            <MenuGroup>
               <SwitchRow
                 label="Enviados por mim"
                 description="Só os envelopes que você enviou pelo Orvya"
@@ -229,7 +226,7 @@ function EnvelopeList({ connection }: { connection: SignatureConnection }) {
                 onChange={(mine) => change({ mine })}
                 last
               />
-            </View>
+            </MenuGroup>
           </>
         )}
       </FilterSheet>
@@ -239,7 +236,5 @@ function EnvelopeList({ connection }: { connection: SignatureConnection }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  switch: { marginHorizontal: -space.lg },
 });

@@ -4,19 +4,19 @@ import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { useToday } from '@/components/Calendar';
 import { Icon } from '@/components/Icon';
+import type { MenuAction } from '@/components/Menu';
 import { Row, RowTitle } from '@/components/Row';
+import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { TagChips } from '@/features/etiquetas/Tags';
 import { usePerms } from '@/lib/auth';
-import { showMenu, type MenuAction } from '@/lib/dialogs';
 import { date } from '@/lib/format';
 import { colors, space } from '@/theme';
 import { openMatter } from './links';
 import { MonitorIcon } from './MonitorIcon';
 import { movementClock } from './movements';
 import { canEditMatterItem, idleDays, IDLE_FROM, matterNumber, monitorLook } from './rules';
-import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import type { MatterListItem } from './types';
 import type { MatterCommands } from './useMatterCommands';
 
@@ -60,24 +60,30 @@ export function MatterRow({
   };
   const tag: SwipeAction = { label: 'Etiquetar', icon: 'tag', color: colors.muted, onPress: onTag };
 
-  const menu: MenuAction[] = [
+  const actions: MenuAction[] = [
     {
       label: 'Copiar número',
+      icon: 'copy',
       onPress: () => {
         void Clipboard.setStringAsync(number);
-        toast.success('Número do processo copiado.');
+        toast.copied('Número do processo copiado.');
       },
       hidden: !matter.cnjNumber,
     },
-    { label: tag.label, onPress: onTag, hidden: perms.readOnly },
+    { label: tag.label, icon: 'tag', onPress: onTag, hidden: perms.readOnly },
     {
       label: matter.isImportant ? 'Desmarcar como importante' : 'Marcar como importante',
+      icon: 'star',
       onPress: importance.onPress,
       hidden: !canEdit,
     },
-    { label: status.label, onPress: status.onPress, hidden: !canEdit },
+    {
+      label: status.label,
+      icon: closed ? 'undo' : 'archive',
+      onPress: status.onPress,
+      hidden: !canEdit,
+    },
   ];
-  const visible = menu.filter((action) => !action.hidden);
 
   return (
     <SwipeRow
@@ -86,7 +92,7 @@ export function MatterRow({
     >
       <Row
         onPress={() => openMatter(matter.id)}
-        onLongPress={visible.length ? () => showMenu(visible, { title: matter.title }) : undefined}
+        menu={{ actions }}
         accessibilityLabel={[
           number,
           matter.title,
@@ -100,8 +106,6 @@ export function MatterRow({
         ]
           .filter(Boolean)
           .join(', ')}
-        accessibilityActions={visible.map(({ label }) => ({ name: label, label }))}
-        onAccessibilityAction={(name) => visible.find(({ label }) => label === name)?.onPress()}
       >
         <View style={styles.line}>
           <View style={styles.number}>
@@ -109,7 +113,7 @@ export function MatterRow({
             {lawsuit && <MonitorIcon matter={matter} />}
           </View>
           {matter.isImportant && (
-            <Icon name="exclamation" size={16} color={colors.danger} label="Importante" />
+            <Icon name="exclamation" size="small" color={colors.alert} label="Importante" />
           )}
           {closed && <Badge>Encerrado</Badge>}
         </View>

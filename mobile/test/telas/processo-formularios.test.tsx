@@ -45,7 +45,7 @@ const open = (url = '/processos/novo', answers: Record<string, unknown> = {}, me
     url,
     { 'processos/novo': NewMatterScreen },
     { 'GET /suggest': suggest, 'POST /matters': { id: 'm9' }, ...answers },
-    { me, others: ['inicio', 'processos/[id]/index'] },
+    { me, others: ['agenda', 'processos/[id]/index'] },
   );
 
 const press = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('button', { name }));
@@ -87,7 +87,7 @@ describe('processo novo', () => {
       expect(screen.getByLabelText('Qualificação').props.accessibilityValue.text).toBe('Réu'),
     );
     await press('Nome, obrigatório');
-    await fireEvent.changeText(await screen.findByPlaceholderText('Digite para pesquisar'), 'Loja Nova');
+    await fireEvent.changeText(await screen.findByLabelText('Pesquisar'), 'Loja Nova');
     await press('Adicionar “Loja Nova”');
     expect(await screen.findByText('Contato novo: será cadastrado ao salvar.')).toBeTruthy();
     await press('Concluir');
@@ -238,8 +238,8 @@ describe('a partir de outro registro', () => {
     await check('Cliente');
     await press('Concluir');
     await press('Salvar');
-    // Sem tela anterior no teste, voltar leva ao Início.
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    // Sem tela anterior no teste, voltar leva à Agenda.
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(sent()).toMatchObject({ cnjNumber: '10001236420268260100' });
   });
 });

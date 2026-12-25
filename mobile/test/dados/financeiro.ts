@@ -1,8 +1,9 @@
-import { ActionSheetIOS, Alert } from 'react-native';
+import { Alert } from 'react-native';
 import { fireEvent, screen } from '../telas';
 import type { Account, Category, CostCenter } from '@/features/financeiro/accounts';
 import type { BillDetail } from '@/features/financeiro/bills';
-import type { EntriesPage, EntryDetail } from '@/features/financeiro/entries';
+import type { EntryDetail } from '@/features/financeiro/entries';
+import type { CursorPage } from '@/lib/lists';
 
 export { freezeToday } from '../relogio';
 
@@ -16,23 +17,20 @@ export function answerAlert(label: string) {
   return asked;
 }
 
-/** Escolhe um item dos menus que se abrirem e guarda os que estavam neles. */
-export function answerMenu(label: string) {
-  const shown: string[][] = [];
-  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-    shown.push(options.options);
-    callback(options.options.indexOf(label));
-  });
-  return shown;
-}
-
 export const typeIn = (label: string, text: string) =>
   fireEvent.changeText(screen.getByLabelText(label), text);
 
-/** Escolhe na folha de opções, que fica por cima do campo com o mesmo texto. */
+/** Toca numa opção: no menu que saiu do campo ou, nas listas longas e nas pesquisas, na folha. */
+export async function pick(option: string) {
+  const inMenu = screen.queryByRole('menuitem', { name: option });
+  await fireEvent.press(inMenu ?? (await screen.findByLabelText(option)));
+}
+
+/** Escolhe pelo texto da opção, que na folha fica por cima do campo com o mesmo texto. */
 export async function choose(label: string, option: string) {
   await fireEvent.press(screen.getByLabelText(label));
-  await fireEvent.press((await screen.findAllByText(option)).at(-1)!);
+  const inMenu = screen.queryByRole('menuitem', { name: option });
+  await fireEvent.press(inMenu ?? (await screen.findAllByText(option)).at(-1)!);
 }
 
 export const save = () => fireEvent.press(screen.getByText('Salvar'));
@@ -182,18 +180,13 @@ export const TRANSFER = entry({
   isTransfer: true,
 });
 
-export const page = (items: EntryDetail[], changes: Partial<EntriesPage> = {}): EntriesPage => ({
+export const page = (
+  items: EntryDetail[],
+  changes: Partial<CursorPage<EntryDetail>> = {},
+): CursorPage<EntryDetail> => ({
   items,
   nextCursor: null,
   total: items.length,
-  totals: {
-    settledBalance: '320.50',
-    inPending: '1500.00',
-    outPending: '2500.00',
-    settledCount: 1,
-    inPendingCount: 1,
-    outPendingCount: 1,
-  },
   ...changes,
 });
 

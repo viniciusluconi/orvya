@@ -5,11 +5,13 @@ const TONES = {
   default: colors.text,
   muted: colors.muted,
   subtle: colors.subtle,
-  primary: colors.primary,
+  primary: colors.link,
   inverse: colors.inverse,
+  /** Sobre o preto da marca, que no escuro é branco. */
+  onStrong: colors.onStrong,
   success: colors.successText,
   warning: colors.warningText,
-  danger: colors.danger,
+  danger: colors.alert,
 } as const;
 
 export type TextTone = keyof typeof TONES;

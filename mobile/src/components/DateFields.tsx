@@ -22,12 +22,13 @@ import {
 } from '@/lib/calendar';
 import { addDaysIso, date as formatDate, splitDateTime, todayIso } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { colors, size as sizes, space, typography } from '@/theme';
+import { size as sizes, space, typography } from '@/theme';
 import { Button, ButtonRow, IconButton } from './Button';
 import { MonthCalendar, MonthPicker, useToday } from './Calendar';
 import { Field, FieldFrame, type FieldProps } from './Field';
 import { Icon, type IconName } from './Icon';
 import { Sheet } from './Sheet';
+import { openSystemClock } from './systemClock';
 import { Text } from './Text';
 
 type FieldBase = Omit<FieldProps, 'children'> & {
@@ -94,23 +95,15 @@ function ChoiceField({
               {value ?? placeholder ?? ' '}
             </Text>
             {!!value && !!detail && (
-              <Text tone="muted" numberOfLines={1} style={{ lineHeight: typography.input.lineHeight }}>
+              <Text tone="muted" numberOfLines={1} style={styles.detail}>
                 {detail}
               </Text>
             )}
           </View>
-          {!onClear && <Icon name={icon} size={16} color={colors.muted} style={styles.icon} />}
+          {!onClear && <Icon name={icon} style={styles.icon} />}
         </Pressable>
         {onClear && (
-          <IconButton
-            icon="times"
-            variant="plain"
-            label={`Limpar ${accessibilityLabel}`}
-            color={colors.muted}
-            size={36}
-            iconSize={16}
-            onPress={onClear}
-          />
+          <IconButton icon="times" variant="plain" label={`Limpar ${accessibilityLabel}`} onPress={onClear} />
         )}
       </FieldFrame>
     </Field>
@@ -221,7 +214,7 @@ function DueShortcuts({
 }
 
 const ClearButton = ({ onPress }: { onPress: () => void }) => (
-  <Button title="Limpar" variant="link" size="sm" onPress={onPress} />
+  <Button title="Limpar" variant="neutral" size="sm" onPress={onPress} />
 );
 
 // A roda recebe e devolve instantes. Lida e escrita em UTC, a hora é a mesma em qualquer fuso e sem horário de verão.
@@ -245,7 +238,7 @@ export interface TimeFieldProps extends FieldBase {
   startAt?: string;
 }
 
-/** Horário escolhido na roda do iPhone. Só vale depois de "Aplicar". */
+/** Horário escolhido na roda do iPhone, que só vale depois de "Aplicar", ou no relógio do Android. */
 export function TimeField({
   value,
   onChange,
@@ -276,6 +269,14 @@ export function TimeField({
         onPress={() => {
           Keyboard.dismiss();
           const start = selected ?? (startAt && isClockTime(startAt) ? startAt : nextFullHour());
+          if (openSystemClock) {
+            openSystemClock({
+              value: toWheel(start),
+              zone: WHEEL_ZONE,
+              onChoose: (at) => choose(fromWheel(at)),
+            });
+            return;
+          }
           setDraft(start);
           setInterval(Number(start.slice(3)) % minuteInterval ? 1 : minuteInterval);
           setOpen(true);
@@ -306,8 +307,6 @@ export function TimeField({
             locale="pt-BR"
             timeZoneName={WHEEL_ZONE}
             minuteInterval={interval}
-            themeVariant="light"
-            textColor={colors.text}
             value={toWheel(draft)}
             onValueChange={(_event, next) => setDraft(fromWheel(next))}
           />
@@ -353,7 +352,7 @@ export function DateRangeField({
           <Button
             title="Limpar"
             accessibilityLabel={`Limpar ${label}`}
-            variant="link"
+            variant="neutral"
             size="sm"
             // Mais alto que o rótulo, o botão entra no respiro da linha, que não muda de altura.
             style={styles.clear}
@@ -446,16 +445,18 @@ export function MonthField({
 }
 
 const styles = StyleSheet.create({
-  trigger: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: sizes.button - 2 },
+  trigger: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: sizes.touch - 2 },
   value: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     columnGap: space.sm,
-    marginHorizontal: 10,
+    marginHorizontal: space.md,
     overflow: 'hidden',
   },
-  icon: { marginRight: 12 },
+  // Na altura da linha do valor, que é maior.
+  detail: { lineHeight: typography.input.lineHeight },
+  icon: { marginRight: space.md },
   calendar: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: space.lg },
   shortcuts: { paddingTop: space.md },
   wheel: { alignItems: 'center' },

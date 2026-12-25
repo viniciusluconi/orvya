@@ -5,7 +5,6 @@ import { Icon } from '@/components/Icon';
 import { Row, RowText } from '@/components/Row';
 import { Text } from '@/components/Text';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { date } from '@/lib/format';
 import { colors, space } from '@/theme';
 import { chargeStatusLabel } from './charges';
@@ -13,7 +12,7 @@ import { dayOf, entryAbilities, entryDocument, entryStatus, entryTitle, type Ent
 import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import type { EntryActions } from './useEntryActions';
 
-/** Lançamento na lista: toque abre, gesto ou toque longo dão baixa, desfazem, editam e excluem. */
+/** Lançamento na lista: tocar abre; arrastar ou segurar dá baixa, desfaz, edita e exclui. */
 export function EntryRow({
   entry,
   actions,
@@ -26,7 +25,6 @@ export function EntryRow({
 }) {
   const { readOnly } = usePerms();
   const can = entryAbilities(entry, readOnly);
-  const menu = actions.menuOf(entry);
   const incoming = entry.direction === 'IN';
   const title = entryTitle(entry);
   const status = entryStatus(entry);
@@ -52,9 +50,9 @@ export function EntryRow({
       }
     : can.unsettle
       ? {
-          icon: 'undo-alt',
+          icon: 'undo',
           label: 'Desfazer',
-          color: colors.muted,
+          color: colors.gray,
           onPress: () => void actions.unsettle(entry),
         }
       : undefined;
@@ -73,7 +71,7 @@ export function EntryRow({
     <SwipeRow leading={lead && [lead]} trailing={swipes} direct="leading">
       <Row
         onPress={() => actions.open(entry)}
-        onLongPress={menu.length ? () => showMenu(menu, { title }) : undefined}
+        menu={actions.menuOf(entry)}
         accessibilityLabel={[
           title,
           entry.recurrenceGroupId && 'lançamento mensal',
@@ -87,8 +85,6 @@ export function EntryRow({
         ]
           .filter(Boolean)
           .join(', ')}
-        accessibilityActions={menu.map(({ label }) => ({ name: label, label }))}
-        onAccessibilityAction={(name) => menu.find(({ label }) => label === name)?.onPress()}
         trailing={
           <View style={styles.trailing}>
             <Text variant="medium" tone={incoming ? 'primary' : 'danger'}>
@@ -101,9 +97,9 @@ export function EntryRow({
         }
       >
         <View style={styles.title}>
-          {entry.isTransfer && <Icon name="exchange" size={14} color={colors.muted} style={styles.mark} />}
+          {entry.isTransfer && <Icon name="exchange" size="small" color={colors.muted} style={styles.mark} />}
           {!!entry.recurrenceGroupId && (
-            <Icon name="repeat" size={14} color={colors.muted} style={styles.mark} />
+            <Icon name="repeat" size="small" color={colors.muted} style={styles.mark} />
           )}
           <Text variant="strong" numberOfLines={2} style={styles.shrink}>
             {title}

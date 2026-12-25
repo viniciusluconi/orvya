@@ -4,7 +4,8 @@ import { api } from '@/lib/api';
 import { NetworkError } from '@/lib/errors';
 import { pickDocuments, pickPhotos, takePhoto, type PickedFile } from '@/lib/files';
 import { documentItem, LINK, MEMBERS, pickedFile } from '../dados/documentos';
-import { answerAlert, chooseFromMenus } from '../dados/processos';
+import { answerAlert } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import {
   fireEvent,
   openScreen,
@@ -12,8 +13,9 @@ import {
   Refusal,
   screen,
   server,
-  waitFor,
   type ServerRequest,
+  swipeDown,
+  waitFor,
 } from '../telas';
 
 jest.mock('@/lib/files', () => ({
@@ -31,7 +33,7 @@ const open = (url = '/documentos/novo', answers: Record<string, unknown> = {}, o
     url,
     { _layout: Stack, 'documentos/novo': NewDocumentScreen },
     { 'GET /lookups/members': MEMBERS, 'POST /documents': [documentItem()], ...answers },
-    { others: ['inicio'], ...options },
+    { others: ['agenda'], ...options },
   );
 
 const choose = async (label: string, files: PickedFile[]) => {
@@ -257,7 +259,7 @@ describe('adicionar documento', () => {
     await open();
     await choose('Arquivos', [pickedFile()]);
     const alert = answerAlert('Continuar editando');
-    await fireEvent.press(screen.getByText('Cancelar'));
+    await swipeDown();
     expect(alert.mock.lastCall?.[0]).toBe('Descartar alterações?');
     expect(screen.getByLabelText(/^contrato\.pdf/)).toBeTruthy();
   });

@@ -1,12 +1,14 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { dayMonthLabel, weekDays, weekdayLabel, weekdayOf, WEEKDAYS_SHORT, capitalize } from '@/lib/calendar';
 import { addDaysIso, plural } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { activityColors, colors, hairline, radius, size, space } from '@/theme';
+import { activityColors, colors, radius, size, space } from '@/theme';
 import type { Activity } from '../types';
 import { swipeGesture } from './swipe';
+import { EDGE, GUTTER } from './Timeline';
 
 /** Três pontos; dois quando o "+N" tem dois algarismos, para caber na coluna de uma tela estreita. */
 const marksOf = (total: number) => (total > 12 ? 2 : 3);
@@ -16,11 +18,14 @@ export function WeekStrip({
   day,
   today,
   days,
+  aligned,
   onSelect,
 }: {
   day: string;
   today: string;
   days: Map<string, Activity[]>;
+  /** Cada dia em cima da coluna dele na grade das horas. */
+  aligned?: boolean;
   onSelect: (day: string) => void;
 }) {
   const swipe = swipeGesture('week-swipe', (direction) => {
@@ -29,7 +34,7 @@ export function WeekStrip({
   });
   return (
     <GestureDetector gesture={swipe}>
-      <View style={styles.strip} collapsable={false}>
+      <View style={[styles.strip, aligned && styles.aligned]} collapsable={false}>
         {weekDays(day).map((iso) => {
           const items = days.get(iso) ?? [];
           const isToday = iso === today;
@@ -60,12 +65,12 @@ export function WeekStrip({
                 style={[
                   styles.circle,
                   // Hoje continua preto quando escolhido, como na grade do mês.
-                  (isToday || selected) && { backgroundColor: isToday ? colors.navy : colors.primary },
+                  (isToday || selected) && { backgroundColor: isToday ? colors.strong : colors.primary },
                 ]}
               >
                 <Text
                   variant="input"
-                  tone={isToday || selected ? 'inverse' : 'default'}
+                  tone={isToday ? 'onStrong' : selected ? 'inverse' : 'default'}
                   maxFontSizeMultiplier={1.2}
                 >
                   {Number(iso.slice(8))}
@@ -91,6 +96,7 @@ export function WeekStrip({
             </Pressable>
           );
         })}
+        <RowLine inset={0} />
       </View>
     </GestureDetector>
   );
@@ -100,10 +106,8 @@ const styles = StyleSheet.create({
   strip: {
     flexDirection: 'row',
     paddingHorizontal: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
   },
+  aligned: { paddingLeft: GUTTER, paddingRight: EDGE },
   day: { flex: 1, alignItems: 'center', gap: 2, minHeight: size.touch, paddingVertical: space.xs },
   circle: {
     width: 34,

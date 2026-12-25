@@ -4,7 +4,7 @@ import { useAuthState, viewOf } from '@/lib/auth';
 
 /** Primeira tela de cada situação do acesso. */
 const HOME = {
-  app: '/inicio',
+  app: '/agenda',
   signedOut: '/entrar',
   restricted: '/acesso-restrito',
   opening: '/',
@@ -20,7 +20,7 @@ export default function NotFoundScreen() {
         illustration="not-found"
         title="Página não encontrada"
         description="Este endereço não existe no app."
-        action={{ label: 'Ir para o Início', onPress: () => router.replace(HOME[view]) }}
+        action={{ label: 'Voltar ao começo', onPress: () => router.replace(HOME[view]) }}
       />
     </>
   );

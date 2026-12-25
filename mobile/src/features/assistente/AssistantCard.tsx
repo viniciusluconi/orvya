@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, ButtonRow } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { AssistantSymbol } from '@/components/Logo';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { cleanAssistantText } from './cleanText';
 import { assistantError } from './errors';
 import { openAssistant, type Subject } from './open';
@@ -13,7 +12,7 @@ import { Pulse } from './Pulse';
 import { useAssistant, type AssistantFeature } from './status';
 
 /**
- * Moldura dos cartões do Assistente: o símbolo e o nome, o conteúdo, as ações e, quando há um texto gerado, o aviso de
+ * Bloco do Assistente nas telas dos registros: o ícone e o nome, o conteúdo, as ações e, quando há um texto gerado, o aviso de
  * que ele precisa ser conferido.
  */
 export function AssistantCard({
@@ -31,14 +30,8 @@ export function AssistantCard({
   generated?: boolean | string;
 }) {
   return (
-    <Card compact style={styles.card}>
+    <Card title="Assistente" icon="assistant">
       <View style={styles.body}>
-        <View style={styles.title}>
-          <AssistantSymbol size={20} color={colors.primary} />
-          <Text variant="heading" accessibilityRole="header">
-            Assistente
-          </Text>
-        </View>
         {children}
         {actions && <ButtonRow>{actions}</ButtonRow>}
         {(notes.length > 0 || !!generated) && (
@@ -123,7 +116,7 @@ export function AssistantChatLink({ children, about }: { children: string; about
   return (
     <Button
       title={children}
-      variant="link"
+      variant="neutral"
       size="sm"
       icon="comment-dot"
       onPress={() => openAssistant(about)}
@@ -133,9 +126,7 @@ export function AssistantChatLink({ children, about }: { children: string; about
 }
 
 const styles = StyleSheet.create({
-  card: { borderColor: colors.primary200 },
-  body: { gap: space.sm + 2 },
-  title: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  body: { gap: space.md },
   footer: { gap: 2 },
   request: { alignSelf: 'flex-start' },
   list: { gap: space.xs },

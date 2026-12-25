@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
+import { LastRow } from '@/components/Row';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
-import { colors, hairline, space } from '@/theme';
+import { colors, space } from '@/theme';
 import { excerpt, valueText } from './values';
 
 export interface HistoryItem {
@@ -48,6 +50,7 @@ export function HistoryRow({
   disabled: boolean;
   onRestore?: () => void;
 }) {
+  const last = use(LastRow);
   const [expanded, setExpanded] = useState(false);
   const before = valueText(item.field, item.beforeText);
   const after = valueText(item.field, item.afterText);
@@ -59,7 +62,7 @@ export function HistoryRow({
   const when = dateTime(item.at);
   const change = item.kind === 'CHANGE' ? ` De ${before ?? 'vazio'} para ${after ?? 'vazio'}.` : '';
   return (
-    <View style={styles.row}>
+    <View>
       <View
         accessible
         accessibilityLabel={`${item.label}${item.restored ? ', restaurado' : ''}.${change} ${when}, ${author}`}
@@ -74,14 +77,14 @@ export function HistoryRow({
         {item.kind === 'CHANGE' && (
           <View style={styles.values}>
             <Value text={before} lines={lines} />
-            <Icon name="arrow-right" size={14} color={colors.muted} style={styles.arrow} />
+            <Icon name="arrow-right" size="small" color={colors.muted} style={styles.arrow} />
             <Value text={after} lines={lines} />
           </View>
         )}
         {long && (
           <Button
             title={expanded ? 'Ver menos' : 'Ver mais'}
-            variant="link"
+            variant="neutral"
             size="sm"
             onPress={() => setExpanded(!expanded)}
             style={styles.more}
@@ -92,7 +95,7 @@ export function HistoryRow({
       {onRestore && (
         <Button
           title="Restaurar"
-          variant="link"
+          variant="neutral"
           size="sm"
           loading={restoring}
           disabled={disabled}
@@ -101,6 +104,7 @@ export function HistoryRow({
           style={styles.restore}
         />
       )}
+      {!last && <RowLine />}
     </View>
   );
 }
@@ -112,12 +116,11 @@ const Value = ({ text, lines }: { text: string | null; lines?: number }) => (
 );
 
 const styles = StyleSheet.create({
-  row: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   content: { gap: space.xs, paddingHorizontal: space.lg, paddingVertical: space.md },
   title: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   // O botão fica por cima, à direita do nome do campo, para o VoiceOver alcançar os dois.
-  besideRestore: { paddingRight: 96 },
-  restore: { position: 'absolute', top: space.md - 6, right: space.sm },
+  besideRestore: { paddingRight: 108 },
+  restore: { position: 'absolute', top: space.md - 6, right: space.lg },
   shrink: { flexShrink: 1 },
   values: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.xs },
   arrow: { height: 20 },

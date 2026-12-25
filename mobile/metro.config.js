@@ -18,7 +18,18 @@ config.watchFolders = [
 const sharedDependencies = /^(zod|decimal\.js)(\/|$)/;
 const inPackages = (file) => file.startsWith(packages + path.sep);
 
+/** No Android, as telas são desenhadas com as cores do tema de agora: veja src/android/dressed.ts. */
+const source = path.join(projectRoot, 'src') + path.sep;
+const undressed = ['theme', 'android/dressed', 'android/jsx'].map((name) => path.join(source, name));
+const androidRuntimes = {
+  'react/jsx-runtime': path.join(source, 'android/jsxRuntime.ts'),
+  'react/jsx-dev-runtime': path.join(source, 'android/jsxDevRuntime.ts'),
+};
+const isDressed = (file) => file.startsWith(source) && !undressed.some((start) => file.startsWith(start));
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (platform === 'android' && androidRuntimes[moduleName] && isDressed(context.originModulePath))
+    return { type: 'sourceFile', filePath: androidRuntimes[moduleName] };
   const alias = aliases[moduleName];
   if (alias) return { type: 'sourceFile', filePath: path.resolve(projectRoot, alias) };
   if (inPackages(context.originModulePath) && sharedDependencies.test(moduleName))

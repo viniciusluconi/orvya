@@ -100,14 +100,14 @@ export function useMemberActions() {
         !member.isMe && {
           label: 'Cancelar convite',
           short: 'Cancelar',
-          icon: 'user-times',
+          icon: 'user-slash',
           danger: true,
           onPress: () => void cancelInvite(member),
         },
       member.status === 'ACTIVE' &&
         !member.isMe && {
           label: 'Desativar',
-          icon: 'user-times',
+          icon: 'user-slash',
           danger: true,
           onPress: () => void deactivate(member),
         },

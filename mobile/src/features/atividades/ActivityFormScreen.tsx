@@ -1,13 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 import type { ActivityType } from '@orvya/shared';
-import { HeaderButton } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import { EmptyState, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { usePerms } from '@/lib/auth';
-import { goBack } from '@/lib/navigation';
-import { colors } from '@/theme';
 import { ActivityForm } from './ActivityForm';
 import { useActivityDraft } from './openActivityForm';
 import { useActivity } from './queries';
@@ -70,16 +67,12 @@ const Blocked = ({ title, reason }: { title: string; reason: string }) => (
   </Shell>
 );
 
-/** Folha sem formulário: carregando, com falha ou sem acesso, com o "Cancelar" no mesmo lugar. */
+/** Folha sem formulário: carregando, com falha ou sem acesso. */
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={styles.screen}>
-      <Stack.Screen
-        options={{ title, headerLeft: () => <HeaderButton title="Cancelar" onPress={goBack} /> }}
-      />
+    <Page>
+      <Stack.Screen options={{ title }} />
       {children}
-    </View>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.background } });

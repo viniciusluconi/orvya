@@ -57,11 +57,6 @@ export interface ChargesPage {
   existing: number;
 }
 
-export interface ChargeSummary {
-  environment: string | null;
-  groups: Record<ChargeGroup, { value: string; count: number; share: number }>;
-}
-
 /** O que a conta oferece e os padrões dela para multa, juros e desconto. */
 export interface ChargeAccountInfo {
   provider: 'ASAAS' | 'EFI' | null;

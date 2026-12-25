@@ -1,18 +1,20 @@
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { DocumentKind } from '@orvya/shared';
 import { Button } from '@/components/Button';
 import { SearchField } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
+import { LastRow } from '@/components/Row';
 import { PagedList } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState } from '@/components/States';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { bytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { colors, hairline, size, space } from '@/theme';
-import { DocumentIcon } from './DocumentRow';
+import { colors, size, space } from '@/theme';
+import { DOCUMENT_ICON, DocumentIcon } from './DocumentRow';
 import { useDocumentList } from './queries';
 import { documentFileName } from './rules';
 import type { DocumentItem } from './types';
@@ -96,7 +98,7 @@ function PickerSheet({ open, onClose, onPick, excludeIds = [], multiple = true }
       <SearchField
         value={term}
         onSearch={setTerm}
-        placeholder="Descrição ou nome do arquivo"
+        label="Pesquisar nos documentos do Orvya"
         style={styles.search}
       />
       <PagedList
@@ -146,6 +148,7 @@ function PickerRow({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const last = use(LastRow);
   // "Já anexado" vem antes: no fim, um nome de arquivo comprido o esconderia.
   const detail = [
     attached ? 'Já anexado' : '',
@@ -176,9 +179,8 @@ function PickerRow({
           {detail}
         </Text>
       </View>
-      <View style={styles.check}>
-        {checked && <Icon name="check" size={20} color={colors.primary} strokeWidth={2} />}
-      </View>
+      <View style={styles.check}>{checked && <Icon name="check" color={colors.link} />}</View>
+      {!last && <RowLine inset={space.lg + DOCUMENT_ICON + space.md} />}
     </Pressable>
   );
 }
@@ -195,8 +197,6 @@ const styles = StyleSheet.create({
     minHeight: size.touch + 12,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
   disabled: { opacity: 0.5 },
   check: { width: 24, alignItems: 'center' },

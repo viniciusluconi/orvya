@@ -7,6 +7,7 @@ import { Logo } from '@/components/Logo';
 import { MenuGroup, MenuRow } from '@/components/Row';
 import { ScrollScreen, StatusBarCover } from '@/components/Screen';
 import { Banner, EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { useToast } from '@/components/Toast';
 import { useAuth, useMe } from '@/lib/auth';
 import { useSignOut } from '@/lib/useSignOut';
@@ -38,7 +39,7 @@ export default function RestrictedScreen() {
   };
 
   return (
-    <>
+    <Page grouped>
       {/* O acesso pode ser liberado enquanto a pessoa espera aqui: puxar a tela confere de novo. */}
       <ScrollScreen contentStyle={{ paddingTop: insets.top + space.xxl }} onRefresh={refresh}>
         <View style={styles.logo}>
@@ -87,13 +88,14 @@ export default function RestrictedScreen() {
           <Button title="Sair" size="lg" variant="neutral" block onPress={() => void signOut()} />
           <Button
             title="Excluir minha conta"
-            variant="link"
+            variant="neutral"
+            hug
             onPress={() => router.push('/acesso-restrito/excluir-conta')}
           />
         </View>
       </ScrollScreen>
       <StatusBarCover />
-    </>
+    </Page>
   );
 }
 

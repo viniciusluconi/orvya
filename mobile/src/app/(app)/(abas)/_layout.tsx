@@ -1,25 +1,29 @@
 import { Tabs, usePathname } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { SideDrawer, useSideDrawer } from '@/components/SideDrawer';
 import { TabBar, TabBarSpace } from '@/components/TabBar';
 import { SideMenu } from '@/features/menu/SideMenu';
 import { useTabs } from '@/features/menu/useTabs';
 import { haptics } from '@/lib/haptics';
-import { colors } from '@/theme';
+import { colors, useLayout } from '@/theme';
 
-/** O app abre no Início; sem isto, o roteador escolheria a primeira aba pela própria ordem. */
-export const unstable_settings = { anchor: 'inicio' };
+/** O app abre na Agenda; sem isto, o roteador escolheria a primeira aba pela própria ordem. */
+export const unstable_settings = { anchor: 'agenda' };
 
 const SCREENS = {
-  inicio: 'Início',
   agenda: 'Agenda',
   processos: 'Processos',
   publicacoes: 'Publicações',
   assistente: 'Assistente',
+  perfil: 'Meu perfil',
 };
 
-/** Abas numa barra de vidro, com os ícones do web, e o menu lateral, com elas e as outras áreas. */
+/**
+ * Abas numa barra de vidro, com os ícones do web, e o menu lateral, com as outras áreas. No iPad deitado, o menu está fixo ao
+ * lado da tela, com as abas dentro dele, e a barra não aparece.
+ */
 export default function TabsLayout() {
+  const { docked } = useLayout();
   const tabs = useTabs();
   const items = tabs.map((tab, index) => ({
     ...tab,
@@ -29,14 +33,14 @@ export default function TabsLayout() {
       .join(', '),
   }));
   return (
-    <SideDrawer menu={<SideMenu />}>
+    <SideDrawer menu={<SideMenu />} docked={docked}>
       <CloseOnLeave />
-      <TabBarSpace>
+      <TabBarSpace hidden={docked}>
         <Tabs
           backBehavior="initialRoute"
           screenListeners={{ tabPress: () => haptics.selection() }}
           screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
-          tabBar={(props) => <TabBar {...props} items={items} />}
+          tabBar={(props) => (docked ? null : <TabBar {...props} items={items} />)}
         >
           {Object.entries(SCREENS).map(([name, title]) => (
             <Tabs.Screen
@@ -51,11 +55,22 @@ export default function TabsLayout() {
   );
 }
 
-/** Um aviso tocado ou um link pode trocar de tela com o menu aberto: ele se recolhe junto. */
+/**
+ * Um aviso tocado ou um link pode trocar de tela com o menu aberto: ele se recolhe junto. Só a pesquisa o deixa aberto,
+ * porque cresce de dentro dele e, na volta, encolhe para lá.
+ */
 function CloseOnLeave() {
   const drawer = useSideDrawer();
   const pathname = usePathname();
+  /** Tela de baixo do menu, a que a pesquisa devolve. */
+  const under = useRef(pathname);
   const close = drawer?.close;
-  useEffect(() => close?.(), [pathname, close]);
+  useEffect(() => {
+    if (pathname === SEARCH || pathname === under.current) return;
+    under.current = pathname;
+    close?.();
+  }, [pathname, close]);
   return null;
 }
+
+const SEARCH = '/busca';

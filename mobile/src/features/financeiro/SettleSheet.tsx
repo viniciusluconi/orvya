@@ -118,6 +118,7 @@ export function SettleSheet({
 }
 
 const styles = StyleSheet.create({
-  fields: { gap: space.xl, paddingHorizontal: space.lg },
+  // O respiro do fim deixa inteira a sombra do último botão.
+  fields: { gap: space.xl, paddingHorizontal: space.lg, paddingBottom: space.md },
   confirm: { flex: 1 },
 });

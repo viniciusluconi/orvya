@@ -133,9 +133,10 @@ export function hrefFor(link: string | null | undefined): Href | null {
 
   const [area, id, section] = parts;
   switch (area) {
+    // A página inicial do web; no app, quem abre o dia é a Agenda. As listas de tarefas dela têm tela própria.
     case undefined:
     case 'workspace':
-      return '/inicio';
+      return id === 'lists' && isId(section) ? `/filas/${section}` : '/agenda';
     case 'calendar':
       return withParams('/agenda', {
         situacao: query.get('status') === 'OVERDUE' ? 'atrasadas' : null,
@@ -190,7 +191,7 @@ export function hrefFor(link: string | null | undefined): Href | null {
   }
 }
 
-const TABS = new Set(['/inicio', '/agenda', '/processos', '/publicacoes', '/assistente']);
+const TABS = new Set(['/agenda', '/processos', '/publicacoes', '/assistente', '/perfil']);
 
 /**
  * Abre uma tela do app. As das abas já estão embaixo da pilha, que fecha até elas: `push` poria outra barra de abas por

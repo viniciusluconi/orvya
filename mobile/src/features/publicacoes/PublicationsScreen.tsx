@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { HeaderButton, HeaderIcons } from '@/components/Header';
+import { StyleSheet } from 'react-native';
+import { HeaderButton, headerIcons } from '@/components/Header';
 import { ScrollScreen, TabHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Tabs } from '@/components/Tabs';
-import { colors } from '@/theme';
 import { PublicationsGate } from './access';
 import { PublicationsList } from './PublicationsList';
 import { useCounts } from './queries';
@@ -20,11 +20,11 @@ const openNames = () => router.push('/publicacoes/nomes' as Href);
 /** Aba Publicações: o que chegou dos diários oficiais, para tratar uma a uma ou várias de uma vez. */
 export function PublicationsScreen() {
   return (
-    <View style={styles.screen}>
+    <Page grouped tab>
       <PublicationsGate header={<TabHeader title="Publicações" />}>
         <Inbox />
       </PublicationsGate>
-    </View>
+    </Page>
   );
 }
 
@@ -65,7 +65,7 @@ function Inbox() {
           selected ? (
             <HeaderButton title="Cancelar" onPress={() => setSelected(null)} />
           ) : (
-            <HeaderIcons items={[{ icon: 'cog', label: 'Configurar publicações', onPress: openNames }]} />
+            headerIcons([{ icon: 'cog', label: 'Configurar publicações', onPress: openNames }])
           )
         }
       />
@@ -81,9 +81,11 @@ function Inbox() {
       ) : (
         <>
           <Tabs
+            fixed
             items={KINDS.map((kind) => ({ ...kind, count: counts[kind.value].data?.RECEIVED }))}
             value={filters.kind}
             onChange={(kind) => change({ kind })}
+            style={styles.tabs}
           />
           <PublicationsList
             // Outra aba ou situação é outra lista: começa do topo, sem mostrar por um instante os itens da anterior.
@@ -107,5 +109,6 @@ const selectionTitle = (count: number) => {
 };
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  // Sem fundo: ele cortaria a sombra dos botões do cabeçalho, logo acima.
+  tabs: { backgroundColor: 'transparent' },
 });

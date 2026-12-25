@@ -27,7 +27,7 @@ export function ReadOnlyMatters() {
       list={list}
       header={
         <ListHeader>
-          <SearchToolbar term={term} onSearch={setTerm} placeholder="Pesquisar processos" />
+          <SearchToolbar term={term} onSearch={setTerm} searchLabel="Pesquisar processos" />
           {list.items.length >= LIMIT && (
             <Text tone="muted">
               {`Mostrando os ${LIMIT} processos atualizados por último. Pesquise pelo título, número ou ficha para encontrar os outros.`}

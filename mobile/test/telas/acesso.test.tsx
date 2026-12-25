@@ -1,11 +1,12 @@
 import { onlineManager } from '@tanstack/react-query';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { Alert } from 'react-native';
 import { followAppState } from '../dados/notificacoes';
 import { answerAlert, clearDevice, deletion, deviceValues, holdDialogs, openApp } from '../dados/perfil';
 import { keyboardKeeps } from '../dados/teclado';
-import { act, fireEvent, ME, person, Refusal, screen, server, testRouter, waitFor } from '../telas';
+import { act, fireEvent, ME, person, Refusal, screen, server, waitFor } from '../telas';
 
 // A entrada só termina com o cookie da sessão na resposta, que o servidor de mentira não tem como mandar.
 jest.mock('@/lib/transport', () => ({
@@ -36,11 +37,11 @@ const fill = async (email: string, password: string) => {
 };
 const enter = () => fireEvent.press(screen.getByTestId('entrar'));
 
-/** Abre o app com a sessão guardada e abre o menu lateral. */
-const openMore = async (answers = {}) => {
+/** Abre o app com a sessão guardada e vai ao perfil, de onde se sai da conta. */
+const openProfile = async (answers = {}) => {
   await openApp(answers, { signedIn: true });
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
-  await testRouter.push('/menu');
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
+  await act(async () => router.push('/perfil'));
 };
 
 beforeEach(() => {
@@ -60,7 +61,7 @@ describe('entrada com e-mail e senha', () => {
     expect(screen.queryByText(EXPIRED)).toBeNull();
     await fill('  Carla@Exemplo.com.br ', 'segredo');
     await enter();
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('POST /auth/login').map((request) => request.body)).toEqual([
       { email: 'carla@exemplo.com.br', password: 'segredo', remember: true },
     ]);
@@ -77,7 +78,7 @@ describe('entrada com e-mail e senha', () => {
     await fill('carla@exemplo.com.br', 'segredo');
     await fireEvent.press(screen.getByText('Manter conectado neste aparelho'));
     await enter();
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('POST /auth/login')[0].body).toMatchObject({ remember: false });
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
     expect(deviceValues('@/lib/storage').get('ultimo-acesso')).toEqual({ method: 'password' });
@@ -91,7 +92,7 @@ describe('entrada com e-mail e senha', () => {
     expect(await screen.findByText('Não foi possível verificar sua sessão.')).toBeTruthy();
     server.on({ 'GET /auth/me': ME });
     await fireEvent.press(screen.getByText('Tentar novamente'));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('POST /auth/login')).toHaveLength(1);
   });
 
@@ -105,7 +106,7 @@ describe('entrada com e-mail e senha', () => {
     server.on({ 'GET /auth/me': ME });
     await fill('carla@exemplo.com.br', 'segredo');
     await enter();
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   });
 
@@ -128,7 +129,7 @@ describe('entrada com e-mail e senha', () => {
     const { onSubmitEditing } = (await screen.findByTestId('senha')).props;
     await fill('carla@exemplo.com.br', 'segredo');
     await act(async () => onSubmitEditing());
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('POST /auth/login')[0].body).toMatchObject({
       email: 'carla@exemplo.com.br',
       password: 'segredo',
@@ -167,7 +168,7 @@ describe('entrada com e-mail e senha', () => {
     expect(screen.getByTestId('senha').props.value).toBe('segredo');
     server.offline = false;
     await enter();
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test('tocar de novo enquanto entra não envia outra vez', async () => {
@@ -178,7 +179,7 @@ describe('entrada com e-mail e senha', () => {
     await enter();
     await fireEvent(screen.getByTestId('senha'), 'submitEditing');
     await act(async () => finish({ redirectTo: '/app/workspace' }));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('POST /auth/login')).toHaveLength(1);
   });
 
@@ -236,7 +237,7 @@ describe('Apple e Google', () => {
     });
     await fireEvent.press(await screen.findByText('Manter conectado neste aparelho'));
     await fireEvent.press(await screen.findByText('Continuar com a Apple'));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   });
 
@@ -268,8 +269,7 @@ describe('fim do acesso', () => {
   });
 
   test('sessão encerrada com o app aberto também volta à entrada com o aviso', async () => {
-    await openMore({ 'GET /me/privacy': new Refusal(401, 'UNAUTHENTICATED') });
-    await fireEvent.press(await screen.findByLabelText('Meu perfil, Carla Mendes'));
+    await openProfile({ 'GET /me/privacy': new Refusal(401, 'UNAUTHENTICATED') });
     expect(await screen.findByText(EXPIRED)).toBeTruthy();
     expect(screen).toHavePathname('/entrar');
   });
@@ -280,7 +280,7 @@ describe('fim do acesso', () => {
     expect(await screen.findByText('Você está sem conexão')).toBeTruthy();
     server.offline = false;
     await fireEvent.press(screen.getByText('Tentar novamente'));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(deviceValues('expo-secure-store').has('sessao')).toBe(true);
   });
 
@@ -296,12 +296,12 @@ describe('fim do acesso', () => {
         if (back === 'do app') appState('active');
         else [false, true].forEach((online) => onlineManager.setOnline(online));
       });
-      await waitFor(() => expect(screen).toHavePathname('/inicio'));
+      await waitFor(() => expect(screen).toHavePathname('/agenda'));
     },
   );
 
   test('sair pergunta, encerra no servidor e não fala em sessão terminada', async () => {
-    await openMore();
+    await openProfile();
     await fireEvent.press(await screen.findByText('Sair'));
     expect(server.sent('POST /auth/logout')).toEqual([]);
     await answerAlert('Sair');
@@ -319,7 +319,7 @@ describe('fim do acesso', () => {
       () => server.on({ 'POST /auth/logout': new Refusal(503, 'DATABASE_MAINTENANCE') }),
     ],
   ])('sair %s oferece encerrar só neste aparelho', async (_, title, fail) => {
-    await openMore();
+    await openProfile();
     await screen.findByText('Sair');
     fail();
     await fireEvent.press(screen.getByText('Sair'));
@@ -358,7 +358,7 @@ describe('acesso restrito', () => {
       'GET /auth/me': { ...ME, tenant: { ...ME.tenant, id: 't-lima', name: 'Lima Advocacia' } },
     });
     await fireEvent.press(screen.getByText('Lima Advocacia'));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('POST /auth/switch-tenant')[0].body).toEqual({ tenantId: 't-lima' });
   });
 
@@ -367,12 +367,12 @@ describe('acesso restrito', () => {
     await screen.findByText('Acesso bloqueado');
     server.on({ 'GET /auth/me': ME });
     await fireEvent(screen.getByText('Acesso bloqueado'), 'refresh');
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test('quem administra o escritório em modo de consulta entra no app', async () => {
     await openApp({}, { signedIn: true, me: person({ tenant: { readOnly: true, status: 'SUSPENDED' } }) });
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
   });
 
   test('conta do Portal do Cliente vai para o navegador, mas pode ser excluída pelo app', async () => {

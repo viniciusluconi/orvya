@@ -10,7 +10,7 @@ import {
   updateEditable,
   type EditableText,
 } from '@/lib/html';
-import { colors, fonts, typography } from '@/theme';
+import { colors, space, typography } from '@/theme';
 import { Button } from './Button';
 import { Field, FieldFrame, type FieldProps } from './Field';
 import { RichTextView } from './RichText';
@@ -134,7 +134,7 @@ export function RichTextField({
           accessibilityLabel={label}
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
-          selectionColor={colors.primary}
+          selectionColor={colors.link}
           maxFontSizeMultiplier={1.4}
           multiline
           textAlignVertical="top"
@@ -158,16 +158,14 @@ export function RichTextField({
 
 const styles = StyleSheet.create({
   frame: { alignItems: 'flex-start' },
-  content: { flex: 1, minWidth: 0, padding: 10 },
+  content: { flex: 1, minWidth: 0, padding: space.md },
   action: { alignSelf: 'flex-start' },
   input: {
     flex: 1,
     minWidth: 0,
-    paddingHorizontal: 10,
+    paddingHorizontal: space.md,
     paddingVertical: 10,
-    ...fonts.regular,
-    fontSize: typography.input.fontSize,
-    lineHeight: typography.input.lineHeight,
+    ...typography.input,
     color: colors.text,
   },
 });

@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
 import { expense, honorary, MEMBERS, RECEIVED, SUCCESS } from '../dados/cobrancas';
-import { answerMenu, freezeToday } from '../dados/financeiro';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { freezeToday, pick } from '../dados/financeiro';
+import { chooseFromMenus } from '../menu';
+import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import { EditFeeScreen, NewFeeScreen } from '@/features/honorarios/FeeFormScreen';
 import * as files from '@/lib/files';
 
@@ -18,13 +19,13 @@ const open = (path: string, answers: Record<string, unknown> = {}, options = {})
     path,
     { _layout: Stack, 'honorarios/novo': NewFeeScreen, 'honorarios/[id]/editar': EditFeeScreen },
     { 'GET /lookups/members': MEMBERS, 'GET /suggest': SUGGESTIONS, ...answers },
-    { others: ['inicio'], ...options },
+    { others: ['agenda'], ...options },
   );
 
 const save = async () => fireEvent.press(screen.getByLabelText('Salvar'));
 const choose = async (field: string, option: string) => {
   await fireEvent.press(screen.getByLabelText(field));
-  await fireEvent.press(await screen.findByLabelText(option));
+  await pick(option);
 };
 /** Já ligado ao processo e ao cliente, como ao partir de um deles. */
 const FROM_MATTER =
@@ -74,7 +75,7 @@ describe('novo honorário', () => {
       clientId: 'p-marina',
       responsibleId: 'u-rafael',
     });
-    expect(screen).toHavePathname('/inicio');
+    expect(screen).toHavePathname('/agenda');
     expect(server.missing).toEqual([]);
   });
 
@@ -239,13 +240,13 @@ describe('editar', () => {
 test.each([
   ['Escritório em modo somente leitura', person({ tenant: { readOnly: true } })],
   ['Acesso restrito', person({ features: { billing: false } })],
-])('quem não pode lançar vê a explicação, com por onde sair: %s', async (reason, me) => {
+])('quem não pode lançar vê a explicação, e a folha fecha: %s', async (reason, me) => {
   await open('/honorarios/h-1/editar?tipo=honorario', { 'GET /honoraries/h-1': honorary() }, { me });
   expect(await screen.findByText(reason)).toBeTruthy();
   expect(server.sent('GET /honoraries/h-1')).toEqual([]);
   expect(screen.queryByLabelText('Salvar')).toBeNull();
-  await fireEvent.press(screen.getByText('Cancelar'));
-  expect(screen).toHavePathname('/inicio');
+  await swipeDown();
+  expect(screen).toHavePathname('/agenda');
 });
 
 describe('nova despesa', () => {
@@ -274,7 +275,7 @@ describe('nova despesa', () => {
     });
     jest.spyOn(files, 'takePhoto').mockResolvedValue([photo]);
     jest.spyOn(files, 'pickDocuments').mockResolvedValue([slip]);
-    answerMenu('Arquivos');
+    chooseFromMenus('Arquivos');
     await fireEvent.press(await screen.findByLabelText('Fotografar comprovante'));
     expect(await screen.findByText('Foto.jpg')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Valor'), '10,00');

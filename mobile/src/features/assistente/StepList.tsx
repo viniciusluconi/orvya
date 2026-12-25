@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Chevron } from '@/components/Chevron';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
-import { alpha, colors, space } from '@/theme';
+import { colors, iconSize, space, typography } from '@/theme';
 import type { Step } from './steps';
 import { elapsed } from './time';
 
@@ -38,7 +38,7 @@ export function RunningStep({ label, since = 0 }: { label: string; since?: numbe
   const seconds = since + useSeconds();
   return (
     <Line
-      icon={<ActivityIndicator size="small" color={colors.primary} style={styles.spinner} />}
+      icon={<ActivityIndicator size="small" color={colors.link} style={styles.spinner} />}
       note={seconds >= SHOW_TIME_FROM ? elapsed(seconds) : null}
     >
       {label}
@@ -51,7 +51,7 @@ function StepLine({ step }: { step: Step }) {
   const done = step.state === 'done';
   return (
     <Line
-      icon={<Icon name={done ? 'check-circle' : 'times-circle'} size={16} color={colors.icon} />}
+      icon={<Icon name={done ? 'check-circle' : 'times-circle'} size="small" color={colors.muted} />}
       note={done ? step.note : 'sem resposta'}
     >
       {step.label}
@@ -76,7 +76,7 @@ export function Steps({ steps, skill, live }: { steps: Step[]; skill?: string | 
   const lines = (
     <>
       {!!skill && (
-        <Line icon={<Icon name="check-circle" size={16} color={colors.icon} />}>
+        <Line icon={<Icon name="check-circle" size="small" color={colors.muted} />}>
           {'Ativou habilidade: '}
           <Text variant="strong">{skill}</Text>
         </Line>
@@ -106,7 +106,7 @@ export function Steps({ steps, skill, live }: { steps: Step[]; skill?: string | 
         onPress={() => setOpen(!open)}
         style={styles.toggle}
       >
-        <Icon name="check-circle" size={16} color={colors.icon} />
+        <Icon name="check-circle" size="small" color={colors.muted} />
         <Text style={styles.text}>{`Etapas da resposta (${count})`}</Text>
         <Chevron open={open} />
       </Pressable>
@@ -116,11 +116,17 @@ export function Steps({ steps, skill, live }: { steps: Step[]; skill?: string | 
 }
 
 const styles = StyleSheet.create({
-  steps: { gap: space.xs },
+  steps: { gap: space.sm },
   line: { flexDirection: 'row', gap: space.sm },
-  icon: { width: 16, height: 24, alignItems: 'center', justifyContent: 'center' },
+  // Da altura da primeira linha do texto, para o ícone ficar no meio dela.
+  icon: {
+    width: iconSize.small,
+    height: typography.body.lineHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   spinner: { transform: [{ scale: 0.8 }] },
-  text: { flexShrink: 1, lineHeight: 24, color: alpha(colors.text, 0.85) },
-  detail: { paddingLeft: 24, paddingBottom: space.xs },
+  text: { flexShrink: 1 },
+  detail: { paddingLeft: iconSize.small + space.sm, paddingBottom: space.xs },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },
 });

@@ -1,40 +1,44 @@
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, size as sizes, space } from '@/theme';
-import { GlassPressable, type GlassTone } from './Glass';
+import { colors, radius, size as sizes, space, type Color } from '@/theme';
+import { GlassPressable, useOnGlass, type GlassTone } from './Glass';
 import { Icon, type IconName } from './Icon';
+import type { MenuContent } from './Menu';
 import { PressScale } from './PressScale';
 import { Text } from './Text';
 
 /**
- * Botões em pílula de vidro: azul na ação principal, vermelho nas que destroem e sem cor nas demais, com o texto na cor do
- * papel de cada uma.
+ * Botões em pílula de vidro: azul na ação principal, vermelho nas que destroem e sem cor nas demais. No vidro sem cor, o
+ * ícone e o texto são sempre pretos, e brancos no tema escuro; no colorido, brancos. Só o que exclui ou encerra pode ter o
+ * texto vermelho no vidro sem cor.
  */
-export type ButtonVariant = 'primary' | 'neutral' | 'danger' | 'dangerSoft' | 'link';
+export type ButtonVariant = 'primary' | 'neutral' | 'danger' | 'dangerSoft';
 
-const VARIANTS: Record<ButtonVariant, { tone: GlassTone; text: string }> = {
-  primary: { tone: 'primary', text: colors.inverse },
-  neutral: { tone: 'plain', text: colors.text },
-  danger: { tone: 'danger', text: colors.inverse },
-  /** Sem cor, com o texto vermelho (ex.: "Não é do escritório"). */
-  dangerSoft: { tone: 'plain', text: colors.danger },
-  /** Sem cor, com o texto azul: ação de apoio, como "Selecionar". */
-  link: { tone: 'plain', text: colors.primary },
+const VARIANTS: Record<ButtonVariant, { tone: GlassTone; color: Color }> = {
+  primary: { tone: 'primary', color: colors.inverse },
+  neutral: { tone: 'plain', color: colors.action },
+  danger: { tone: 'danger', color: colors.inverse },
+  /** Vidro branco com o texto vermelho (ex.: "Não é do escritório"). */
+  dangerSoft: { tone: 'plain', color: colors.alert },
 };
 
 export interface ButtonProps {
   title: string;
-  onPress: () => void;
+  onPress?: () => void;
+  /** Abre este menu do iPhone, no lugar de `onPress`. */
+  menu?: MenuContent;
   variant?: ButtonVariant;
-  /** `sm`, dentro de cartões e barras; `lg`, a ação da tela. */
+  /** `sm`, dentro de blocos e barras; `lg`, a ação da tela. */
   size?: 'sm' | 'md' | 'lg';
   icon?: IconName;
-  /** Seta de menu à direita. */
-  menu?: boolean;
+  /** Seta de lista suspensa à direita. */
+  arrow?: boolean;
   loading?: boolean;
   disabled?: boolean;
   /** Ocupa a largura toda. */
   block?: boolean;
+  /** Do tamanho do texto, no meio da coluna: ação de apoio, que sozinha não vira uma faixa. */
+  hug?: boolean;
   /** Vibra de leve ao tocar. */
   haptic?: boolean;
   accessibilityLabel?: string;
@@ -43,55 +47,57 @@ export interface ButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const HEIGHT = { sm: 32, md: sizes.control, lg: 48 } as const;
+const HEIGHT = { sm: sizes.small, md: sizes.control, lg: sizes.large } as const;
+const INSET = { sm: space.md + 2, md: space.lg, lg: space.xl } as const;
 
 export function Button({
   title,
   onPress,
+  menu,
   variant = 'primary',
   size = 'md',
   icon,
-  menu,
+  arrow,
   loading,
   disabled,
   block,
+  hug,
   haptic,
   style,
   ...props
 }: ButtonProps) {
-  const look = VARIANTS[variant];
-  const height = HEIGHT[size];
+  const { tone, color } = VARIANTS[variant];
   const off = disabled || loading;
   return (
     <GlassPressable
       {...props}
-      tone={look.tone}
-      height={height}
+      tone={tone}
+      height={HEIGHT[size]}
+      menu={menu}
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? title}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
-      hitSlop={{ top: (sizes.touch - height) / 2, bottom: (sizes.touch - height) / 2 }}
       onPress={() => {
         if (haptic) haptics.tap();
-        onPress();
+        onPress?.();
       }}
-      style={[block ? styles.block : variant === 'link' && styles.hug, style]}
-      contentStyle={[styles.button, { paddingHorizontal: size === 'sm' ? space.md + 2 : space.xl }]}
+      style={[block ? styles.block : hug && styles.hug, style]}
+      contentStyle={[styles.button, { paddingHorizontal: INSET[size] }]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={look.text} />
+        <ActivityIndicator size="small" color={color} />
       ) : (
         <>
-          {icon && <Icon name={icon} size={16} color={look.text} />}
+          {icon && <Icon name={icon} color={color} />}
           <Text
-            variant={size === 'lg' ? 'strong' : 'body'}
-            style={[{ color: look.text }, size === 'lg' && styles.large]}
+            variant={size === 'lg' ? 'heading' : 'medium'}
+            style={[styles.title, { color }]}
             numberOfLines={1}
           >
             {title}
           </Text>
-          {menu && <Icon name="angle-down" size={16} color={look.text} />}
+          {arrow && <Icon name="angle-down" size="small" color={color} />}
         </>
       )}
     </GlassPressable>
@@ -107,12 +113,15 @@ export interface IconButtonProps {
   icon: IconName;
   /** Nome da ação, lido pelo VoiceOver: o botão só tem o ícone. */
   label: string;
-  onPress: () => void;
-  /** `plain`, sem vidro: só para o que faz parte de um campo, como o X que limpa. */
-  variant?: 'glass' | 'plain' | 'primary';
-  color?: string;
-  size?: number;
-  iconSize?: number;
+  onPress?: () => void;
+  /** Abre este menu do iPhone, no lugar de `onPress`. */
+  menu?: MenuContent;
+  /** `plain`, sem vidro: para o que faz parte de um campo ou de um texto, como o X que limpa e o copiar de uma resposta. */
+  variant?: 'glass' | 'plain';
+  /** Dentro de um bloco ou de uma linha, ao lado dos botões pequenos. */
+  small?: boolean;
+  /** Resposta de um instante ao toque, como o "copiado" em verde. */
+  done?: boolean;
   disabled?: boolean;
   loading?: boolean;
   selected?: boolean;
@@ -120,63 +129,60 @@ export interface IconButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Botão redondo de vidro, só com o ícone (38, como no web, com área de toque de 44). */
+/**
+ * Botão redondo de vidro, só com o ícone. O ícone é preto e tem o mesmo tamanho em todos: no cabeçalho, no meio da tela e
+ * na barra de abas; menor, só dentro de blocos e campos.
+ */
 export function IconButton({
   icon,
   label,
   onPress,
+  menu,
   variant = 'glass',
-  color,
-  size = sizes.control,
-  iconSize = 20,
+  small,
+  done,
   disabled,
   loading,
   selected,
   testID,
   style,
 }: IconButtonProps) {
-  const tint = color ?? (variant === 'primary' ? colors.inverse : colors.icon);
+  const onGlass = useOnGlass();
+  const color = done ? colors.done : colors.action;
+  const side = small ? sizes.small : onGlass && variant === 'glass' ? sizes.touch : sizes.control;
+  const square = { width: side, height: side };
+  const off = !!(disabled || loading);
   const common = {
     testID,
     accessibilityRole: 'button',
     accessibilityLabel: label,
-    accessibilityState: { disabled: !!(disabled || loading), busy: !!loading, selected },
-    disabled: disabled || loading,
-    hitSlop: Math.max(0, (sizes.touch - size) / 2),
+    accessibilityState: { disabled: off, busy: !!loading, selected },
+    disabled: off,
     onPress,
     children: loading ? (
-      <ActivityIndicator size="small" color={tint} />
+      <ActivityIndicator size="small" color={color} />
     ) : (
-      <Icon name={icon} size={iconSize} color={tint} />
+      <Icon name={icon} size={small || variant === 'plain' ? 'text' : 'button'} color={color} />
     ),
   } as const;
-  const square = { width: size, height: size };
   if (variant === 'plain')
     return (
       <PressScale
         {...common}
         to={0.88}
+        hitSlop={(sizes.touch - side) / 2}
         style={[styles.icon, square, disabled && styles.disabled, style]}
         pressedStyle={{ backgroundColor: colors.neutralPressed }}
       />
     );
-  return (
-    <GlassPressable
-      {...common}
-      tone={variant === 'primary' ? 'primary' : 'plain'}
-      height={size}
-      selected={selected}
-      style={[square, style]}
-    />
-  );
+  return <GlassPressable {...common} menu={menu} height={side} selected={selected} style={[square, style]} />;
 }
 
 const styles = StyleSheet.create({
   button: { flexDirection: 'row', gap: space.sm - 2, paddingVertical: 6 },
+  title: { flexShrink: 1 },
   block: { alignSelf: 'stretch' },
-  // Sozinha numa coluna, a ação de apoio não vira uma faixa.
   hug: { alignSelf: 'center' },
-  large: { fontSize: 17, lineHeight: 22 },
   disabled: { opacity: 0.5 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   icon: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },

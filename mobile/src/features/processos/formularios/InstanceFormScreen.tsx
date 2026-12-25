@@ -178,9 +178,7 @@ function InstanceForm({
       invalid={[...new Set(Object.keys(errors).map((field) => LABELS[field] ?? errors[field]))]}
       onSubmit={() => form.submit(validate, save)}
     >
-      <Text variant="support" tone="muted">
-        Fica vinculado ao processo principal.
-      </Text>
+      <Text tone="muted">Fica vinculado ao processo principal.</Text>
       <Segmented
         accessibilityLabel="Modo"
         items={[

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, StyleSheet } from 'react-native';
 import type { IconName } from '@/components/Icon';
@@ -10,7 +10,6 @@ import { usePerms } from '@/lib/auth';
 import { pickDocuments, pickPhotos, takePhoto, type PickedFile } from '@/lib/files';
 import { haptics } from '@/lib/haptics';
 import { colors, space } from '@/theme';
-import { CancelHeader } from './CancelHeader';
 import { GenerateForm } from './GenerateForm';
 import { LinkForm } from './LinkForm';
 import { UploadForm } from './UploadForm';
@@ -78,8 +77,8 @@ export function NewDocumentScreen() {
 
   if (perms.readOnly)
     return (
-      <ScrollScreen>
-        <CancelHeader title="Adicionar documento" label="Fechar" />
+      <ScrollScreen grouped>
+        <Stack.Screen options={{ title: 'Adicionar documento' }} />
         <EmptyState
           illustration="lock"
           title="Escritório em modo somente leitura"
@@ -88,12 +87,11 @@ export function NewDocumentScreen() {
       </ScrollScreen>
     );
   if (chosen.length) return <UploadForm files={chosen} refused={refused} />;
-  if (form === 'link') return <LinkForm />;
-  if (form === 'modelo') return <GenerateForm />;
+  if (form) return form === 'link' ? <LinkForm /> : <GenerateForm />;
 
   return (
-    <ScrollScreen gap={space.xl}>
-      <CancelHeader title="Adicionar documento" />
+    <ScrollScreen grouped gap={space.xl}>
+      <Stack.Screen options={{ title: 'Adicionar documento' }} />
       {refused.length > 0 && (
         <Banner tone="danger" title="Nenhum arquivo foi adicionado">
           {refused.map((message) => (

@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { authenticatedSource } from '@/lib/api';
 import { colors } from '@/theme';
-import { Icon, type IconName } from './Icon';
+import { Glyph, type IconName } from './Icon';
+import { useBackdrop } from './Surface';
 import { Text } from './Text';
 
 /** Iniciais como no web: a primeira letra do primeiro e do último nome; "EU" para a própria pessoa e "?" sem nome. */
@@ -53,17 +54,18 @@ export function Avatar({ name, me, size = 24, photo, tone = 'gray', icon }: Avat
       style={[styles.box, box, { backgroundColor: soft ? colors.primary100 : colors.avatar }]}
     >
       {icon ? (
-        <Icon
+        <Glyph
           name={icon}
-          size={Math.round(size * 0.58)}
-          color={soft ? colors.primaryPressed : colors.avatarText}
+          size={Math.round(size * 0.62)}
+          stroke={size < 32 ? 1.5 : undefined}
+          color={soft ? colors.primaryText : colors.avatarText}
         />
       ) : (
         <Text
           maxFontSizeMultiplier={1}
           variant="smallStrong"
           style={{
-            color: soft ? colors.primaryPressed : colors.avatarText,
+            color: soft ? colors.primaryText : colors.avatarText,
             fontSize: size >= 56 ? 18 : size >= 32 ? 14 : Math.max(9, Math.round(size / 2)),
             lineHeight: size,
           }}
@@ -85,7 +87,7 @@ export function Avatar({ name, me, size = 24, photo, tone = 'gray', icon }: Avat
   );
 }
 
-/** Pessoas sobrepostas, com o contorno branco do web e "+N" quando passam do limite. */
+/** Pessoas sobrepostas, separadas por um fio na cor da tela, e "+N" quando passam do limite. */
 export function AvatarStack({
   people,
   max = 3,
@@ -96,6 +98,7 @@ export function AvatarStack({
   size?: number;
 }) {
   const visible = people.slice(0, max);
+  const ring = [styles.ring, { borderRadius: size, borderColor: useBackdrop() }];
   const rest = people.length - visible.length;
   return (
     <View
@@ -106,12 +109,12 @@ export function AvatarStack({
         .join(', ')}
     >
       {visible.map((person, index) => (
-        <View key={person.id} style={[styles.ring, { borderRadius: size }, index > 0 && styles.overlap]}>
+        <View key={person.id} style={[ring, index > 0 && styles.overlap]}>
           <Avatar name={person.name} me={person.me} photo={person.photo} icon={person.icon} size={size} />
         </View>
       ))}
       {rest > 0 && (
-        <View style={[styles.ring, styles.overlap, { borderRadius: size }]}>
+        <View style={[ring, styles.overlap]}>
           <View
             style={[
               styles.box,
@@ -129,6 +132,6 @@ export function AvatarStack({
 const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   stack: { flexDirection: 'row', alignItems: 'center' },
-  ring: { borderWidth: 1, borderColor: colors.background },
+  ring: { borderWidth: 1 },
   overlap: { marginLeft: -6 },
 });

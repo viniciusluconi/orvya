@@ -116,7 +116,7 @@ export function CredentialSheet({
             extra={
               <Button
                 title="Não sei minha senha"
-                variant="link"
+                variant="neutral"
                 size="sm"
                 disabled={busy}
                 onPress={() => {

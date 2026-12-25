@@ -5,10 +5,10 @@ import type { MovementHearingSuggestion } from '@orvya/shared';
 import { Card } from '@/components/Card';
 import { GlassPressable } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
+import { Menu, spokenActions, type MenuContent } from '@/components/Menu';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
-import { showMenu } from '@/lib/dialogs';
-import { colors, space } from '@/theme';
+import { size, space } from '@/theme';
 import { needsCheck, suggestionLabel, type SuggestionOrigin } from './hearing';
 import { HearingSheet } from './HearingSheet';
 import { useSuggestionVotes } from './useSuggestionVotes';
@@ -47,13 +47,13 @@ export function HearingSuggestions({
   );
   if (movementId) return chips;
   return (
-    <Card title="Sugestões de audiência" icon="calendar-check" compact>
+    <Card title="Sugestões de audiência" icon="calendar-check">
       {chips}
     </Card>
   );
 }
 
-/** Uma etiqueta por sugestão. O toque abre a revisão; o toque longo, a avaliação. */
+/** Uma etiqueta por sugestão. Tocar abre a revisão; segurar, a avaliação. */
 export function HearingChips({
   origin,
   suggestions,
@@ -70,41 +70,45 @@ export function HearingChips({
     <View style={styles.chips}>
       {suggestions.map((suggestion) => {
         const label = suggestionLabel(suggestion);
-        const votes = [
-          { label: 'Sugestão correta', onPress: () => void vote(suggestion, 'UP') },
-          { label: 'Sugestão incorreta', onPress: () => void vote(suggestion, 'DOWN') },
-        ];
+        const votes: MenuContent = {
+          actions: [
+            {
+              label: 'Sugestão correta',
+              icon: 'check-circle',
+              onPress: () => void vote(suggestion, 'UP'),
+            },
+            {
+              label: 'Sugestão incorreta',
+              icon: 'times-circle',
+              onPress: () => void vote(suggestion, 'DOWN'),
+            },
+          ],
+        };
         return (
-          <GlassPressable
-            key={suggestion.movementId}
-            height={32}
-            accessibilityRole="button"
-            accessibilityLabel={`Sugestão: ${label}`}
-            accessibilityHint={
-              needsCheck(suggestion) ? 'Confira a data no andamento antes de salvar.' : 'Abre a revisão'
-            }
-            accessibilityActions={votes.map((item) => ({ name: item.label, label: item.label }))}
-            onAccessibilityAction={({ nativeEvent }) =>
-              votes.find((item) => item.label === nativeEvent.actionName)?.onPress()
-            }
-            hitSlop={6}
-            onPress={() => {
-              setReviewing(suggestion);
-              setOpen(true);
-            }}
-            onLongPress={() => showMenu(votes, { title: label })}
-            style={styles.chip}
-            contentStyle={styles.content}
-          >
-            <Icon
-              name={needsCheck(suggestion) ? 'calendar-alt' : 'calendar-check'}
-              size={14}
-              color={colors.primary}
-            />
-            <Text variant="tiny" tone="primary" style={styles.text}>
-              {label}
-            </Text>
-          </GlassPressable>
+          <Menu key={suggestion.movementId} menu={votes} trigger="hold" style={styles.chip}>
+            <GlassPressable
+              height={size.small}
+              accessibilityRole="button"
+              accessibilityLabel={`Sugestão: ${label}`}
+              accessibilityHint={
+                needsCheck(suggestion) ? 'Confira a data no andamento antes de salvar.' : 'Abre a revisão'
+              }
+              accessibilityActions={spokenActions(votes)}
+              onAccessibilityAction={({ nativeEvent }) =>
+                votes.actions.find((item) => item.label === nativeEvent.actionName)?.onPress()
+              }
+              onPress={() => {
+                setReviewing(suggestion);
+                setOpen(true);
+              }}
+              contentStyle={styles.content}
+            >
+              <Icon name={needsCheck(suggestion) ? 'calendar-alt' : 'calendar-check'} size="small" />
+              <Text variant="small" style={styles.text}>
+                {label}
+              </Text>
+            </GlassPressable>
+          </Menu>
         );
       })}
       {current && (
@@ -129,5 +133,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
   },
-  text: { flexShrink: 1, textTransform: 'uppercase' },
+  text: { flexShrink: 1 },
 });

@@ -19,7 +19,7 @@ import { useMembers } from '@/features/comum/lookups';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { capitalize } from '@/lib/calendar';
-import { showMenu } from '@/lib/dialogs';
+import { ask } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
 import { normalizeText } from '@/lib/text';
@@ -54,20 +54,16 @@ import { TitleField } from './TitleField';
 import type { ActivityDetail } from './types';
 import { useNewActivity } from './useNewActivity';
 
-/** Alcance da edição de uma série. Desistir deixa a pergunta sem resposta e o formulário como estava. */
+/** Alcance da edição de uma série; `null` quando a pessoa desiste, e o formulário continua como estava. */
 const askScope = () =>
-  new Promise<'this' | 'following'>((resolve) =>
-    showMenu(
-      [
-        { label: 'Somente esta', onPress: () => resolve('this') },
-        { label: 'Esta e as próximas', onPress: () => resolve('following') },
-      ],
-      {
-        title: 'Editar evento que se repete',
-        message: 'Aplicar as alterações só a esta ocorrência ou também às próximas?',
-      },
-    ),
-  );
+  ask({
+    title: 'Editar evento que se repete',
+    message: 'Aplicar as alterações só a esta ocorrência ou também às próximas?',
+    answers: [
+      { value: 'this', label: 'Somente esta' },
+      { value: 'following', label: 'Esta e as próximas' },
+    ],
+  });
 
 /** Formulário de tarefa, evento, prazo e audiência, com os campos na ordem do web. */
 export function ActivityForm({
@@ -155,7 +151,11 @@ export function ActivityForm({
       changes = changedFields(before, payloadOf(type, values, base));
       // Sem mudança não há o que gravar, a não ser a ligação com o andamento do tribunal que sugeriu a audiência.
       if (!Object.keys(changes).length && !draft.movementId) return true;
-      if (inSeries(base)) scope = await askScope();
+      if (inSeries(base)) {
+        const chosen = await askScope();
+        if (!chosen) return false;
+        scope = chosen;
+      }
     }
     return form.submit(
       () => problems,

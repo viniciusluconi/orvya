@@ -1,8 +1,4 @@
-import { Platform } from 'react-native';
 import type { IconName } from '@/components/Icon';
-
-/** O aparelho em uso, para os textos que falam dele. */
-export const THIS_DEVICE = Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iPhone';
 
 // A ordem importa: o Edge e o Opera também se dizem Chrome, e o Chrome também se diz Safari.
 const BROWSERS: [RegExp, string][] = [
@@ -28,7 +24,7 @@ export function describeDevice(userAgent: string | null): { name: string; icon: 
   const system = find(SYSTEMS, agent);
   if (agent.startsWith('Orvya/')) {
     // O nome do modelo pode ter parênteses: "iPad Air 11-inch (M2)".
-    const model = /\(((?:iPhone|iPad)[^;]*);/.exec(agent)?.[1];
+    const model = /\(((?:iPhone|iPad)[^;]*|.*(?=; Android ));/.exec(agent)?.[1];
     return { name: `App Orvya no ${model ?? system ?? 'iPhone'}`, icon: 'mobile' };
   }
   const icon = system && ['Android', 'iPhone', 'iPad'].includes(system) ? 'mobile' : 'desktop';

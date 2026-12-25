@@ -1,10 +1,9 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { Loading } from '@/components/Loading';
 import { TabHeader } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/States';
-import { colors } from '@/theme';
+import { Page } from '@/components/Surface';
 import { ConversationView } from './ConversationView';
 import { useSubject } from './open';
 import { useAssistant } from './status';
@@ -38,7 +37,7 @@ function Conversations({ id, tab }: { id: string | null; tab?: boolean }) {
       />
     );
   return (
-    <View style={styles.screen}>
+    <Page tab={tab}>
       {tab ? <TabHeader title="Assistente" /> : <Stack.Screen options={{ title: 'Assistente' }} />}
       {assistant.loading ? (
         <Loading />
@@ -50,8 +49,6 @@ function Conversations({ id, tab }: { id: string | null; tab?: boolean }) {
           description="O Assistente responde perguntas sobre processos, prazos, publicações e clientes. Fale com quem administra o escritório."
         />
       )}
-    </View>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.background } });

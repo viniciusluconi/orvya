@@ -160,7 +160,7 @@ test('a tela do código aberta sem um pedido volta ao começo', async () => {
 
 test('com a sessão aberta, vale só o e-mail da conta, e salvar encerra o acesso deste aparelho', async () => {
   await openApp({ ...FORGOT, 'POST /auth/reset-password/code': undefined }, { signedIn: true });
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
   await act(async () => router.push('/recuperar-senha?email=outra@exemplo.com.br'));
   const field = await screen.findByTestId('email-da-conta');
   expect(field.props.value).toBe(EMAIL);

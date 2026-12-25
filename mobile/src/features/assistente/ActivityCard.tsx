@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Icon, type IconName } from '@/components/Icon';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { openActivityForm } from '@/features/atividades/openActivityForm';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
 import { storage } from '@/lib/storage';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, size, space } from '@/theme';
 import type { ActivityKind, ActivityProposal } from './types';
 
 const KINDS: Record<ActivityKind, { proposed: string; plural: string; icon: IconName }> = {
@@ -84,11 +85,11 @@ export function ActivityCard({
     );
 
   return (
-    <View style={styles.card}>
+    <Block padded style={styles.card}>
       <View style={styles.head}>
-        <View style={styles.icon}>
-          <Icon name={kind.icon} size={20} />
-        </View>
+        <Block style={styles.icon}>
+          <Icon name={kind.icon} color={colors.muted} />
+        </Block>
         <View style={styles.texts}>
           <Text variant="small" tone="muted">
             {kind.proposed}
@@ -101,13 +102,13 @@ export function ActivityCard({
       </View>
       {created ? (
         <View style={styles.created}>
-          <Icon name="check-circle" size={16} color={colors.success} />
+          <Icon name="check-circle" size="small" color={colors.done} />
           <Text variant="medium" tone="success">
             Criado
           </Text>
           <Button
             title="Abrir"
-            variant="link"
+            variant="neutral"
             size="sm"
             accessibilityLabel={`Abrir ${title}`}
             onPress={() => router.push(`/atividades/${created}` as Href)}
@@ -129,27 +130,19 @@ export function ActivityCard({
             : `Seu perfil não permite criar ${kind.plural}`}
         </Text>
       )}
-    </View>
+    </Block>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: space.md,
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-  },
+  card: { gap: space.md },
   head: { flexDirection: 'row', gap: space.md },
   icon: {
-    width: 40,
-    height: 40,
+    width: size.control,
+    height: size.control,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.control,
-    backgroundColor: colors.neutral,
   },
   texts: { flex: 1, gap: 2 },
   button: { alignSelf: 'flex-start' },

@@ -66,13 +66,13 @@ test('o aviso de um escritório suspenso não prende a pessoa nele', async () =>
       }),
   });
   await start();
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
   await act(async () => phone.tap(pushPayload({ tenantId: 't-lima' })));
   expect(await screen.findByText('Acesso bloqueado')).toBeTruthy();
   await fireEvent.press(screen.getByText('Silva Advocacia'));
-  await waitFor(() => expect(screen).toHavePathname('/inicio'));
+  await waitFor(() => expect(screen).toHavePathname('/agenda'));
   await act(async () => jest.advanceTimersByTimeAsync(1000));
-  expect(screen).toHavePathname('/inicio');
+  expect(screen).toHavePathname('/agenda');
   expect(server.sent('POST /auth/switch-tenant').map(({ body }) => body)).toEqual([
     { tenantId: 't-lima' },
     { tenantId: 't-silva' },

@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactElement } from 'react';
+import type { MenuAction, MenuContent } from '@/components/Menu';
 import { useToast } from '@/components/Toast';
 import { openForm } from '@/features/comum/context';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm, showMenu, type MenuAction } from '@/lib/dialogs';
+import { ask, confirm } from '@/lib/dialogs';
 import { combineDateTime, plural } from '@/lib/format';
 import { useRefreshAreas } from '@/lib/refresh';
 import { CompletionSheet } from './CompletionSheet';
@@ -19,6 +20,8 @@ import type { Activity, ActivityDetail } from './types';
 export type ActivityChange = 'complete' | 'cancel' | 'reopen' | 'reschedule' | 'update' | 'delete';
 
 type AnyActivity = Activity | ActivityDetail;
+/** O menu do iPhone com as ações liberadas para a pessoa numa atividade. */
+export type ActivityMenu = (activity: AnyActivity) => MenuContent;
 type SheetKind = 'complete' | 'cancel' | 'reschedule' | 'responsible';
 
 /** Tempo da folha que se fecha: a tela não sai nem se mexe debaixo dela. */
@@ -28,10 +31,10 @@ export const pause = (milliseconds: number) =>
 
 /**
  * Ações de uma atividade, com as confirmações, os avisos e as folhas do web. Quem usa desenha `sheets` em qualquer lugar da
- * própria tela; as permissões valem para o que `menu` oferece.
+ * própria tela; as permissões valem para o que `menuOf` oferece.
  *
  *   const actions = useActivityActions({ onChange: (change) => …  });
- *   <Row onPress={…} onLongPress={() => actions.menu(activity)} /> {actions.sheets}
+ *   <Row onPress={…} menu={actions.menuOf(activity)} /> {actions.sheets}
  */
 export function useActivityActions({
   onChange,
@@ -175,29 +178,20 @@ export function useActivityActions({
   const remove = async (activity: AnyActivity) => {
     const title = 'Deseja excluir esta atividade?';
     if (inSeries(activity)) {
-      showMenu(
-        [
-          {
-            label: 'Excluir somente esta',
-            destructive: true,
-            onPress: () => void erase(activity, 'this'),
-          },
-          {
-            label: 'Excluir esta e as próximas',
-            destructive: true,
-            onPress: () => void erase(activity, 'following'),
-          },
+      const scope = await ask({
+        title,
+        // O servidor cria as datas seguintes a partir do primeiro evento.
+        message: `O que for excluído ficará na lixeira por 30 dias.${
+          activity.recurrenceParentId
+            ? ''
+            : ' Este é o primeiro evento da série: excluindo somente ele, as datas que já estão na agenda continuam, mas não aparecem novas.'
+        }`,
+        answers: [
+          { value: 'this' as const, label: 'Excluir somente esta', destructive: true },
+          { value: 'following' as const, label: 'Excluir esta e as próximas', destructive: true },
         ],
-        {
-          title,
-          // O servidor cria as datas seguintes a partir do primeiro evento.
-          message: `O que for excluído ficará na lixeira por 30 dias.${
-            activity.recurrenceParentId
-              ? ''
-              : ' Este é o primeiro evento da série: excluindo somente ele, as datas que já estão na agenda continuam, mas não aparecem novas.'
-          }`,
-        },
-      );
+      });
+      if (scope) await erase(activity, scope);
       return;
     }
     const confirmed = await confirm({
@@ -218,18 +212,41 @@ export function useActivityActions({
     const can = activityPermissions(activity, perms);
     const planned = can.canEdit && activity.type !== 'RECORD';
     return [
-      { label: completionLabel(activity), hidden: !can.canComplete, onPress: () => toggle(activity) },
-      { label: 'Reagendar', hidden: !planned, onPress: () => openSheet('reschedule')(activity) },
-      { label: 'Alterar responsável', hidden: !planned, onPress: () => openSheet('responsible')(activity) },
-      { label: 'Editar', hidden: !can.canEdit, onPress: () => edit(activity) },
+      {
+        label: completionLabel(activity),
+        icon: activity.status === 'OPEN' ? 'check' : 'undo',
+        hidden: !can.canComplete,
+        onPress: () => toggle(activity),
+      },
+      {
+        label: 'Reagendar',
+        icon: 'calendar-alt',
+        hidden: !planned,
+        onPress: () => openSheet('reschedule')(activity),
+      },
+      {
+        label: 'Alterar responsável',
+        icon: 'user',
+        hidden: !planned,
+        onPress: () => openSheet('responsible')(activity),
+      },
+      { label: 'Editar', icon: 'edit', hidden: !can.canEdit, onPress: () => edit(activity) },
       {
         label: `Cancelar ${nounOf(activity.type)}`,
+        icon: 'times-circle',
         hidden: !can.canComplete || activity.status === 'CANCELED',
         onPress: () => openSheet('cancel')(activity),
       },
-      { label: 'Excluir', hidden: !can.canDelete, destructive: true, onPress: () => void remove(activity) },
-    ].filter((action) => !action.hidden);
+      {
+        label: 'Excluir',
+        icon: 'trash-alt',
+        hidden: !can.canDelete,
+        destructive: true,
+        onPress: () => void remove(activity),
+      },
+    ];
   };
+  const menuOf: ActivityMenu = (activity) => ({ actions: actionsOf(activity) });
 
   let sheets: ReactElement | null = null;
   if (sheet) {
@@ -298,8 +315,7 @@ export function useActivityActions({
     update,
     remove,
     edit,
-    actionsOf,
-    menu: (activity: AnyActivity) => showMenu(actionsOf(activity), { title: activity.title }),
+    menuOf,
     /** Há uma gravação em andamento. */
     busy,
     sheets,

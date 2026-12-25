@@ -87,7 +87,7 @@ export function UrlField({
       error={error}
       disabled={disabled}
       trailing={
-        onOpen && <IconButton icon="external-link" label="Abrir link" iconSize={18} onPress={onOpen} />
+        onOpen && <IconButton icon="external-link" variant="plain" label="Abrir link" onPress={onOpen} />
       }
     />
   );

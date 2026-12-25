@@ -1,1 +1,1 @@
-export { DeadlineRunScreen as default } from '@/features/inicio/DeadlineRunScreen';
+export { DeadlineRunScreen as default } from '@/features/atividades/percurso/DeadlineRunScreen';

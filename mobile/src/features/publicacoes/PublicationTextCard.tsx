@@ -5,16 +5,17 @@ import { Card, Details, type Detail } from '@/components/Card';
 import { Chevron } from '@/components/Chevron';
 import { GlassPressable } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
+import { Divider, useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { activityColors, alpha, colors, hairline, radius, size, space } from '@/theme';
+import { activityColors, colors, hairline, radius, size, space, wash } from '@/theme';
 import { processNumber, publicationDate } from './rules';
 import type { HighlightKind, TextBlock } from './text';
 import type { PublicationDetail } from './types';
 import { useCopy } from './useCopy';
 
-// O cartão do texto se divide em três, para cada linha do texto ser um item da lista da tela: um diário de dezenas de
+// O bloco do texto se divide em três, para cada linha do texto ser um item da lista da tela: um diário de dezenas de
 // páginas só desenha o que está à vista.
 
 /** De onde a publicação veio. Outros valores são internos e não aparecem. */
@@ -23,7 +24,7 @@ const SOURCES: Record<string, string> = {
   IMPORT: 'Adicionada manualmente',
 };
 
-/** Alto do cartão: o título, os dados da publicação e a chave dos destaques. */
+/** Alto do bloco: o título, os dados da publicação e a chave dos destaques. */
 export function TextCardTop({
   publication: p,
   text,
@@ -50,47 +51,54 @@ export function TextCardTop({
           <IconButton
             icon="copy"
             label="Copiar texto"
-            iconSize={18}
+            small
             onPress={() => void copy(text, 'Texto da publicação copiado.')}
           />
         )
       }
       style={styles.top}
     >
-      <PublicationFacts publication={p} />
-      {(found.deadline || found.date) && (
-        <View style={styles.marks}>
-          <Switch
-            accessibilityLabel="Destacar prazos e datas"
-            value={marks}
-            onValueChange={(value) => {
-              haptics.selection();
-              onMarks(value);
-            }}
-            trackColor={{ true: colors.primary, false: colors.border }}
-            ios_backgroundColor={colors.border}
-            style={styles.switch}
-          />
-          <Text style={styles.marksLabel}>Destacar prazos e datas</Text>
-          {marks && (
-            <View style={styles.legend} aria-hidden>
-              {found.deadline && <Legend kind="deadline">Prazos</Legend>}
-              {found.date && <Legend kind="date">Datas</Legend>}
+      <View style={styles.about}>
+        <PublicationFacts publication={p} />
+        {(found.deadline || found.date) && (
+          <>
+            <Divider />
+            <View style={styles.marks}>
+              <View style={styles.marksText}>
+                <Text>Destacar prazos e datas</Text>
+                {marks && (
+                  <View style={styles.legend} aria-hidden>
+                    {found.deadline && <Legend kind="deadline">Prazos</Legend>}
+                    {found.date && <Legend kind="date">Datas</Legend>}
+                  </View>
+                )}
+              </View>
+              <Switch
+                accessibilityLabel="Destacar prazos e datas"
+                value={marks}
+                onValueChange={(value) => {
+                  haptics.selection();
+                  onMarks(value);
+                }}
+                trackColor={{ true: colors.primary, false: colors.neutralPressed }}
+                ios_backgroundColor={colors.neutralPressed}
+              />
             </View>
-          )}
-        </View>
-      )}
-      {onSkip && (
-        <Button
-          title="Ir para o processo e as atividades"
-          icon="arrow-down"
-          variant="link"
-          size="sm"
-          onPress={onSkip}
-          style={styles.skip}
-        />
-      )}
-      {!text && <Text tone="muted">Conteúdo da publicação não informado.</Text>}
+            <Divider />
+          </>
+        )}
+        {onSkip && (
+          <Button
+            title="Ir para o processo e as atividades"
+            icon="arrow-down"
+            variant="neutral"
+            size="sm"
+            onPress={onSkip}
+            style={styles.skip}
+          />
+        )}
+        {!text && <Text tone="muted">Conteúdo da publicação não informado.</Text>}
+      </View>
     </Card>
   );
 }
@@ -114,7 +122,7 @@ function PublicationFacts({ publication: p }: { publication: PublicationDetail }
           style={styles.number}
         >
           <Text>{number}</Text>
-          <Icon name="copy" size={14} color={colors.muted} />
+          <Icon name="copy" size="small" />
         </Pressable>
       ),
     },
@@ -140,16 +148,17 @@ function PublicationFacts({ publication: p }: { publication: PublicationDetail }
           {`${dateLabel} ${publicationDate(p)}`}
         </Text>
         <GlassPressable
-          height={32}
+          height={size.small}
           accessibilityRole="button"
           accessibilityLabel="Detalhes da publicação"
           accessibilityState={{ expanded: open }}
-          hitSlop={6}
           onPress={() => setOpen(!open)}
           contentStyle={styles.details}
         >
-          <Text tone="primary">Detalhes</Text>
-          <Chevron open={open} color={colors.primary} />
+          <Text variant="medium" style={styles.detailsText}>
+            Detalhes
+          </Text>
+          <Chevron open={open} />
         </GlassPressable>
       </View>
       {open && <Details items={items} />}
@@ -185,75 +194,67 @@ export function ReadingText({ block, first }: { block: TextBlock; first: boolean
   );
 }
 
-/** Meio do cartão: uma linha do texto entre as bordas dele. */
+/** Meio do bloco: uma linha do texto, com o branco dele atrás. */
 export const TextCardLine = (props: { block: TextBlock; first: boolean }) => (
-  <View style={styles.line}>
+  <View style={[styles.line, { backgroundColor: useFill() }]}>
     <ReadingText {...props} />
   </View>
 );
 
-export const TextCardBottom = () => <View style={styles.bottom} />;
+/** Fim do bloco, com os cantos de baixo. */
+export const TextCardBottom = () => <View style={[styles.bottom, { backgroundColor: useFill() }]} />;
 
 const DEADLINE = activityColors.DEADLINE;
 const DATE = activityColors.TASK;
 
+/** O bloco do texto vem em pedaços, e uma sombra em cada um marcaria as emendas: o que o separa da página é uma linha fina. */
+const sides = { borderLeftWidth: hairline, borderRightWidth: hairline, borderColor: colors.border } as const;
+
 const styles = StyleSheet.create({
   top: {
-    borderBottomWidth: 0,
+    ...sides,
+    borderTopWidth: hairline,
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
     paddingBottom: space.md,
+    boxShadow: [],
   },
+  about: { gap: space.md },
   facts: { gap: space.lg },
-  factsLine: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  factsLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   factsDate: { flex: 1 },
   details: { flexDirection: 'row', gap: space.xs, paddingHorizontal: space.md },
+  detailsText: { color: colors.action },
   number: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  marks: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: space.sm,
-    rowGap: space.xs,
-    marginTop: space.lg,
-    paddingTop: space.md,
-    borderTopWidth: hairline,
-    borderTopColor: colors.border,
-  },
-  switch: { transform: [{ scale: 0.8 }], marginLeft: -space.xs },
-  marksLabel: { flexGrow: 1, minHeight: size.touch / 2, textAlignVertical: 'center' },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  marksText: { flex: 1, gap: space.xs },
   legend: { flexDirection: 'row', gap: space.md },
-  skip: { alignSelf: 'flex-start', marginTop: space.sm },
+  skip: { alignSelf: 'flex-start' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   deadlineSwatch: {
-    backgroundColor: alpha(DEADLINE, 0.14),
+    backgroundColor: wash(DEADLINE),
     borderBottomWidth: 1.5,
     borderBottomColor: DEADLINE,
   },
-  dateSwatch: { backgroundColor: alpha(DATE, 0.14) },
-  line: {
-    paddingHorizontal: space.xl,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border,
-  },
+  dateSwatch: { backgroundColor: wash(DATE) },
+  line: { ...sides, paddingHorizontal: space.lg },
   newLine: { marginTop: space.xs },
   newParagraph: { marginTop: space.lg },
   deadline: {
-    backgroundColor: alpha(DEADLINE, 0.14),
+    backgroundColor: wash(DEADLINE),
     textDecorationLine: 'underline',
     textDecorationColor: DEADLINE,
   },
-  date: { backgroundColor: alpha(DATE, 0.14) },
+  date: { backgroundColor: wash(DATE) },
   match: { backgroundColor: colors.neutral },
   bottom: {
-    height: space.xl,
-    borderWidth: 1,
-    borderTopWidth: 0,
-    borderColor: colors.border,
+    ...sides,
+    borderBottomWidth: hairline,
+    height: space.lg,
     borderBottomLeftRadius: radius.card,
     borderBottomRightRadius: radius.card,
+    borderCurve: 'continuous',
   },
 });
 

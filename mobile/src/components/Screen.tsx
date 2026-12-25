@@ -13,21 +13,19 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { alpha, colors, hairline, size, space } from '@/theme';
+import { alpha, colors, column, gradient, size, space, useLayout, useWindowControls } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
-import { Button } from './Button';
+import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
 import { KeyboardScroll } from './KeyboardScroll';
 import { SkeletonRows } from './Loading';
-import { MenuIcon } from './MenuIcon';
-import { PressScale } from './PressScale';
+import { LastRow } from './Row';
 import { useSideDrawer } from './SideDrawer';
 import { ErrorState } from './States';
+import { Block, blockShape, InBlock, Page, useBackdrop, useBlockLift, useFill, useGrouped } from './Surface';
 import { Text } from './Text';
 
-/**
- * Cabeçalho das telas de abertura das abas: o botão do menu lateral, o título como no web e as ações, em botões de vidro.
- */
+/** Cabeçalho das telas de abertura das abas: o botão do menu lateral, o título e as ações, em botões de vidro. */
 export function TabHeader({
   title,
   subtitle,
@@ -41,19 +39,17 @@ export function TabHeader({
 }) {
   const insets = useSafeAreaInsets();
   const drawer = useSideDrawer();
+  const backdrop = useBackdrop();
+  const controls = useWindowControls();
+  const { docked } = useLayout();
   return (
-    <View style={[styles.header, { paddingTop: insets.top + space.xs }]}>
-      <View style={styles.headerRow}>
+    <View style={[styles.header, { paddingTop: insets.top + space.xs, backgroundColor: backdrop }]}>
+      {/* Antes dos botões, para não apagar a sombra do vidro deles. */}
+      <Fade edge="bottom" height={space.md} />
+      <View style={[styles.headerRow, !docked && !!controls && { paddingLeft: controls }]}>
         {drawer && !leading && (
           <Glass interactive style={styles.headerMenu}>
-            <PressScale
-              accessibilityRole="button"
-              accessibilityLabel="Abrir o menu"
-              onPress={drawer.open}
-              style={styles.headerMenuButton}
-            >
-              <MenuIcon />
-            </PressScale>
+            <IconButton icon="menu" label="Abrir o menu" onPress={drawer.open} />
           </Glass>
         )}
         {leading}
@@ -64,7 +60,6 @@ export function TabHeader({
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
-            style={styles.headerTitle}
           >
             {title}
           </Text>
@@ -80,8 +75,25 @@ export function TabHeader({
           </Glass>
         )}
       </View>
-      <View pointerEvents="none" style={styles.headerFade} />
     </View>
+  );
+}
+
+/**
+ * O que rola some aos poucos ao chegar numa barra fixa, na cor da tela, como nas barras do iOS. `edge` é o lado da barra em
+ * que o esmaecido começa. Em pontos: em porcentagem, o iPhone conta a partir de dentro dos respiros, e ele sairia do lugar.
+ */
+export function Fade({ edge, height }: { edge: 'top' | 'bottom'; height: number }) {
+  const backdrop = useBackdrop();
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.fade,
+        { height, [edge]: -height },
+        gradient(edge === 'bottom' ? 'to bottom' : 'to top', backdrop, alpha(backdrop, 0)),
+      ]}
+    />
   );
 }
 
@@ -89,14 +101,16 @@ export function TabHeader({
 export function StatusBarCover() {
   const { top } = useSafeAreaInsets();
   return (
-    <View pointerEvents="none" style={[styles.cover, { height: top }]}>
-      <View style={styles.headerFade} />
+    <View pointerEvents="none" style={[styles.cover, { height: top, backgroundColor: useBackdrop() }]}>
+      <Fade edge="bottom" height={space.md} />
     </View>
   );
 }
 
 export interface ScrollScreenProps {
   children: ReactNode;
+  /** Tela em blocos, que uma sombra leve destaca do fundo branco. Dentro de uma `Page`, vale o fundo dela. */
+  grouped?: boolean;
   /** Recarrega os dados ao puxar a tela. */
   onRefresh?: () => Promise<unknown>;
   /** Barra fixa no fim da tela, acima do teclado e da área segura. */
@@ -112,7 +126,18 @@ export interface ScrollScreenProps {
  * Tela que rola, com puxar para atualizar, teclado e largura de leitura no iPad. Num formulário sem `footer`, o botão
  * principal vai dentro de `MainAction`, para o teclado não o cobrir.
  */
-export function ScrollScreen({
+export function ScrollScreen({ grouped, ...props }: ScrollScreenProps) {
+  const inside = useGrouped();
+  if (grouped && !inside)
+    return (
+      <Page grouped>
+        <ScrollArea {...props} />
+      </Page>
+    );
+  return <ScrollArea {...props} />;
+}
+
+function ScrollArea({
   children,
   onRefresh,
   footer,
@@ -120,11 +145,11 @@ export function ScrollScreen({
   gap = space.lg,
   contentStyle,
   testID,
-}: ScrollScreenProps) {
+}: Omit<ScrollScreenProps, 'grouped'>) {
   const bottom = useBottomSpace();
   const refresh = useRefresh(onRefresh ?? (async () => undefined));
   return (
-    <View style={styles.screen}>
+    <View style={[styles.fill, { backgroundColor: useBackdrop() }]}>
       <KeyboardScroll
         testID={testID}
         style={styles.fill}
@@ -146,7 +171,7 @@ export function ScrollScreen({
 }
 
 /** Altura da barra de ações sem a área segura, para o campo em uso não ficar escondido atrás dela. */
-export const FOOTER_HEIGHT = 48 + space.md * 2;
+export const FOOTER_HEIGHT = size.large + space.md * 2;
 
 /** Barra de ações no fim da tela. Sobe com o teclado, sem levar o respiro da área segura. */
 export function Footer({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -154,11 +179,42 @@ export function Footer({ children, style }: { children: ReactNode; style?: Style
   const bottom = Math.max(insets.bottom, space.md);
   return (
     <KeyboardStickyView offset={{ closed: 0, opened: bottom - space.md }}>
-      <View style={[styles.footerBar, { paddingBottom: bottom }]}>
-        <View pointerEvents="none" style={styles.footerFade} />
+      <View style={[styles.footerBar, { paddingBottom: bottom, backgroundColor: useBackdrop() }]}>
+        <Fade edge="top" height={space.lg} />
         <View style={[styles.footer, style]}>{children}</View>
       </View>
     </KeyboardStickyView>
+  );
+}
+
+/** Linha de uma lista. Numa tela em blocos, cada linha é um bloco; nas outras, vai de ponta a ponta. */
+function Cell({ last, children }: { last: boolean; children: ReactNode }) {
+  const grouped = useGrouped();
+  const lift = useBlockLift();
+  const row = (
+    <LastRow value={last || grouped}>
+      <DrawnGlass>{children}</DrawnGlass>
+    </LastRow>
+  );
+  const backgroundColor = useFill();
+  if (!grouped) return row;
+  return (
+    <View style={[styles.cell, lift, { backgroundColor }]}>
+      <InBlock>{row}</InBlock>
+    </View>
+  );
+}
+
+/** O esqueleto das linhas, no bloco em que elas vão aparecer. */
+function ListSkeleton({ skeleton }: { skeleton?: ReactElement }) {
+  const grouped = useGrouped();
+  if (skeleton) return skeleton;
+  return grouped ? (
+    <Block style={styles.blockInset}>
+      <SkeletonRows />
+    </Block>
+  ) : (
+    <SkeletonRows />
   );
 }
 
@@ -182,14 +238,18 @@ export function PagedList<T extends { id: string }>({
   contentStyle,
   testID,
   onRefresh,
+  blocks,
   ...props
 }: ListBase & {
   list: Pick<CursorList<T>, 'items' | 'query' | 'loadMore'>;
+  /** Cada item já é um bloco: eles ficam soltos, e não num bloco só. */
+  blocks?: boolean;
   renderItem: (item: T, index: number) => ReactElement;
   /** No lugar de recarregar só a lista, quando o cabeçalho também mostra dados (totais, contagens). */
   onRefresh?: () => Promise<unknown>;
 } & Pick<FlatListProps<T>, 'extraData' | 'ItemSeparatorComponent' | 'onScrollToIndexFailed'>) {
   const bottom = useBottomSpace();
+  const grouped = useGrouped();
   const { items, query, loadMore } = list;
   const refresh = useRefresh(onRefresh ?? (() => query.refetch()));
   const waiting = query.data === undefined;
@@ -199,9 +259,21 @@ export function PagedList<T extends { id: string }>({
       testID={testID}
       data={waiting ? [] : items}
       keyExtractor={(item) => item.id}
-      renderItem={({ item, index }) => <DrawnGlass>{renderItem(item, index)}</DrawnGlass>}
+      renderItem={({ item, index }) =>
+        blocks ? (
+          <DrawnGlass>{renderItem(item, index)}</DrawnGlass>
+        ) : (
+          <Cell last={index === items.length - 1}>{renderItem(item, index)}</Cell>
+        )
+      }
       style={styles.fill}
-      contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl }, contentStyle]}
+      contentContainerStyle={[
+        styles.list,
+        { paddingBottom: bottom + space.xxl },
+        // Sem nada em cima, o bloco da lista encostaria nas abas.
+        grouped && !header && styles.first,
+        contentStyle,
+      ]}
       scrollIndicatorInsets={{ bottom }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -209,12 +281,13 @@ export function PagedList<T extends { id: string }>({
       onEndReached={loadMore}
       onEndReachedThreshold={0.6}
       ListHeaderComponent={header}
+      ListHeaderComponentStyle={styles.above}
       ListEmptyComponent={
         waiting ? (
           query.error ? (
             <ErrorState error={query.error} onRetry={() => void query.refetch()} />
           ) : (
-            (skeleton ?? <SkeletonRows />)
+            <ListSkeleton skeleton={skeleton} />
           )
         ) : (
           empty
@@ -285,16 +358,18 @@ export function GroupedList<T extends { id: string }>({
       testID={testID}
       sections={sections}
       keyExtractor={(item) => item.id}
-      renderItem={({ item, section }) => (
-        <DrawnGlass>{renderItem(item, section as ListSection<T>)}</DrawnGlass>
+      renderItem={({ item, index, section }) => (
+        <Cell last={index === section.data.length - 1}>{renderItem(item, section as ListSection<T>)}</Cell>
       )}
-      renderSectionHeader={({ section }) =>
-        renderHeader ? (
-          renderHeader(section as ListSection<T>)
-        ) : (
-          <GroupTitle title={section.title} count={section.data.length} />
-        )
-      }
+      renderSectionHeader={({ section }) => (
+        <DrawnGlass>
+          {renderHeader ? (
+            renderHeader(section as ListSection<T>)
+          ) : (
+            <GroupTitle title={section.title} count={section.data.length} />
+          )}
+        </DrawnGlass>
+      )}
       stickySectionHeadersEnabled
       style={styles.fill}
       contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl }, contentStyle]}
@@ -303,11 +378,12 @@ export function GroupedList<T extends { id: string }>({
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
       ListHeaderComponent={header}
+      ListHeaderComponentStyle={styles.above}
       ListEmptyComponent={
         error ? (
           <ErrorState error={error} onRetry={refresh.onRefresh} />
         ) : loading ? (
-          (skeleton ?? <SkeletonRows />)
+          <ListSkeleton skeleton={skeleton} />
         ) : (
           empty
         )
@@ -327,7 +403,7 @@ export function GroupedList<T extends { id: string }>({
 /** Título de grupo numa lista. */
 export function GroupTitle({ title, count, tone }: { title: string; count?: number; tone?: 'danger' }) {
   return (
-    <View style={styles.group}>
+    <View style={[styles.group, useGrouped() && styles.groupOverBlock, { backgroundColor: useBackdrop() }]}>
       <Text variant="strong" tone={tone ?? 'default'} accessibilityRole="header">
         {count === undefined ? title : `${title} (${count.toLocaleString('pt-BR')})`}
       </Text>
@@ -342,20 +418,13 @@ export function ListHeader({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  screen: { flex: 1, backgroundColor: colors.background },
-  // Sem linha embaixo: o conteúdo some aos poucos por trás do cabeçalho, como nas barras do iOS.
-  header: { zIndex: 1, backgroundColor: colors.background },
-  cover: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.background },
-  // Em pontos: em porcentagem, o iPhone conta a partir de dentro dos respiros, e o esmaecido sairia do lugar.
-  headerFade: {
-    position: 'absolute',
-    bottom: -space.md,
-    left: 0,
-    right: 0,
-    height: space.md,
-    backgroundImage: `linear-gradient(${colors.background}, ${alpha(colors.background, 0)})`,
-  },
+  // À frente das linhas e dos títulos fixos (que ficam em 10): eles cortariam a sombra do vidro da pesquisa num degrau.
+  above: { zIndex: 11 },
+  header: { zIndex: 1 },
+  cover: { position: 'absolute', top: 0, left: 0, right: 0 },
+  fade: { position: 'absolute', left: 0, right: 0 },
   headerRow: {
+    ...column,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
@@ -363,28 +432,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   headerTitles: { flex: 1, minWidth: 0 },
-  // Divide a linha com os botões: um pouco menor que o título das telas do web.
-  headerTitle: { fontSize: 21, lineHeight: 28 },
   headerMenu: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
-  headerMenuButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: size.touch,
-    paddingHorizontal: 3,
     borderRadius: size.touch / 2,
   },
-  content: { flexGrow: 1, width: '100%', maxWidth: size.content, alignSelf: 'center' },
-  list: { flexGrow: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  footerBar: { paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.background },
-  footerFade: {
-    position: 'absolute',
-    top: -space.lg,
-    left: 0,
-    right: 0,
-    height: space.lg,
-    backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${colors.background})`,
+  content: { ...column, flexGrow: 1 },
+  first: { paddingTop: space.md },
+  list: { ...column, flexGrow: 1 },
+  cell: {
+    ...blockShape,
+    marginHorizontal: space.lg,
+    marginBottom: space.md,
   },
+  blockInset: { marginHorizontal: space.lg },
+  footerBar: { paddingHorizontal: space.lg, paddingTop: space.md },
   // No iPad, os botões acompanham a largura do conteúdo.
   footer: {
     flexDirection: 'row',
@@ -394,13 +458,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   more: { paddingVertical: space.xl, alignItems: 'center', gap: space.md },
-  group: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
-  },
+  group: { paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
+  // Alinhado com o texto das linhas do bloco.
+  groupOverBlock: { paddingHorizontal: space.lg * 2 },
   listHeader: { gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
 });

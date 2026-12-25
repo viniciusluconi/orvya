@@ -14,7 +14,6 @@ import { date, money } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { space } from '@/theme';
 import { ExpenseRow, feeHref, HonoraryRow } from './FeeRow';
-import { advanceTotals } from './FeesTab';
 import { MoneyRow } from './MoneyRow';
 import { useBillingSummary, useContactFees, useFees } from './queries';
 import { statusOf } from './rules';
@@ -41,8 +40,8 @@ function AddFee({ kind, contact }: { kind: FeeKind; contact: RecordRef }) {
       title={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'}
       icon="plus"
       variant="neutral"
-      onPress={add.open}
       style={styles.add}
+      {...add.button}
     />
   );
 }
@@ -95,6 +94,16 @@ function ContactExpenses({ contact }: { contact: RecordRef }) {
   useRefetchOnFocus(summary);
   useRefetchOnFocus(list.query);
   const ofType = (type: ExpenseType) => list.items.filter((item) => item.kind === type);
+  const advances = summary.data?.advances;
+  const totals: Total[] = [
+    { label: 'Total adiantado', value: advances?.advanced },
+    { label: 'Total utilizado', value: advances?.used },
+    {
+      label: 'Saldo',
+      value: advances?.balance,
+      tone: Number(advances?.balance ?? 0) < 0 ? 'danger' : 'success',
+    },
+  ];
   // Como no web, começa pelos adiantamentos; sem nenhum, abre logo no que o contato tem.
   const type = chosen ?? (list.items.length && !ofType('ADVANCE').length ? 'CLIENT_EXPENSE' : 'ADVANCE');
   return (
@@ -103,7 +112,7 @@ function ContactExpenses({ contact }: { contact: RecordRef }) {
       onRefresh={() => Promise.all([summary.refetch(), list.query.refetch()])}
       header={
         <ListHeader>
-          <Totals items={advanceTotals(summary.data)} loading={summary.isPending} />
+          <Totals items={totals} loading={summary.isPending} />
           <AddFee kind="expenses" contact={contact} />
           <Segmented
             accessibilityLabel="Adiantamentos ou despesas"
@@ -157,7 +166,6 @@ export function MatterFeesSection({
   return (
     <Card
       flush
-      compact
       title="Lançamentos do escritório"
       style={styles.section}
       action={
@@ -165,7 +173,8 @@ export function MatterFeesSection({
           <IconButton
             icon="plus"
             label={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'}
-            onPress={add.open}
+            small
+            {...add.button}
           />
         ) : undefined
       }
@@ -208,7 +217,7 @@ function MatterFees({ matterId, kind }: { matterId: string; kind: FeeKind }) {
       {query.hasNextPage && (
         <Button
           title={query.isFetchNextPageError ? 'Tentar novamente' : 'Carregar mais'}
-          variant="link"
+          variant="neutral"
           loading={query.isFetchingNextPage}
           onPress={query.isFetchNextPageError ? () => void query.fetchNextPage() : loadMore}
           style={styles.more}

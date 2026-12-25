@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
+import { StyleSheet } from 'react-native';
 import { lastBody, LiveAnswer, messageBox, openAssistant, press, SEND, type } from '../dados/assistente';
-import { chooseFromMenus } from '../dados/processos';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { act, fireEvent, screen, server, waitFor } from '../telas';
 import type { Mention } from '@/features/assistente/types';
 import { pickDocuments, pickPhotos } from '@/lib/files';
@@ -71,7 +72,8 @@ describe('caixa de mensagem', () => {
   test('a folha de habilidades não mostra nomes de serviços de fora', async () => {
     await openAssistant();
     await screen.findByText('Minha semana');
-    await press('Habilidades');
+    chooseFromMenus('Habilidades');
+    await press('Adicionar à mensagem');
     expect(
       await screen.findByText(
         'Envelope na assinatura digital com um documento do Orvya, um anexo ou a peça gerada aqui.',
@@ -82,14 +84,15 @@ describe('caixa de mensagem', () => {
   });
 
   test('a análise profunda vale para a próxima pergunta e pode ser desligada', async () => {
-    chooseFromMenus('Análise profunda', 'Desligar a análise profunda', 'Análise profunda');
+    chooseFromMenus('Análise profunda', 'Análise profunda', 'Análise profunda');
     await openAssistant('/assistente/nova', { [SEND]: () => new LiveAnswer().stream });
     await screen.findByText('Minha semana');
-    await press('Mais opções');
+    await press('Adicionar à mensagem');
     expect(await screen.findByLabelText('Desligar a análise profunda')).toBeTruthy();
-    await press('Mais opções');
+    await press('Adicionar à mensagem');
+    expect(openedMenus.map(({ selected }) => selected)).toEqual([undefined, 'Análise profunda']);
     expect(screen.queryByLabelText('Desligar a análise profunda')).toBeNull();
-    await press('Mais opções');
+    await press('Adicionar à mensagem');
     await type('Analise o caso');
     await press('Enviar');
     await waitFor(() => expect(lastBody()).toMatchObject({ deep: true }));
@@ -97,7 +100,7 @@ describe('caixa de mensagem', () => {
   });
 
   test('anexa foto reduzida e arquivo, recusa o que não serve e manda o conteúdo', async () => {
-    const menus = chooseFromMenus('Escolher da galeria', 'Escolher arquivo', 'Escolher arquivo');
+    chooseFromMenus('Fotos', 'Arquivos', 'Arquivos');
     const photo = { uri: 'file:///foto.jpg', name: 'foto.jpg', mime: 'image/jpeg', size: 6_000_000 };
     const pdf = { uri: 'file:///a.pdf', name: 'a.pdf', mime: 'application/pdf', size: 90_000 };
     jest.mocked(pickPhotos).mockResolvedValueOnce([photo]);
@@ -107,22 +110,23 @@ describe('caixa de mensagem', () => {
       .mockResolvedValueOnce([pdf]);
     await openAssistant('/assistente/nova', { [SEND]: () => new LiveAnswer().stream });
     await screen.findByText('Minha semana');
-    await press('Mais opções');
+    await press('Adicionar à mensagem');
     expect(await screen.findByLabelText('Tirar foto.jpg')).toBeTruthy();
-    expect(menus[0]).toEqual([
-      'Tirar foto',
-      'Escolher da galeria',
-      'Escolher arquivo',
-      'Escolher processo ou cliente',
+    expect(openedMenus[0].options).toEqual([
+      'Câmera',
+      'Fotos',
+      'Arquivos',
+      'Processo ou cliente',
+      'Habilidades',
       'Análise profunda',
     ]);
-    await press('Mais opções');
+    await press('Adicionar à mensagem');
     expect(
       await screen.findByText(
         '«planilha.xlsx»: o Assistente lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.',
       ),
     ).toBeTruthy();
-    await press('Mais opções');
+    await press('Adicionar à mensagem');
     await screen.findByLabelText('Tirar a.pdf');
     await press('Tirar foto.jpg');
     expect(screen.queryByLabelText('Tirar foto.jpg')).toBeNull();
@@ -134,6 +138,29 @@ describe('caixa de mensagem', () => {
       }),
     );
     expect(await screen.findByLabelText(/^Arquivo anexado: a\.pdf, PDF/)).toBeTruthy();
+  });
+
+  test('começa com uma linha, entre os botões, e ganha a largura toda quando o texto passa dela', async () => {
+    await openAssistant();
+    await screen.findByText('Minha semana');
+    const margin = () => StyleSheet.flatten(messageBox().props.style).marginHorizontal ?? 0;
+    const measure = (height: number) =>
+      fireEvent(messageBox(), 'contentSizeChange', {
+        nativeEvent: { contentSize: { width: 240, height } },
+      });
+    expect(messageBox().props.placeholder).toBe('Pergunte ao Assistente');
+    expect(margin()).toBeGreaterThan(40);
+    await type('Quais prazos vencem');
+    await measure(36);
+    expect(margin()).toBeGreaterThan(40);
+    await type('Quais prazos vencem esta semana nos processos do Carlos?');
+    await measure(58);
+    expect(margin()).toBe(0);
+    // Na largura toda o texto volta a caber numa linha, e a caixa não encolhe embaixo do dedo.
+    await measure(36);
+    expect(margin()).toBe(0);
+    await type('');
+    expect(margin()).toBeGreaterThan(40);
   });
 
   test('o que foi escrito volta quando a pessoa reabre a conversa nova', async () => {

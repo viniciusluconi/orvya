@@ -3,10 +3,10 @@ const expo = require('eslint-config-expo/flat');
 
 module.exports = defineConfig([
   expo,
-  { ignores: ['ios/*', 'android/*', 'dist/*', 'build/*', '.expo/*', 'expo-env.d.ts'] },
+  { ignores: ['ios/*', 'android/*', 'modules/*/android/*', 'dist/*', 'build/*', '.expo/*', 'expo-env.d.ts'] },
   {
-    files: ['scripts/**', 'simulador/**', '*.config.js'],
-    languageOptions: { globals: { Buffer: 'readonly', process: 'readonly' } },
+    files: ['scripts/**', 'simulador/**', '*.config.js', 'test/android/resolver.js'],
+    languageOptions: { globals: { __dirname: 'readonly', Buffer: 'readonly', process: 'readonly' } },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -18,6 +18,10 @@ module.exports = defineConfig([
         {
           selector: 'Literal[value=/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]',
           message: 'Use as cores de @/theme (packages/tokens).',
+        },
+        {
+          selector: 'Property[key.name=/^(?:fontSize|lineHeight|fontWeight)$/] > Literal',
+          message: 'Use um papel de texto de @/theme: `variant` do Text ou `typography`.',
         },
         {
           selector:

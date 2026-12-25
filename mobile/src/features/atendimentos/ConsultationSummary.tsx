@@ -3,12 +3,13 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { Button, ButtonRow } from '@/components/Button';
+import { DetailsCard } from '@/components/Card';
 import { Text } from '@/components/Text';
 import type { Follow } from '@/features/comentarios/useFollow';
 import { TagChips } from '@/features/etiquetas/Tags';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { colors, hairline, space } from '@/theme';
+import { space } from '@/theme';
 import { WAITING_ON_LABEL, type ConsultationDetail } from './types';
 import type { ConsultationCommands } from './useConsultationCommands';
 
@@ -36,7 +37,7 @@ export function ConsultationSummary({
   );
   return (
     <View style={styles.summary}>
-      <Text variant="record" accessibilityRole="header" selectable>
+      <Text variant="title" accessibilityRole="header" selectable>
         {consultation.subject}
       </Text>
       <View style={styles.line}>
@@ -53,28 +54,37 @@ export function ConsultationSummary({
           </Text>
         )}
       </View>
-      <View>
-        <Fact label={clients.length > 1 ? 'Clientes' : 'Cliente'}>
-          {clients.map(({ id, name }) =>
-            // O contato que não existe mais vem sem nome, e não há o que abrir.
-            name === '—' ? (
-              <Text key={id}>{name}</Text>
-            ) : (
-              <FactLink key={id} href={`/contatos/${id}` as Href}>
-                {name}
-              </FactLink>
+      <DetailsCard
+        items={[
+          {
+            label: clients.length > 1 ? 'Clientes' : 'Cliente',
+            value: (
+              <Values>
+                {clients.map(({ id, name }) =>
+                  // O contato que não existe mais vem sem nome, e não há o que abrir.
+                  name === '—' ? (
+                    <Text key={id}>{name}</Text>
+                  ) : (
+                    <ValueLink key={id} href={`/contatos/${id}` as Href}>
+                      {name}
+                    </ValueLink>
+                  ),
+                )}
+              </Values>
             ),
-          )}
-        </Fact>
-        {matter && (
-          <Fact label="Processo">
-            <FactLink href={`/processos/${matter.id}` as Href}>{matter.title}</FactLink>
-          </Fact>
-        )}
-        <Fact label="Responsável">
-          <Text>{consultation.responsibleName ?? '—'}</Text>
-        </Fact>
-      </View>
+          },
+          {
+            label: 'Processo',
+            value: matter && (
+              <Values>
+                <ValueLink href={`/processos/${matter.id}` as Href}>{matter.title}</ValueLink>
+              </Values>
+            ),
+            hidden: !matter,
+          },
+          { label: 'Responsável', value: consultation.responsibleName },
+        ]}
+      />
       {canChooseWaiting && (
         <View style={styles.line}>
           <Button
@@ -85,9 +95,9 @@ export function ConsultationSummary({
             icon="user-clock"
             variant="neutral"
             size="sm"
-            menu
+            arrow
             disabled={commands.busy}
-            onPress={() => commands.chooseWaiting(consultation)}
+            menu={commands.waitingMenu(consultation)}
           />
           {since}
         </View>
@@ -121,37 +131,28 @@ export function ConsultationSummary({
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={styles.fact}>
-      <Text tone="muted">{`${label}:`}</Text>
-      <View style={styles.values}>{children}</View>
-    </View>
-  );
-}
+/** Coluna da direita de uma linha de dados. */
+const Values = ({ children }: { children: ReactNode }) => <View style={styles.values}>{children}</View>;
 
-function FactLink({ href, children }: { href: Href; children: string }) {
+function ValueLink({ href, children }: { href: Href; children: string }) {
   return (
     <Pressable
       accessibilityRole="link"
-      hitSlop={{ top: 6, bottom: 6, right: 12 }}
+      hitSlop={{ top: 6, bottom: 6, left: 12 }}
       onPress={() => router.push(href)}
       style={({ pressed }) => pressed && styles.pressed}
     >
-      <Text tone="primary">{children}</Text>
+      <Text tone="primary" align="right">
+        {children}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: {
-    gap: space.md,
-    padding: space.lg,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-  },
+  summary: { gap: space.md, padding: space.lg },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
-  fact: { flexDirection: 'row', gap: space.xs + 2, paddingVertical: space.xs },
-  values: { flex: 1, gap: space.sm },
+  // Cada linha de dados já traz o próprio respiro.
+  values: { flex: 1, alignItems: 'flex-end', gap: space.sm },
   pressed: { opacity: 0.6 },
 });

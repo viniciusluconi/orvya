@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { MenuGroup, MenuRow, SwitchRow } from '@/components/Row';
-import { biometricLabel, biometricLock, confirmIdentity } from '@/lib/biometrics';
+import { ANY_BIOMETRICS, biometricLabel, biometricLock, confirmIdentity } from '@/lib/biometrics';
 import { haptics } from '@/lib/haptics';
 
 /** Bloqueio do app com o rosto ou a digital, só neste aparelho, e a lista de acessos da conta. */
@@ -16,7 +16,7 @@ export function SecurityGroup() {
     staleTime: 0,
   });
   // Ligado e, depois, sem rosto nem digital no aparelho: a opção continua à vista, para poder ser desligada.
-  const label = available ?? (locked ? 'Face ID' : null);
+  const label = available ?? (locked ? ANY_BIOMETRICS : null);
 
   const change = async (next: boolean) => {
     if (asking) return;
@@ -39,7 +39,7 @@ export function SecurityGroup() {
       {label && (
         <SwitchRow
           label={`Acesso com ${label}`}
-          description={`O app pede o ${label} ao abrir e ao voltar depois de um minuto fora dele. Vale só neste aparelho.`}
+          description={`O app pede ${label === 'biometria' ? 'a' : 'o'} ${label} ao abrir e ao voltar depois de um minuto fora dele. Vale só neste aparelho.`}
           value={locked}
           onChange={(next) => void change(next)}
         />

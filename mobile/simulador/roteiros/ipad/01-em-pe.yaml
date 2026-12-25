@@ -1,0 +1,35 @@
+appId: net.orvya.ios
+name: iPad em pé
+---
+- launchApp
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible: 'Hoje, .*'
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 80-ipad-agenda
+- tapOn: 'Semana'
+- waitForAnimationToEnd
+- takeScreenshot: 81-ipad-semana
+- tapOn: 'Mês'
+- waitForAnimationToEnd
+- takeScreenshot: 82-ipad-mes
+# A folha é um cartão no meio da tela.
+- tapOn: 'Filtrar.*'
+- extendedWaitUntil:
+    visible: 'Tipos de atividade'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 83-ipad-filtros
+- tapOn: 'Aplicar'
+- waitForAnimationToEnd
+- tapOn: 'Adicionar'
+- extendedWaitUntil:
+    visible: 'Tarefa'
+    timeout: 60000
+- tapOn: 'Tarefa'
+- extendedWaitUntil:
+    visible: 'Título da tarefa.*'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 84-ipad-nova-tarefa

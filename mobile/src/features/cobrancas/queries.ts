@@ -15,7 +15,6 @@ import type {
   ChargeAccountInfo,
   ChargeDetail,
   ChargesPage,
-  ChargeSummary,
   ContactCharges,
 } from './types';
 
@@ -36,14 +35,6 @@ const infoQuery = (accountId: string) => ({
 /** O que a conta oferece e os padrões dela. */
 export const useChargeAccountInfo = (accountId: string | undefined) =>
   useQuery({ ...infoQuery(accountId ?? ''), enabled: !!accountId });
-
-export function useChargeSummary(accountId: string, period: ChargePeriod) {
-  const range = periodRange(period, useToday());
-  return useQuery({
-    queryKey: ['financial', 'charges', 'summary', accountId, range],
-    queryFn: ({ signal }) => charges.get<ChargeSummary>('/summary', { accountId, ...range }, signal),
-  });
-}
 
 export interface ChargeFilters {
   q: string;
@@ -85,18 +76,15 @@ export function useCharges(
 }
 
 /**
- * O servidor guarda cada leitura por um minuto. Ao puxar a tela, pede uma leitura nova de cada período à vista antes de
- * buscar de novo; se ela falhar, a busca seguinte mostra o motivo.
+ * O servidor guarda cada leitura por um minuto. Ao puxar a tela, pede uma leitura nova do período à vista antes de buscar de
+ * novo; se ela falhar, a busca seguinte mostra o motivo.
  */
 export async function refreshCharges(
   client: QueryClient,
   accountId: string,
-  ranges: { from?: string; to?: string }[],
+  range: { from?: string; to?: string },
 ) {
-  const distinct = new Map(ranges.map((range) => [JSON.stringify(range), range]));
-  await Promise.allSettled(
-    [...distinct.values()].map((range) => charges.get('/summary', { accountId, ...range, fresh: true })),
-  );
+  await charges.get('/summary', { accountId, ...range, fresh: true }).catch(() => undefined);
   await client.refetchQueries({ queryKey: ['financial', 'charges'], type: 'active' });
 }
 

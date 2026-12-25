@@ -26,7 +26,7 @@ export function LabeledRow({
   const { fontScale } = useWindowDimensions();
   return (
     <View style={styles.row}>
-      <Text variant="small" tone="muted" style={[styles.label, { width: width * Math.min(fontScale, 1.4) }]}>
+      <Text variant="small" tone="muted" style={{ width: width * Math.min(fontScale, 1.4) }}>
         {label}
       </Text>
       <View style={styles.value}>{children}</View>
@@ -36,6 +36,5 @@ export function LabeledRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.sm + 2 },
-  label: { lineHeight: 18 },
   value: { flex: 1 },
 });

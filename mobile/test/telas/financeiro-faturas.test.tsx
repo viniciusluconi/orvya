@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
-import { answerAlert, answerMenu, bill, CHARGE, day, freezeToday, LISTS } from '../dados/financeiro';
+import { chooseFromMenus, openedMenus } from '../menu';
+import { answerAlert, bill, CHARGE, day, freezeToday, LISTS } from '../dados/financeiro';
 import { BillScreen } from '@/features/financeiro/BillScreen';
 import type { BillDetail } from '@/features/financeiro/bills';
 import { FinancialScreen } from '@/features/financeiro/FinancialScreen';
@@ -70,8 +71,8 @@ describe('faturas emitidas', () => {
     await open();
     await screen.findByText('Marina Duarte');
     const search = async (term: string) => {
-      await fireEvent.changeText(screen.getByLabelText('Buscar faturas'), term);
-      await fireEvent(screen.getByLabelText('Buscar faturas'), 'submitEditing');
+      await fireEvent.changeText(screen.getByLabelText('Pesquisar faturas'), term);
+      await fireEvent(screen.getByLabelText('Pesquisar faturas'), 'submitEditing');
     };
     await search('RUI');
     await waitFor(() => expect(screen.queryByText('Marina Duarte')).toBeNull());
@@ -124,10 +125,11 @@ describe('fatura', () => {
     server.on({ 'GET /financial/bills/f-1': next });
     return next;
   };
-  const chooseMore = async (label: string) => {
-    const shown = answerMenu(label);
+  /** Abre o "…", escolhe a opção, se houver uma, e devolve as que estavam nele. */
+  const chooseMore = async (...label: string[]) => {
+    chooseFromMenus(...label);
     await fireEvent.press(screen.getByLabelText('Mais ações'));
-    return shown[0];
+    return openedMenus.at(-1)?.options;
   };
 
   test('mostra itens, retenções aplicadas e os números do servidor', async () => {
@@ -182,7 +184,6 @@ describe('fatura', () => {
       'Compartilhar PDF',
       'PDF separado por tipo',
       'Desfazer pagamento',
-      'Cancelar',
     ]);
     expect(await screen.findByText('Pagamento desfeito.')).toBeTruthy();
     expect(asked[0]).toContain('Desfazer pagamento da fatura nº 12?');
@@ -208,7 +209,7 @@ describe('fatura', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Marcar como paga')).toBeNull();
-    expect(await chooseMore('Cancelar')).toEqual(['Compartilhar PDF', 'PDF separado por tipo', 'Cancelar']);
+    expect(await chooseMore()).toEqual(['Compartilhar PDF', 'PDF separado por tipo']);
     expect(screen.getByLabelText('Copiar linha digitável')).toBeTruthy();
   });
 
@@ -226,7 +227,7 @@ describe('fatura', () => {
     await open(bill(), {}, { me: person({ tenant: { readOnly: true } }) });
     expect(await screen.findByText('Abrir PDF')).toBeTruthy();
     expect(screen.queryByText('Marcar como paga')).toBeNull();
-    expect(await chooseMore('Cancelar')).toEqual(['Compartilhar PDF', 'PDF separado por tipo', 'Cancelar']);
+    expect(await chooseMore()).toEqual(['Compartilhar PDF', 'PDF separado por tipo']);
   });
 
   test('recurso que o escritório não tem', async () => {

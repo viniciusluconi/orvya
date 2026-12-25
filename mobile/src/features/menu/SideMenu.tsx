@@ -1,167 +1,224 @@
-import * as Application from 'expo-application';
-import { router, usePathname, type Href } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Link, router, usePathname, type Href } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Counter } from '@/components/Badge';
-import { Icon } from '@/components/Icon';
+import { IconButton } from '@/components/Button';
+import { releaseUnsaved } from '@/components/FormScreen';
+import { Glass } from '@/components/Glass';
+import { Icon, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { PressScale } from '@/components/PressScale';
+import { Fade } from '@/components/Screen';
 import { OptionSheet } from '@/components/Select';
 import { useSideDrawer } from '@/components/SideDrawer';
-import { TabIcon, type TabBarItem } from '@/components/TabBar';
+import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useUnreadCount } from '@/features/notificacoes/useUnreadCount';
 import { useAuth, useMe, usePerms } from '@/lib/auth';
-import { SITE_LINKS } from '@/lib/config';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
-import { useSignOut } from '@/lib/useSignOut';
-import { alpha, colors, hairline, radius, size, space } from '@/theme';
-import { useTabs } from './useTabs';
+import { chooseTab } from '@/lib/navigation';
+import { colors, fonts, radius, size, space, useWindowControls } from '@/theme';
+import { useTabs, type Tab } from './useTabs';
 
 interface Entry {
-  icon: TabBarItem['icon'];
+  icon: IconName;
+  /** No lugar do ícone: a foto da pessoa. */
+  leading?: ReactNode;
   label: string;
   onPress: () => void;
   hidden?: boolean;
   /** Quantidade no selo vermelho, com o que ela conta para o VoiceOver. */
   badge?: { text: string; spoken: string };
-  /** A aba em que a pessoa está. */
+  /** Onde a pessoa está: a aba ou, no menu fixo, a área. */
   current?: boolean;
-  danger?: boolean;
 }
 
+/** Abas que ficam só na barra de baixo. No menu fixo, que toma o lugar dela, aparecem todas. */
+const ONLY_BELOW = new Set(['assistente', 'perfil']);
+/** O que se abre pelo menu: a primeira parte do endereço de cada área. */
+export const MENU_AREAS = [
+  'contatos',
+  'atendimentos',
+  'documentos',
+  'assinaturas',
+  'financeiro',
+  'cobrancas',
+  'configuracoes',
+  'notificacoes',
+  'busca',
+] as const;
+
 /**
- * Menu lateral: as abas da barra de baixo e, depois delas, as outras áreas, na ordem do menu do web e com as mesmas regras
- * de permissão. A pesquisa fica no alto e a pessoa, no fim, como no ChatGPT do iPhone.
+ * Menu lateral: as áreas do escritório numa lista só, com as regras de permissão do web. O rodapé é como o do app do Claude:
+ * ajustes, pesquisa e notificações sempre à mão. Sair da conta fica em Meu perfil.
+ *
+ * No iPad deitado (`docked`), ele fica fixo ao lado da tela e toma o lugar da barra de abas: marca a área aberta, e escolher
+ * outra troca a tela, em vez de empilhar mais uma.
  */
-export function SideMenu() {
+export function SideMenu({ docked }: { docked?: boolean }) {
   const insets = useSafeAreaInsets();
+  const controls = useWindowControls();
   const drawer = useSideDrawer();
   const me = useMe();
   const perms = usePerms();
-  const signOut = useSignOut();
-  const unread = useUnreadCount();
   const pathname = usePathname();
+  const area = useArea();
   const office = useOfficeSwitch();
   const financial = perms.can('financial.access');
+  const bottom = Math.max(insets.bottom - space.xs, space.md);
 
-  /** A tela entra por cima enquanto o menu se recolhe: na volta, a pessoa está de novo na aba. */
-  const go = (href: string) => () => {
-    router.push(href as Href);
+  /** Com o menu fixo, a tela ao lado pode ter algo por salvar: a pergunta de sempre vem antes da troca. */
+  const choose = (open: () => void, href?: string) => async () => {
+    if (docked && (pathname === href || !(await releaseUnsaved()))) return;
+    open();
     drawer?.close();
   };
+  /** A tela entra por cima enquanto o menu se recolhe: na volta, a pessoa está de novo na aba. */
+  const go = (href: string) =>
+    choose(() => {
+      if (docked && router.canDismiss()) router.dismissAll();
+      router.push(href as Href);
+    }, href);
+  const isHere = (name: string) => (docked ? area === name : pathname === `/${name}`);
 
-  const tabs = useTabs().map(({ name, label, icon, badge }): Entry => ({
+  const tabs = useTabs();
+  const entryOf = ({ name, label, icon, badge }: Tab): Entry => ({
     icon,
     label,
-    current: pathname === `/${name}`,
+    current: isHere(name),
     badge: badge ? { text: badge, spoken: `${badge} a tratar` } : undefined,
-    onPress: () => {
+    onPress: choose(() => {
       openHref(`/${name}` as Href);
-      drawer?.close();
-    },
-  }));
+      chooseTab(name);
+    }),
+  });
+  const areaOf = (name: (typeof MENU_AREAS)[number], entry: Omit<Entry, 'onPress' | 'current'>): Entry => ({
+    ...entry,
+    current: isHere(name),
+    onPress: go(`/${name}`),
+  });
   const work: Entry[] = [
-    { icon: 'user', label: 'Contatos', onPress: go('/contatos') },
-    { icon: 'user-sound', label: 'Atendimentos', onPress: go('/atendimentos') },
-    { icon: 'file-alt', label: 'Documentos', onPress: go('/documentos') },
-    {
-      icon: 'signature',
+    areaOf('contatos', { icon: 'user', label: 'Contatos' }),
+    areaOf('atendimentos', { icon: 'user-sound', label: 'Atendimentos' }),
+    areaOf('documentos', { icon: 'file-alt', label: 'Documentos' }),
+    areaOf('assinaturas', {
+      icon: 'odsign',
       label: 'Assinatura digital',
-      onPress: go('/assinaturas'),
       hidden: !perms.feature('odsign'),
-    },
-    {
+    }),
+    areaOf('financeiro', {
       icon: 'dollar-sign',
       label: 'Financeiro',
-      onPress: go('/financeiro'),
       hidden: !financial && !perms.can('honoraries.access'),
-    },
-    { icon: 'hand-holding-usd', label: 'Cobranças', onPress: go('/cobrancas'), hidden: !financial },
-    { icon: 'analytics', label: 'Painéis', onPress: go('/paineis'), hidden: !perms.feature('reports') },
-  ];
-  const account: Entry[] = [
-    {
-      icon: 'bell',
-      label: 'Notificações',
-      onPress: go('/notificacoes'),
-      badge: unread
-        ? { text: unread > 99 ? '99+' : String(unread), spoken: plural(unread, 'não lida', 'não lidas') }
-        : undefined,
-    },
-    {
-      icon: 'cog',
-      label: 'Configurações',
-      onPress: go('/configuracoes'),
-      hidden: !perms.can('admin.access'),
-    },
-    { icon: 'info', label: 'Suporte', onPress: go('/suporte') },
-    {
-      icon: 'book-open',
-      label: 'Central de ajuda',
-      onPress: () => void WebBrowser.openBrowserAsync(SITE_LINKS.help),
-    },
+    }),
+    areaOf('cobrancas', { icon: 'hand-holding-usd', label: 'Cobranças', hidden: !financial }),
     {
       icon: 'briefcase',
       label: 'Trocar de escritório',
       onPress: office.choose,
       hidden: me.memberships.length < 2,
     },
-    { icon: 'sign-out', label: 'Sair', onPress: () => void signOut(), danger: true },
   ];
 
   return (
-    <View style={[styles.menu, { paddingTop: insets.top + space.sm }]}>
-      <View style={styles.brand}>
+    <View style={[styles.fill, { paddingTop: insets.top + space.sm }]}>
+      <View style={[styles.brand, !!controls && { paddingLeft: controls }]}>
         <Logo width={92} />
       </View>
-      <PressScale
-        accessibilityRole="search"
-        accessibilityLabel="Pesquisar no escritório"
-        onPress={go('/busca')}
-        style={styles.search}
-        pressedStyle={{ backgroundColor: colors.neutral }}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.entries, { paddingBottom: bottom + size.touch + space.xxl }]}
       >
-        <Icon name="search" size={18} color={colors.muted} />
-        <Text variant="input" tone="muted" numberOfLines={1} style={styles.fill}>
-          Pesquisar no escritório
-        </Text>
-      </PressScale>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.entries}>
-        <Entries entries={tabs} />
-        <View style={styles.divider} />
-        <Entries entries={work} />
-        <View style={styles.divider} />
-        <Entries entries={account} />
-        <Text variant="small" tone="muted" style={styles.version}>
-          {`Versão ${Application.nativeApplicationVersion ?? ''}`}
-        </Text>
+        <Entries
+          entries={[
+            ...tabs.filter(({ name }) => (docked ? name !== 'perfil' : !ONLY_BELOW.has(name))).map(entryOf),
+            ...work,
+            ...tabs
+              .filter(({ name }) => docked && name === 'perfil')
+              .map((tab) => ({
+                ...entryOf(tab),
+                leading: (
+                  <Avatar name={me.user.name} photo={me.user.hasPhoto ? '/me/photo' : null} tone="soft" />
+                ),
+              })),
+          ]}
+        />
       </ScrollView>
-      <View pointerEvents="none" style={styles.fade} />
-      <PressScale
-        accessibilityRole="button"
-        accessibilityLabel={`Meu perfil, ${me.user.name}`}
-        onPress={go('/perfil')}
-        style={[styles.person, { marginBottom: Math.max(insets.bottom - space.xs, space.md) }]}
-        pressedStyle={{ backgroundColor: colors.neutralPressed }}
-      >
-        <Avatar name={me.user.name} size={40} tone="soft" photo={me.user.hasPhoto ? '/me/photo' : null} />
-        <View style={styles.fill}>
-          <Text variant="heading" numberOfLines={1}>
-            {me.user.name}
-          </Text>
-          <Text variant="small" tone="muted" numberOfLines={1}>
-            {me.tenant?.name ?? me.user.email}
-          </Text>
-        </View>
-        <Icon name="angle-right" size={16} color={colors.subtle} />
-      </PressScale>
+      <MenuFooter
+        bottom={bottom}
+        onSearch={docked ? go('/busca') : undefined}
+        onSettings={perms.can('admin.access') ? go('/configuracoes') : undefined}
+        onNotifications={go('/notificacoes')}
+      />
       {office.sheet}
+    </View>
+  );
+}
+
+/**
+ * Rodapé do menu: ajustes e notificações, só com o ícone, e no meio a pesquisa reduzida, que cresce até virar a tela inteira
+ * e, na volta, encolhe para o mesmo lugar (a passagem do próprio iOS 18; antes dele, a tela entra pela direita).
+ */
+function MenuFooter({
+  bottom,
+  onSearch,
+  onSettings,
+  onNotifications,
+}: {
+  bottom: number;
+  /** No menu fixo, a pesquisa abre ao lado dele, sem crescer. */
+  onSearch?: () => void;
+  /** Só para quem administra. */
+  onSettings?: () => void;
+  onNotifications: () => void;
+}) {
+  const unread = useUnreadCount();
+  const search = (
+    <Pressable accessibilityRole="search" accessibilityLabel="Pesquisar no escritório" onPress={onSearch}>
+      <Glass interactive style={styles.search}>
+        <Text variant="input" tone="muted" numberOfLines={1}>
+          Pesquisar
+        </Text>
+      </Glass>
+    </Pressable>
+  );
+  return (
+    <View style={[styles.footer, { paddingBottom: bottom, backgroundColor: useBackdrop() }]}>
+      <Fade edge="top" height={space.xl} />
+      {onSettings && (
+        <Glass interactive style={styles.round}>
+          <IconButton icon="cog" label="Configurações" onPress={onSettings} />
+        </Glass>
+      )}
+      <View style={styles.fill}>
+        {onSearch ? (
+          search
+        ) : (
+          <Link href={'/busca' as Href} asChild>
+            <Link.AppleZoom>{search}</Link.AppleZoom>
+          </Link>
+        )}
+      </View>
+      <View>
+        <Glass interactive style={styles.round}>
+          <IconButton
+            icon="bell"
+            label={unread ? `Notificações, ${plural(unread, 'não lida', 'não lidas')}` : 'Notificações'}
+            onPress={onNotifications}
+          />
+        </Glass>
+        {unread > 0 && (
+          <View aria-hidden pointerEvents="none" style={styles.unread}>
+            <Text variant="tiny" tone="inverse" maxFontSizeMultiplier={1}>
+              {unread > 99 ? '99+' : String(unread)}
+            </Text>
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -169,7 +226,7 @@ export function SideMenu() {
 function Entries({ entries }: { entries: Entry[] }) {
   return entries
     .filter((entry) => !entry.hidden)
-    .map(({ icon, label, onPress, badge, current, danger }) => (
+    .map(({ icon, leading, label, onPress, badge, current }) => (
       <PressScale
         key={label}
         to={0.98}
@@ -180,22 +237,23 @@ function Entries({ entries }: { entries: Entry[] }) {
         style={[styles.entry, current && styles.current]}
         pressedStyle={{ backgroundColor: colors.neutral }}
       >
-        <TabIcon
-          name={icon}
-          size={20}
-          color={danger ? colors.danger : current ? colors.primary : colors.icon}
-        />
-        <Text
-          variant="input"
-          tone={danger ? 'danger' : current ? 'primary' : 'default'}
-          numberOfLines={1}
-          style={styles.fill}
-        >
+        {leading ?? <Icon name={icon} size="button" />}
+        <Text variant="input" numberOfLines={1} style={[styles.fill, current && fonts.semibold]}>
           {label}
         </Text>
         {badge && <Counter value={badge.text} tone="danger" />}
       </PressScale>
     ));
+}
+
+const AREAS = new Set<string>([...MENU_AREAS, 'agenda', 'processos', 'publicacoes', 'assistente', 'perfil']);
+
+/** Área à vista. Uma tela que não é de nenhuma, como uma atividade, continua na área de onde ela foi aberta. */
+function useArea() {
+  const first = usePathname().split('/')[1];
+  const [area, setArea] = useState(first);
+  if (first !== area && AREAS.has(first)) setArea(first);
+  return area;
 }
 
 function useOfficeSwitch() {
@@ -229,52 +287,47 @@ function useOfficeSwitch() {
 }
 
 const styles = StyleSheet.create({
-  menu: { flex: 1 },
   fill: { flex: 1 },
   brand: { height: size.touch, justifyContent: 'center', paddingHorizontal: space.xl },
+  entries: { paddingHorizontal: space.md, paddingTop: space.xs },
+  entry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md + 2,
+    minHeight: size.touch + 2,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.control,
+  },
+  current: { backgroundColor: colors.glassMark },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+  },
+  round: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     height: size.touch,
-    marginHorizontal: space.md,
-    marginTop: space.xs,
-    marginBottom: space.sm,
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.md + 2,
+    borderRadius: size.touch / 2,
+  },
+  unread: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radius.pill,
-    backgroundColor: colors.background,
-  },
-  entries: { paddingHorizontal: space.md, paddingBottom: space.lg },
-  entry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md + 2,
-    minHeight: size.touch,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.control,
-  },
-  current: { backgroundColor: colors.glassMark },
-  divider: {
-    marginHorizontal: space.sm,
-    marginVertical: space.sm,
-    borderTopWidth: hairline,
-    borderTopColor: colors.border,
-  },
-  // A lista some aos poucos atrás do perfil: é o sinal de que há mais itens embaixo.
-  fade: {
-    height: space.xxl,
-    marginTop: -space.xxl,
-    backgroundImage: `linear-gradient(${alpha(colors.menu, 0)}, ${colors.menu})`,
-  },
-  version: { paddingHorizontal: space.sm, paddingTop: space.md },
-  person: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    marginHorizontal: space.sm,
-    marginTop: space.xs,
-    paddingHorizontal: space.sm + 2,
-    paddingVertical: space.sm,
-    borderRadius: radius.card,
+    backgroundColor: colors.danger,
   },
 });

@@ -58,7 +58,7 @@ test('quem cancela o Face ID chega aos botões, sem outra pergunta sozinha', asy
   await wait(100);
   expect(screen.queryByText(LOCKED)).toBeNull();
   expect(authenticate).toHaveBeenCalledTimes(2);
-  expect(screen).toHavePathname('/inicio');
+  expect(screen).toHavePathname('/agenda');
 });
 
 test('sem sessão guardada, o Face ID não é pedido', async () => {
@@ -91,7 +91,7 @@ test('aparelho que ficou sem código não prende a pessoa do lado de fora', asyn
   await openApp({}, { signedIn: true });
   await wait(100);
   expect(screen.queryByText(LOCKED)).toBeNull();
-  expect(screen).toHavePathname('/inicio');
+  expect(screen).toHavePathname('/agenda');
 });
 
 test('sair pelo bloqueio pergunta antes e encerra o acesso no servidor', async () => {

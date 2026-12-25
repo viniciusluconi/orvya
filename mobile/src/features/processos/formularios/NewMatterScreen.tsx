@@ -234,7 +234,7 @@ function CourtSearch({ court, disabled }: { court: ReturnType<typeof useCourtSea
       <Text tone="muted" style={styles.searchingText} accessibilityLiveRegion="polite">
         Buscando dados do processo…
       </Text>
-      <Button title="Cancelar" variant="link" size="sm" onPress={court.cancel} />
+      <Button title="Cancelar" variant="neutral" size="sm" onPress={court.cancel} />
     </View>
   );
 }

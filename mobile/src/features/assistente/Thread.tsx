@@ -1,11 +1,16 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { KeyboardChatScrollView, type KeyboardChatScrollViewRef } from 'react-native-keyboard-controller';
+import {
+  KeyboardChatScrollView,
+  KeyboardStickyView,
+  type KeyboardChatScrollViewRef,
+} from 'react-native-keyboard-controller';
 import { Button, IconButton } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
 import { Text } from '@/components/Text';
-import { size, space } from '@/theme';
+import { column, space } from '@/theme';
 import { Answer, type AnswerProps } from './Answer';
+import { Caution } from './Caution';
 import { QuestionBubble } from './QuestionBubble';
 import { dayLabel, dayOf } from './time';
 import type { Message, Skill } from './types';
@@ -33,12 +38,15 @@ export function Thread({
   onDecide,
   onRegenerate,
   onAsk,
+  bottom,
 }: {
   messages: Message[];
   keyOf: (message: Message) => string;
   skills: Skill[];
   /** Situação da ligação, embaixo da última mensagem. */
   notice: string | null;
+  /** Altura da caixa de mensagem, que flutua sobre o fim da conversa. */
+  bottom: number;
 } & Pick<AnswerProps, 'chatId' | 'resuming' | 'offline' | 'onDecide' | 'onRegenerate' | 'onAsk'>) {
   const keyboardGap = useKeyboardGap();
   const today = useToday();
@@ -115,15 +123,16 @@ export function Thread({
           follow(placed);
           if (!placed) requestAnimationFrame(() => setPlaced(true));
         }}
-        contentContainerStyle={styles.content}
+        scrollIndicatorInsets={{ bottom }}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom + space.lg }]}
       >
         {first > 0 && (
           <Button
             title="Mostrar mensagens anteriores"
-            variant="link"
+            variant="neutral"
             size="sm"
+            hug
             onPress={() => setLimit(limit + WINDOW)}
-            style={styles.earlier}
           />
         )}
         {messages.slice(first).map((message, n) => {
@@ -161,11 +170,16 @@ export function Thread({
             {notice}
           </Text>
         )}
+        <Caution />
       </KeyboardChatScrollView>
       {away && (
-        <View style={styles.latest} pointerEvents="box-none">
-          <IconButton icon="arrow-down" label="Ir para o fim da conversa" iconSize={18} onPress={toEnd} />
-        </View>
+        <KeyboardStickyView
+          offset={{ closed: 0, opened: keyboardGap }}
+          pointerEvents="box-none"
+          style={[styles.latest, { bottom: bottom + space.sm }]}
+        >
+          <IconButton icon="arrow-down" label="Ir para o fim da conversa" onPress={toEnd} />
+        </KeyboardStickyView>
       )}
     </View>
   );
@@ -176,14 +190,10 @@ const styles = StyleSheet.create({
   // Até a conversa estar no fim, para a pessoa não ver o começo dela passar.
   hidden: { opacity: 0 },
   content: {
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     gap: space.xxl,
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
-    paddingBottom: space.xxl,
   },
-  earlier: { alignSelf: 'center' },
-  latest: { position: 'absolute', left: 0, right: 0, bottom: space.md, alignItems: 'center' },
+  latest: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
 });

@@ -41,7 +41,7 @@ test('filtra por campo', async () => {
   await open();
   await screen.findByText('Marina Torres Dias');
   await fireEvent.press(screen.getByLabelText('Campo'));
-  await fireEvent.press(await screen.findByLabelText('Telefones'));
+  await fireEvent.press(await screen.findByRole('menuitem', { name: 'Telefones' }));
   await waitFor(() => expect(screen.queryByText('Marina Torres Dias')).toBeNull());
   expect(screen.getByText('(11) 90000-0002')).toBeTruthy();
 });

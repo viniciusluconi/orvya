@@ -4,8 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { Button, ButtonRow, IconButton } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { ListHeader, PagedList, TabHeader } from '@/components/Screen';
-import { OptionSheet } from '@/components/Select';
-import { EmptyState } from '@/components/States';
+import { optionsMenu } from '@/components/Select';
+import { EmptyState, type EmptyStateProps } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { SearchToolbar } from '@/components/Toolbar';
 import { useAddMenu } from '@/features/comum/addActions';
@@ -47,21 +48,22 @@ const isReadOnlyRefusal = (error: unknown) =>
 export function MattersScreen() {
   const add = useAddMenu(['MATTER']);
   return (
-    <View style={styles.screen}>
+    <Page tab grouped>
       <TabHeader
         title="Processos"
-        actions={
-          add.available && (
-            <IconButton icon="plus" label="Adicionar processo" color={colors.text} onPress={add.open} />
-          )
-        }
+        actions={add.available && <IconButton icon="plus" label="Adicionar processo" {...add.button} />}
       />
-      <MatterList onAdd={add.available ? add.open : undefined} />
-    </View>
+      <MatterList add={add.available ? { label: 'Adicionar processo', ...add.button } : undefined} />
+    </Page>
   );
 }
 
-function MatterList({ onAdd }: { onAdd?: () => void }) {
+function MatterList({
+  add,
+}: {
+  /** Convite para cadastrar o primeiro processo, para quem pode. */
+  add: EmptyStateProps['action'];
+}) {
   const me = useMe();
   const navigation = useNavigation<{ setParams: (params: { filtros?: string }) => void }>();
   const { filtros } = useLocalSearchParams<{ filtros?: string }>();
@@ -69,10 +71,10 @@ function MatterList({ onAdd }: { onAdd?: () => void }) {
   const [view, setView] = useState('all');
   const [filters, setFilters] = useState(() => parseFilters(filtros));
   const [sort, setSort] = useState<MatterSort>(SORTS[0].value);
-  const [sheet, setSheet] = useState<'filters' | 'status' | 'sort' | 'tags' | null>(null);
+  const [sheet, setSheet] = useState<'filters' | 'tags' | null>(null);
   const [tagged, setTagged] = useState<{ id: string; tags: string[] } | null>(null);
 
-  // Filtros de um atalho do Início: valem na chegada e saem do endereço, para o mesmo atalho valer outra vez depois.
+  // Filtros de um atalho (um endereço do web ou do Assistente): valem na chegada e saem do endereço, para o mesmo atalho valer outra vez depois.
   if (filtros !== linked) {
     setLinked(filtros);
     if (filtros) {
@@ -107,17 +109,15 @@ function MatterList({ onAdd }: { onAdd?: () => void }) {
   const total = list.total ?? 0;
   const everything = list.first?.grandTotal ?? 0;
   const views: ViewChoice[] = [
-    { id: 'all', name: 'Todos os processos', icon: 'folder', params: {} },
+    { id: 'all', name: 'Todos os processos', params: {} },
     {
       id: 'mine',
       name: 'Meus processos',
-      icon: 'user-check',
       params: { filters: JSON.stringify({ ...NO_FILTERS, responsibleIds: [me.user.id] }) },
     },
     {
       id: 'unassigned',
       name: 'Sem responsável',
-      icon: 'user-slash',
       params: { filters: JSON.stringify({ ...NO_FILTERS, unassigned: true }) },
     },
   ];
@@ -142,7 +142,7 @@ function MatterList({ onAdd }: { onAdd?: () => void }) {
                 <SearchToolbar
                   term={filters.q ?? ''}
                   onSearch={(term) => change({ q: term || null })}
-                  placeholder="Pesquisar processos"
+                  searchLabel="Pesquisar processos"
                   filterCount={labels.length}
                   onFilter={() => setSheet('filters')}
                   applied={labels.map(({ key, label, without }) => ({
@@ -157,21 +157,29 @@ function MatterList({ onAdd }: { onAdd?: () => void }) {
                     accessibilityLabel={`Situação dos processos: ${STATUS_LABEL[filters.status]}`}
                     variant="neutral"
                     size="sm"
-                    menu
-                    onPress={() => setSheet('status')}
+                    arrow
+                    menu={optionsMenu({
+                      options: STATUSES,
+                      value: filters.status,
+                      onSelect: (status) => status && change({ status }),
+                    })}
                   />
                   <Button
                     title={SORTS.find((option) => option.value === sort)!.label}
                     accessibilityLabel={`Ordenar por: ${SORTS.find((option) => option.value === sort)!.label}`}
                     variant="neutral"
                     size="sm"
-                    menu
-                    onPress={() => setSheet('sort')}
+                    arrow
+                    menu={optionsMenu({
+                      options: [...SORTS],
+                      value: sort,
+                      onSelect: (next) => next && setSort(next),
+                    })}
                   />
                 </ButtonRow>
                 {filtering && list.first !== undefined && (
                   <View style={styles.count}>
-                    <Icon name="list-ul" size={16} color={colors.muted} />
+                    <Icon name="list-ul" size="small" color={colors.muted} />
                     <Text tone="muted">
                       {`${total.toLocaleString('pt-BR')} de ${everything.toLocaleString('pt-BR')} processos`}
                     </Text>
@@ -197,7 +205,7 @@ function MatterList({ onAdd }: { onAdd?: () => void }) {
               illustration="matters"
               title="Gerencie e organize seus processos no Orvya"
               description="Busque nos tribunais ou adicione manualmente."
-              action={onAdd && { label: 'Adicionar processo', onPress: onAdd }}
+              action={add}
             />
           ) : (
             <EmptyState
@@ -214,22 +222,6 @@ function MatterList({ onAdd }: { onAdd?: () => void }) {
         filters={filters}
         onApply={setFilters}
       />
-      <OptionSheet
-        open={sheet === 'status'}
-        onClose={() => setSheet(null)}
-        title="Situação dos processos"
-        options={STATUSES}
-        value={filters.status}
-        onSelect={(status) => status && change({ status })}
-      />
-      <OptionSheet
-        open={sheet === 'sort'}
-        onClose={() => setSheet(null)}
-        title="Ordenar por"
-        options={[...SORTS]}
-        value={sort}
-        onSelect={(next) => next && setSort(next)}
-      />
       {tagged && (
         <TagsSheet
           open={sheet === 'tags'}
@@ -245,6 +237,5 @@ function MatterList({ onAdd }: { onAdd?: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   count: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

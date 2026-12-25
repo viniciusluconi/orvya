@@ -56,7 +56,7 @@ export function AgendaFilterSheet({
               (draft.people.length !== 1 || draft.people[0] !== me.user.id) && (
                 <Button
                   title="Só eu"
-                  variant="link"
+                  variant="neutral"
                   size="sm"
                   onPress={() => change({ people: [me.user.id] })}
                 />

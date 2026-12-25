@@ -84,7 +84,7 @@ export function PublicationMatterCard({ publication: p }: { publication: Publica
       action={
         canLink &&
         p.matter &&
-        !changing && <Button title="Trocar" variant="link" disabled={linking} onPress={change} />
+        !changing && <Button title="Trocar" variant="neutral" size="sm" disabled={linking} onPress={change} />
       }
     >
       <View style={styles.content}>
@@ -105,10 +105,11 @@ export function PublicationMatterCard({ publication: p }: { publication: Publica
           <ButtonRow>
             <Button
               title="Vincular a este processo"
+              size="sm"
               loading={linking}
               onPress={() => void link(suggestion.id)}
             />
-            <Button title="Escolher outro" variant="link" disabled={linking} onPress={change} />
+            <Button title="Escolher outro" variant="neutral" size="sm" disabled={linking} onPress={change} />
           </ButtonRow>
         )}
         {!current && !choosing && (
@@ -138,6 +139,7 @@ export function PublicationMatterCard({ publication: p }: { publication: Publica
             <ButtonRow>
               <Button
                 title="Vincular"
+                size="sm"
                 loading={linking}
                 disabled={!choice}
                 onPress={() => choice && void link(choice.id)}
@@ -146,6 +148,7 @@ export function PublicationMatterCard({ publication: p }: { publication: Publica
                 <Button
                   title="Cancelar"
                   variant="neutral"
+                  size="sm"
                   disabled={linking}
                   onPress={() => {
                     setChanging(false);

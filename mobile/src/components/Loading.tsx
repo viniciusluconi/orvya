@@ -15,7 +15,8 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { colors, hairline, radius, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
+import { Block, RowLine } from './Surface';
 import { Text } from './Text';
 
 /** Bloco cinza que pulsa enquanto o conteúdo não chega. */
@@ -67,22 +68,23 @@ export function SkeletonRows({ rows = 7, avatar }: { rows?: number; avatar?: boo
             <Skeleton width={index % 2 ? '62%' : '74%'} height={14} />
             <Skeleton width={index % 3 ? '46%' : '54%'} height={12} />
           </View>
+          {index < rows - 1 && <RowLine />}
         </View>
       ))}
     </View>
   );
 }
 
-/** Cartões em carregamento, para as telas de detalhe. */
+/** Blocos em carregamento, para as telas de detalhe. */
 export function SkeletonCards({ cards = 3 }: { cards?: number }) {
   return (
     <View style={styles.cards} accessible accessibilityLabel="Carregando" accessibilityState={{ busy: true }}>
       {Array.from({ length: cards }, (_, index) => (
-        <View key={index} style={styles.card}>
+        <Block key={index} padded style={styles.card}>
           <Skeleton width="44%" height={18} />
           <Skeleton width="90%" height={14} />
           <Skeleton width="72%" height={14} />
-        </View>
+        </Block>
       ))}
     </View>
   );
@@ -91,7 +93,7 @@ export function SkeletonCards({ cards = 3 }: { cards?: number }) {
 export function Loading({ label = 'Carregando…' }: { label?: string }) {
   return (
     <View style={styles.center} accessible accessibilityLabel={label} accessibilityState={{ busy: true }}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <ActivityIndicator size="large" color={colors.link} />
       <Text tone="muted">{label}</Text>
     </View>
   );
@@ -104,17 +106,9 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.lg,
     paddingVertical: space.lg,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
   lines: { flex: 1, gap: 10 },
   cards: { gap: space.lg },
-  card: {
-    gap: space.md,
-    padding: space.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-  },
+  card: { gap: space.md },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: 36 },
 });

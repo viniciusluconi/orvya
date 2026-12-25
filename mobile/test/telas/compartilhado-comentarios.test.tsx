@@ -1,8 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { ActionSheetIOS, Alert, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import { comment, COMMENTS, MEMBERS } from '../dados/compartilhado';
+import { chooseFromMenus } from '../menu';
 import { Button } from '@/components/Button';
 import { CommentsPanel } from '@/features/comentarios/CommentsPanel';
 import { api } from '@/lib/api';
@@ -39,11 +40,6 @@ async function type(text: string) {
   });
 }
 
-/** Escolhe um item do menu aberto pelo toque longo. */
-const chooseFromMenu = (label: string) =>
-  jest
-    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-    .mockImplementation((options, callback) => callback(options.options.indexOf(label)));
 const answerAlert = (label: string) =>
   jest
     .spyOn(Alert, 'alert')
@@ -183,11 +179,11 @@ test('o VoiceOver copia e exclui pelas ações do comentário', async () => {
   await open({ 'DELETE /comments/k-2': undefined });
   const card = await screen.findByLabelText(/^Carla Mendes, 21\/12\/2026/);
   expect(card.props.accessibilityActions).toEqual([
-    { name: 'copy', label: 'Copiar' },
-    { name: 'delete', label: 'Excluir' },
+    { name: 'Copiar', label: 'Copiar' },
+    { name: 'Excluir', label: 'Excluir' },
   ]);
   answerAlert('Excluir');
-  await fireEvent(card, 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+  await fireEvent(card, 'accessibilityAction', { nativeEvent: { actionName: 'Excluir' } });
   await waitFor(() => expect(server.sent('DELETE /comments/k-2')).toHaveLength(1));
   expect(screen.getByLabelText(/^Rafael Prado, 21/).props.accessibilityActions).toHaveLength(1);
 });
@@ -216,19 +212,20 @@ test('toques repetidos em "Comentar" enviam uma vez só', async () => {
 
 test('o toque longo copia o texto', async () => {
   await open();
-  const menu = chooseFromMenu('Copiar');
+  const menus = chooseFromMenus('Copiar');
   await fireEvent(await screen.findByText('Cliente enviou os extratos.'), 'longPress');
-  expect(menu.mock.lastCall?.[0].options).toEqual(['Copiar', 'Cancelar']);
+  expect(menus.map(({ options }) => options)).toEqual([['Copiar']]);
   await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith('Cliente enviou os extratos.'));
 });
 
 test('exclui depois de confirmar', async () => {
   await open({ 'DELETE /comments/k-2': undefined });
   await screen.findByText('Cliente enviou os extratos.');
-  chooseFromMenu('Excluir');
+  const menus = chooseFromMenus('Excluir');
   const alert = answerAlert('Excluir');
   server.on({ 'GET /comments': [COMMENTS[0]] });
   await fireEvent(screen.getByText(/Fecho a réplica/), 'longPress');
+  expect(menus[0]).toMatchObject({ options: ['Copiar', 'Excluir'], destructive: ['Excluir'] });
   expect(await screen.findByText('Comentário excluído.')).toBeTruthy();
   expect(alert).toHaveBeenCalledWith(
     'Excluir comentário',
@@ -244,7 +241,7 @@ test('escritório só para consulta: lê e copia, sem escrever nem excluir', asy
   await open({}, { me: person({ tenant: { readOnly: true } }) });
   await screen.findByText('Cliente enviou os extratos.');
   expect(screen.queryByLabelText('Novo comentário')).toBeNull();
-  const menu = chooseFromMenu('Cancelar');
+  const menus = chooseFromMenus();
   await fireEvent(screen.getByText(/Fecho a réplica/), 'longPress');
-  expect(menu.mock.lastCall?.[0].options).toEqual(['Copiar', 'Cancelar']);
+  expect(menus.map(({ options }) => options)).toEqual([['Copiar']]);
 });

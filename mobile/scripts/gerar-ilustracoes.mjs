@@ -1,6 +1,8 @@
-// Gera src/components/illustrations.generated.ts com as ilustrações do web (packages/ui/src/components/illustrations.tsx).
+// Gera src/components/illustrations.generated.ts com as ilustrações do web (packages/ui/src/components/illustrations.tsx) e
+// src/theme/illustrationDay.generated.ts com as cores delas no tema claro.
 // As cenas do web são elementos do navegador com classes de cor, que o React Native não desenha; aqui cada uma vira um
-// SVG em texto, com as cores do tema claro já resolvidas a partir de packages/tokens/dist/flat.json.
+// SVG em texto, com o papel de cada cor ($paper, $line) no lugar dela. As cores do claro são as do web, já resolvidas a
+// partir de packages/tokens/dist/flat.json; as do escuro são do tema do app.
 //
 // Uso, em mobile/, sempre que uma ilustração ou uma cor do web mudar:
 //   node scripts/gerar-ilustracoes.mjs              grava o arquivo
@@ -20,6 +22,7 @@ const read = (relative) => readFileSync(path(relative), 'utf8');
 
 const WEB = '../../frontend/packages/ui/src/components';
 const OUTPUT = path('../src/components/illustrations.generated.ts');
+const COLORS = path('../src/theme/illustrationDay.generated.ts');
 
 /** Cenas de venda e do console interno, que não existem no app. */
 const SKIPPED = ['plans', 'coupon', 'server'];
@@ -36,13 +39,17 @@ function colorOf(variable) {
   return colorOf(next);
 }
 
+/** Papel → cor do tema claro. */
+const colors = new Map();
 /** Classe → atributo do SVG: `i-*` preenche e `s-*` traça, com pontas e cantos redondos em todo traço. */
 const attributes = new Map();
 for (const [, name, property, value] of illustrationCss.matchAll(
   /^\.ill-art \.([\w-]+) \{\s*(fill|stroke): ([^;]+);\s*\}/gm,
 )) {
   const variable = /^var\(--([\w-]+)\)$/.exec(value)?.[1];
-  const paint = `${property}="${variable ? colorOf(variable) : value}"`;
+  const role = variable?.replace(/^ill-/, '');
+  if (role) colors.set(role, colorOf(variable));
+  const paint = `${property}="${role ? `$${role}` : value}"`;
   attributes.set(
     name,
     property === 'stroke' ? `${paint} stroke-linecap="round" stroke-linejoin="round"` : paint,
@@ -90,21 +97,32 @@ async function generate() {
   const source = `// Gerado por scripts/gerar-ilustracoes.mjs a partir das ilustrações do web. Não editar.
 export type IllustrationName = ${names.map((name) => `'${name}'`).join(' | ')};
 
-/** Cenas de 240×160, prontas para o \`SvgXml\`. */
+/** Cenas de 240×160, com o papel de cada cor (\`$paper\`) no lugar dela. */
 export const ILLUSTRATIONS: Record<IllustrationName, string> = {
 ${names.map((name) => `'${name}': '${toSvg(IllustrationArt, name)}',`).join('\n')}
 };
 `;
-  const config = await prettier.resolveConfig(OUTPUT);
-  return prettier.format(source, { ...config, filepath: OUTPUT });
+  const palette = `// Gerado por scripts/gerar-ilustracoes.mjs a partir das cores do web. Não editar.
+/** Cores das ilustrações no tema claro, por papel. */
+export const illustrationDay = {
+${[...colors].map(([role, color]) => `'${role}': '${color}',`).join('\n')}
+};
+`;
+  return Promise.all(
+    [
+      [OUTPUT, source],
+      [COLORS, palette],
+    ].map(async ([file, text]) => [
+      file,
+      await prettier.format(text, { ...(await prettier.resolveConfig(file)), filepath: file }),
+    ]),
+  );
 }
 
-const generated = await generate();
-if (process.argv.includes('--conferir')) {
-  if (readFileSync(OUTPUT, 'utf8') !== generated) {
+for (const [file, text] of await generate()) {
+  if (!process.argv.includes('--conferir')) writeFileSync(file, text);
+  else if (readFileSync(file, 'utf8') !== text) {
     console.error('As ilustrações do app estão diferentes do web. Rode: node scripts/gerar-ilustracoes.mjs');
     process.exitCode = 1;
   }
-} else {
-  writeFileSync(OUTPUT, generated);
 }

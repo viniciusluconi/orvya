@@ -1,10 +1,21 @@
 import { router, Stack } from 'expo-router';
 import { listItem, page } from '../dados/atendimentos';
 import { savedView } from '../dados/compartilhado';
-import { chooseFromMenus } from '../dados/processos';
+import { answerAlert } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import type { SwipeAction } from '@/components/SwipeRow';
 import { ConsultationsScreen } from '@/features/atendimentos/ConsultationsScreen';
 import { ContactConsultationsPanel } from '@/features/atendimentos/ContactConsultationsPanel';
+
+/** O arrasto não existe nos testes: ficam guardadas as ações que cada linha oferece ao puxar para a esquerda. */
+const mockTrailing: SwipeAction[][] = [];
+jest.mock('@/components/SwipeRow', () => ({
+  SwipeRow: ({ trailing, children }: { trailing: SwipeAction[]; children: React.ReactNode }) => {
+    mockTrailing.push(trailing);
+    return children;
+  },
+}));
 
 const RENT = listItem();
 const PENSION = listItem({
@@ -119,8 +130,45 @@ describe('lista de atendimentos', () => {
     const menus = chooseFromMenus('Encerrar');
     await fireEvent(await screen.findByText('Revisão de contrato de aluguel'), 'longPress');
     expect(await screen.findByText('O atendimento foi encerrado.')).toBeTruthy();
-    expect(menus[0]).toEqual(['De quem é a vez', 'Encerrar']);
+    expect(menus[0].options).toEqual([
+      'Aguardando o cliente',
+      'Aguardando o escritório',
+      'Sem espera',
+      'Encerrar',
+    ]);
     expect(server.sent('POST /consultations/a1/close')).toHaveLength(1);
+  });
+
+  test('marca de quem é a vez pela própria linha, com a situação atual marcada', async () => {
+    await open({ 'PUT /consultations/a3/waiting': { ...WAITING, waitingOn: null, notes: [] } });
+    const menus = chooseFromMenus('Sem espera');
+    await fireEvent(await screen.findByText('Inventário da família'), 'longPress');
+    expect(await screen.findByText('Espera retirada.')).toBeTruthy();
+    expect(menus[0].selected).toBe('Aguardando o cliente');
+    expect(server.sent('PUT /consultations/a3/waiting')[0].body).toEqual({ waitingOn: null });
+  });
+
+  test('ao arrastar a linha, "A vez" pergunta para qual das outras situações mudar', async () => {
+    await open({
+      'GET /consultations': page([WAITING]),
+      'PUT /consultations/a3/waiting': { ...WAITING, waitingOn: 'OFFICE', notes: [] },
+    });
+    await screen.findByText('Inventário da família');
+    expect(mockTrailing.at(-1)!.map(({ label }) => label)).toEqual(['A vez', 'Encerrar']);
+    const alert = answerAlert('Aguardando o escritório');
+    await act(async () => mockTrailing.at(-1)![0].onPress());
+    const [title, , buttons] = alert.mock.lastCall!;
+    expect(title).toBe('De quem é a vez');
+    expect(buttons?.map(({ text }) => text)).toEqual(['Aguardando o escritório', 'Sem espera', 'Cancelar']);
+    expect(await screen.findByText('Marcado como “Aguardando o escritório”.')).toBeTruthy();
+    expect(server.sent('PUT /consultations/a3/waiting')[0].body).toEqual({ waitingOn: 'OFFICE' });
+  });
+
+  test('o atendimento encerrado só se reabre', async () => {
+    await open();
+    const menus = chooseFromMenus();
+    await fireEvent(await screen.findByText('Pensão alimentícia'), 'longPress');
+    expect(menus[0].options).toEqual(['Reabrir']);
   });
 
   test('sem nenhum atendimento no escritório, convida a adicionar o primeiro', async () => {

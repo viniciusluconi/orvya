@@ -2,10 +2,11 @@ import { Image } from 'expo-image';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { Icon } from '@/components/Icon';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import type { PickedFile } from '@/lib/file-rules';
 import { bytes } from '@/lib/format';
-import { colors, radius, space } from '@/theme';
+import { radius, space } from '@/theme';
 import { isPhoto } from './attachments';
 
 /** Arquivos que vão com a próxima mensagem, numa fileira que rola para o lado. */
@@ -25,12 +26,12 @@ export function AttachedFiles({
       contentContainerStyle={styles.files}
     >
       {files.map((file) => (
-        <View key={file.uri} style={styles.file}>
+        <Block key={file.uri} style={styles.file}>
           <View accessible accessibilityLabel={`${file.name}, ${bytes(file.size)}`} style={styles.content}>
             {isPhoto(file) ? (
               <Image source={file.uri} style={styles.photo} contentFit="cover" />
             ) : (
-              <FileTypeIcon name={file.name} mime={file.mime} size={24} />
+              <FileTypeIcon name={file.name} mime={file.mime} />
             )}
             <View style={styles.texts}>
               <Text variant="small" numberOfLines={1}>
@@ -47,9 +48,9 @@ export function AttachedFiles({
             hitSlop={12}
             onPress={() => onRemove(file)}
           >
-            <Icon name="times" size={14} color={colors.muted} />
+            <Icon name="times" size="small" />
           </Pressable>
-        </View>
+        </Block>
       ))}
     </ScrollView>
   );
@@ -62,9 +63,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     maxWidth: 220,
-    padding: space.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
     borderRadius: radius.control,
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },

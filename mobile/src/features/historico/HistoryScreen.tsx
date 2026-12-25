@@ -1,7 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 import { EmptyState } from '@/components/States';
-import { colors } from '@/theme';
+import { Page } from '@/components/Surface';
 import { HistoryPanel, type HistoryEntity } from './HistoryPanel';
 
 const ENTITIES: HistoryEntity[] = ['CONTACT', 'MATTER', 'CONSULTATION', 'ENTRY'];
@@ -15,7 +14,7 @@ export function HistoryScreen() {
   }>();
   const entity = ENTITIES.find((name) => name === registro);
   return (
-    <View style={styles.screen}>
+    <Page>
       <Stack.Screen options={{ title: 'Histórico de alterações' }} />
       {entity && id ? (
         <HistoryPanel entity={entity} id={id} title={titulo} />
@@ -26,10 +25,6 @@ export function HistoryScreen() {
           description="Ele pode ter sido excluído ou não estar disponível para você."
         />
       )}
-    </View>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-});

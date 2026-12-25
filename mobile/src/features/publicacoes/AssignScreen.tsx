@@ -211,7 +211,13 @@ function AssignForm({ title, publication: p, assistant, rules, failure }: Openin
         ))}
         {!!errors.activities && <Text tone="danger">{errors.activities}</Text>}
         {activities.length < MOST_ACTIVITIES && (
-          <Button title="Adicionar atividade" icon="plus" variant="link" onPress={add} style={styles.add} />
+          <Button
+            title="Adicionar atividade"
+            icon="plus"
+            variant="neutral"
+            onPress={add}
+            style={styles.add}
+          />
         )}
       </FormSection>
       {perms.feature('workflows') && (

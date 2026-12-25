@@ -96,9 +96,7 @@ function MemberForm({ member }: { member?: OfficeMember }) {
           <View style={styles.personText}>
             <Text variant="strong">{member.name}</Text>
             {member.email !== member.name && <Text tone="muted">{member.email}</Text>}
-            <Text variant="support" tone="muted">
-              O próprio usuário altera o nome no perfil.
-            </Text>
+            <Text tone="muted">O próprio usuário altera o nome no perfil.</Text>
           </View>
         </View>
       ) : (

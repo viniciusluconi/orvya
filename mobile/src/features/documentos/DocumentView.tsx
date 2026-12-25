@@ -28,7 +28,7 @@ export function DocumentView({ document }: { document: DocumentItem }) {
           onPress={() => void actions.download(document, shareFile)}
         />
       )}
-      <Card compact>
+      <Card>
         <Details
           items={[
             { label: 'Descrição', value: document.description },

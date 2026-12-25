@@ -28,7 +28,7 @@ export function EnvelopeFacts({ envelope }: { envelope: EnvelopeDetail }) {
     hidden: !value && !always,
   });
   return (
-    <Card compact>
+    <Card>
       <Details
         items={[
           { label: 'Assunto', value: envelope.subject },

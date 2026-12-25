@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { KeyboardChatScrollView } from 'react-native-keyboard-controller';
 import { Button } from '@/components/Button';
-import { Icon } from '@/components/Icon';
 import { AssistantSymbol } from '@/components/Logo';
 import { Text } from '@/components/Text';
 import { useMe } from '@/lib/auth';
-import { colors, hairline, size, space } from '@/theme';
+import { column, space } from '@/theme';
+import { Caution } from './Caution';
+import { SuggestionList } from './SuggestionList';
 import { SHOWN, type Suggestion } from './suggestions';
 import { useKeyboardGap } from './useKeyboardGap';
 
@@ -14,12 +15,18 @@ import { useKeyboardGap } from './useKeyboardGap';
 export function Start({
   suggestions,
   note,
+  typing,
   onChoose,
+  bottom,
 }: {
   suggestions: Suggestion[];
   /** Saldo de créditos. */
   note: string | null;
+  /** Já há texto na caixa: a saudação desce, para o teclado não a empurrar para trás do cabeçalho. */
+  typing?: boolean;
   onChoose: (suggestion: Suggestion) => void;
+  /** Altura da caixa de mensagem, que flutua sobre o fim da tela. */
+  bottom: number;
 }) {
   const keyboardGap = useKeyboardGap();
   const me = useMe();
@@ -32,10 +39,10 @@ export function Start({
       offset={keyboardGap}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: bottom + space.md }]}
     >
-      <View style={styles.hello}>
-        <AssistantSymbol size={36} />
+      <View style={[styles.hello, typing && styles.low]}>
+        <AssistantSymbol size={44} />
         <Text variant="title" align="center" accessibilityRole="header">
           {`Como posso ajudar${first ? `, ${first}` : ''}?`}
         </Text>
@@ -45,30 +52,22 @@ export function Start({
           </Text>
         )}
       </View>
-      {visible.map((suggestion, index) => (
-        <Pressable
-          key={suggestion.label}
-          accessibilityRole="button"
-          onPress={() => onChoose(suggestion)}
-          style={({ pressed }) => [
-            styles.suggestion,
-            index > 0 && styles.divided,
-            pressed && { backgroundColor: colors.pressed },
-          ]}
-        >
-          <Icon name="comment-alt" size={16} color={colors.muted} />
-          <Text style={styles.label}>{suggestion.label}</Text>
-        </Pressable>
-      ))}
+      {visible.length > 0 && (
+        <SuggestionList
+          labels={visible.map(({ label }) => label)}
+          onChoose={(index) => onChoose(visible[index])}
+        />
+      )}
       {suggestions.length > SHOWN && (
         <Button
           title={all ? 'Mostrar menos' : 'Mostrar mais sugestões'}
-          variant="link"
+          variant="neutral"
           size="sm"
+          hug
           onPress={() => setAll(!all)}
-          style={styles.more}
         />
       )}
+      <Caution align="center" />
     </KeyboardChatScrollView>
   );
 }
@@ -77,11 +76,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: {
     flexGrow: 1,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    gap: space.md,
+    ...column,
     paddingHorizontal: space.lg,
-    paddingBottom: space.sm,
   },
   hello: {
     flexGrow: 1,
@@ -90,15 +87,5 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingVertical: space.xxl,
   },
-  suggestion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    minHeight: size.touch,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.sm,
-  },
-  divided: { borderTopWidth: hairline, borderTopColor: colors.border },
-  label: { flex: 1 },
-  more: { alignSelf: 'center' },
+  low: { justifyContent: 'flex-end', paddingBottom: 56 },
 });

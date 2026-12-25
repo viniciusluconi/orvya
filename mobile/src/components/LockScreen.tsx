@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Keyboard, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth, useAuthState } from '@/lib/auth';
 import { biometricLabel, biometricLock, confirmIdentity, type BiometricLabel } from '@/lib/biometrics';
+import { hideFromRecents } from '@/lib/recents';
 import { useSignOut } from '@/lib/useSignOut';
 import { colors, space } from '@/theme';
 import { Button } from './Button';
+import { CoverLayer, HIDDEN_BY_SYSTEM } from './CoverLayer';
 import { LogoSymbol } from './Logo';
 import { Text } from './Text';
 
@@ -21,19 +22,26 @@ export function LockScreen() {
   const [away, setAway] = useState(false);
   const [label, setLabel] = useState<BiometricLabel | null>(null);
   const asked = useRef(false);
+  const confirming = useRef(false);
 
   useEffect(() => {
     void biometricLabel().then(setLabel);
+    hideFromRecents(biometricLock.enabled());
     const subscription = AppState.addEventListener('change', (next) => {
-      setAway(next !== 'active' && biometricLock.enabled());
-      if (next === 'background') asked.current = false;
+      setAway(next !== 'active' && !HIDDEN_BY_SYSTEM && biometricLock.enabled());
+      // O código do aparelho pode ser outra tela do sistema: sair para ela ainda é a mesma pergunta.
+      if (next === 'background' && !confirming.current) asked.current = false;
     });
     return () => subscription.remove();
   }, []);
 
   const ask = useCallback(async () => {
     // Sem rosto nem digital cadastrados (removidos depois), o próprio iPhone pede o código do aparelho.
-    if (await confirmIdentity('Confirme que é você para abrir o Orvya')) unlock();
+    confirming.current = true;
+    const confirmed = await confirmIdentity('Confirme que é você para abrir o Orvya').finally(() => {
+      confirming.current = false;
+    });
+    if (confirmed) unlock();
   }, [unlock]);
 
   const asking = locked && !away;
@@ -49,10 +57,11 @@ export function LockScreen() {
   }, [locked, asking, ask]);
 
   if (status === 'signedOut' || (!locked && !away)) return null;
-  const cover = (
-    <Cover asking={asking} label={label} onUnlock={() => void ask()} onLeave={() => void signOut()} />
+  return (
+    <CoverLayer>
+      <Cover asking={asking} label={label} onUnlock={() => void ask()} onLeave={() => void signOut()} />
+    </CoverLayer>
   );
-  return Platform.OS === 'ios' ? <FullWindowOverlay>{cover}</FullWindowOverlay> : cover;
 }
 
 function Cover({
@@ -81,7 +90,7 @@ function Cover({
             block
             onPress={onUnlock}
           />
-          <Button title="Sair da conta" variant="link" onPress={onLeave} />
+          <Button title="Sair da conta" variant="neutral" hug onPress={onLeave} />
         </View>
       )}
     </View>

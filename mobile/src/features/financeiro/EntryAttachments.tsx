@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AddFileButton, AttachmentRow } from '@/components/Attachments';
+import { AddFileButton, AttachmentRow, type AddFileButtonProps } from '@/components/Attachments';
 import { Divider } from '@/components/Card';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
@@ -25,11 +25,14 @@ export function EntryAttachments({
   files,
   canEdit,
   addLabel = 'Adicionar anexo',
+  addVariant,
 }: {
   entryId: string;
   files: EntryAttachment[];
   canEdit: boolean;
   addLabel?: string;
+  /** Largo nos formulários; do tamanho do texto num bloco do registro. */
+  addVariant?: AddFileButtonProps['variant'];
 }) {
   const client = useQueryClient();
   const toast = useToast();
@@ -93,7 +96,12 @@ export function EntryAttachments({
       )}
       {!files.length && !canEdit && <Text tone="muted">Nenhum anexo.</Text>}
       {canEdit && (
-        <AddFileButton label={addLabel} loading={busy && !working} onPick={(picked) => void add(picked)} />
+        <AddFileButton
+          label={addLabel}
+          variant={addVariant}
+          loading={busy && !working}
+          onPick={(picked) => void add(picked)}
+        />
       )}
     </View>
   );

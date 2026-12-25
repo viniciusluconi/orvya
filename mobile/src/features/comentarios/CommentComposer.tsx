@@ -1,17 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
-import { IconButton } from '@/components/Button';
-import { FieldFrame, type TextInputRef } from '@/components/Field';
+import type { TextInputRef } from '@/components/Field';
 import { GlassPressable } from '@/components/Glass';
+import { Icon } from '@/components/Icon';
+import { Fade } from '@/components/Screen';
+import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
+import { RoundAction, WritingBox } from '@/components/WritingBox';
 import { useMembers } from '@/features/comum/lookups';
 import { useMe } from '@/lib/auth';
 import { haptics } from '@/lib/haptics';
 import { normalizeText } from '@/lib/text';
-import { colors, fonts, hairline, size, space, typography } from '@/theme';
+import { colors, column, size, space } from '@/theme';
 import {
   editDraft,
   EMPTY_DRAFT,
@@ -26,8 +29,8 @@ const MAX_LENGTH = 5000;
 const MAX_SUGGESTIONS = 8;
 
 /**
- * Campo de escrever o comentário, com a barra de pessoas que aparece ao digitar "@". `onSend` devolve `false` quando o
- * envio falhou, e o texto fica no campo. O que foi escrito e não enviado continua lá ao voltar para a seção.
+ * Caixa de escrever o comentário, a mesma do Assistente, com a barra de pessoas que aparece ao digitar "@". `onSend` devolve `false`
+ * quando o envio falhou, e o texto fica na caixa. O que foi escrito e não enviado continua lá ao voltar para a seção.
  */
 export function CommentComposer({
   draftKey,
@@ -41,7 +44,6 @@ export function CommentComposer({
   // Carregadas já na abertura, para a barra não esperar no primeiro "@".
   const members = useMembers();
   const [draft, setDraft] = useState(() => client.getQueryData<Draft>(draftKey) ?? EMPTY_DRAFT);
-  const [focused, setFocused] = useState(false);
   const [sending, setSending] = useState(false);
   const input = useRef<TextInputRef>(null);
   const running = useRef(false);
@@ -75,6 +77,7 @@ export function CommentComposer({
     change(sent ? EMPTY_DRAFT : draft);
   };
 
+  const ready = !!draft.text.trim();
   const mention = sending ? null : mentionAt(draft);
   const choose = (person: { id: string; name: string }) => {
     if (!mention) return;
@@ -88,55 +91,45 @@ export function CommentComposer({
     input.current?.focus();
   };
   return (
-    <View style={styles.composer}>
+    <View style={{ backgroundColor: useBackdrop() }}>
+      <Fade edge="top" height={space.lg} />
       {mention && <Suggestions members={members} term={mention.term} onChoose={choose} />}
       <View style={styles.bar}>
-        <FieldFrame focused={focused} style={styles.frame}>
-          <GlassPressable
-            height={36}
-            accessibilityRole="button"
-            accessibilityLabel="Mencionar um colega"
-            disabled={sending}
-            hitSlop={3}
-            onPress={() => {
-              if (!mention) change(startMention(draft));
-              input.current?.focus();
-            }}
-            style={styles.at}
-          >
-            <Text variant="heading" tone="muted" maxFontSizeMultiplier={1.2} style={styles.atText}>
-              @
-            </Text>
-          </GlassPressable>
-          <TextInput
-            ref={input}
-            accessibilityLabel="Novo comentário"
-            placeholder="Escreva um comentário"
-            placeholderTextColor={colors.muted}
-            selectionColor={colors.primary}
-            maxFontSizeMultiplier={1.4}
-            multiline
-            value={draft.text}
-            onChangeText={type}
-            onSelectionChange={({ nativeEvent }) =>
-              setDraft((current) => ({ ...current, caret: nativeEvent.selection.end }))
-            }
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            style={styles.input}
-          />
-          <IconButton
-            icon="paper-plane"
-            label="Comentar"
-            variant="primary"
-            size={36}
-            iconSize={18}
-            loading={sending}
-            disabled={!draft.text.trim()}
-            onPress={() => void send()}
-            style={styles.send}
-          />
-        </FieldFrame>
+        <WritingBox
+          inputRef={input}
+          accessibilityLabel="Novo comentário"
+          placeholder="Escreva um comentário"
+          value={draft.text}
+          onChangeText={type}
+          onSelectionChange={({ nativeEvent }) =>
+            setDraft((current) => ({ ...current, caret: nativeEvent.selection.end }))
+          }
+          start={
+            <RoundAction
+              label="Mencionar um colega"
+              disabled={sending}
+              onPress={() => {
+                if (!mention) change(startMention(draft));
+                input.current?.focus();
+              }}
+            >
+              <Text variant="input" maxFontSizeMultiplier={1} style={styles.at}>
+                @
+              </Text>
+            </RoundAction>
+          }
+          end={
+            <RoundAction
+              label="Comentar"
+              strong={ready}
+              disabled={!ready}
+              loading={sending}
+              onPress={() => void send()}
+            >
+              <Icon name="arrow-up" size="button" color={ready ? colors.onStrong : colors.subtle} />
+            </RoundAction>
+          }
+        />
       </View>
     </View>
   );
@@ -183,7 +176,7 @@ function Suggestions({
       {people.map((member) => (
         <GlassPressable
           key={member.userId}
-          height={40}
+          height={size.control}
           accessibilityRole="button"
           accessibilityLabel={`Mencionar ${member.name}`}
           onPress={() => onChoose({ id: member.userId, name: member.name })}
@@ -201,44 +194,14 @@ function Suggestions({
 }
 
 const styles = StyleSheet.create({
-  composer: {
-    borderTopWidth: hairline,
-    borderTopColor: colors.border,
-    backgroundColor: colors.background,
-  },
   bar: {
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
-    paddingHorizontal: space.md,
+    ...column,
+    paddingHorizontal: space.lg,
     paddingVertical: space.sm,
   },
-  frame: { alignItems: 'flex-end' },
-  // Uma linha com a altura dos campos; depois de seis linhas, o texto rola.
-  input: {
-    flex: 1,
-    minWidth: 0,
-    maxHeight: 152,
-    paddingHorizontal: space.xs,
-    paddingTop: 11,
-    paddingBottom: 11,
-    ...fonts.regular,
-    fontSize: typography.input.fontSize,
-    lineHeight: 22,
-    color: colors.text,
-  },
-  send: { margin: 3 },
-  at: { width: 36, margin: space.xs },
-  atText: fonts.regular,
-  suggestions: {
-    flexGrow: 0,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-  },
-  people: { gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
+  at: { color: colors.action },
+  suggestions: { flexGrow: 0, ...column },
+  people: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.xs },
   person: { maxWidth: 260 },
   personContent: {
     flexDirection: 'row',

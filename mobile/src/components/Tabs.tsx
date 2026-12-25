@@ -2,29 +2,33 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
-import { alpha, colors, hairline, pillShadow, radius, space } from '@/theme';
+import { alpha, colors, column, gradient, layers, pillShadow, radius, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
-import { Icon, type IconName } from './Icon';
+import { Glass } from './Glass';
+import { Fade } from './Screen';
+import { useBackdrop } from './Surface';
 import { Text } from './Text';
 
 export interface TabItem<T extends string = string> {
   value: T;
   label: string;
-  icon?: IconName;
   /** Quantidade ao lado do nome; zero não aparece. */
   count?: number;
-  /** O que o ícone diz além do nome, lido depois dele pelo VoiceOver. */
+  /** O que o nome não diz, lido depois dele pelo VoiceOver. */
   description?: string;
 }
 
-/** Abas com o traço azul do web, numa barra que rola para os lados e mantém a aba atual à vista. */
+/**
+ * As abas do web, só com o nome, a quantidade e o traço azul, dentro de uma cápsula de vidro como a dos botões do cabeçalho.
+ * Rola para os lados e mantém a aba atual à vista.
+ */
 export function Tabs<T extends string>({
   items,
   value,
   onChange,
   onReselect,
-  onLongPress,
   trailing,
+  fixed,
   style,
 }: {
   items: TabItem<T>[];
@@ -32,15 +36,17 @@ export function Tabs<T extends string>({
   onChange: (value: T) => void;
   /** Toque na aba já aberta. */
   onReselect?: (value: T) => void;
-  onLongPress?: (value: T) => void;
   /** Botão fixo no fim da barra. */
   trailing?: React.ReactNode;
+  /** Presa no alto da tela, com o conteúdo rolando por baixo. */
+  fixed?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const line = useSharedValue({ x: 0, width: 0 });
   const [positions, setPositions] = useState<Partial<Record<string, { x: number; width: number }>>>({});
   const [viewport, setViewport] = useState(0);
+  const backdrop = useBackdrop();
   const current = positions[value];
   useEffect(() => {
     if (current && viewport)
@@ -57,75 +63,74 @@ export function Tabs<T extends string>({
     drawn.current = true;
   }, [current, line]);
   const underline = useAnimatedStyle(() => ({
-    width: Math.max(0, line.get().width - 4),
-    transform: [{ translateX: line.get().x + 2 }],
+    width: Math.max(0, line.get().width - TAB_INSET * 2),
+    transform: [{ translateX: line.get().x + TAB_INSET }],
   }));
   return (
-    <View style={[styles.bar, style]} accessibilityRole="tablist">
-      <ScrollView
-        ref={scroll}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
-        contentContainerStyle={styles.tabs}
-      >
-        {items.map((item) => {
-          const active = item.value === value;
-          return (
-            <Pressable
-              key={item.value}
-              accessibilityRole="tab"
-              accessibilityLabel={[item.label, item.description, item.count].filter(Boolean).join(', ')}
-              accessibilityState={{ selected: active }}
-              onLayout={(event) => {
-                const { x, width } = event.nativeEvent.layout;
-                setPositions((all) =>
-                  all[item.value]?.x === x && all[item.value]?.width === width
-                    ? all
-                    : { ...all, [item.value]: { x, width } },
-                );
-              }}
-              onPress={() => {
-                const act = active ? onReselect : onChange;
-                if (!act) return;
-                haptics.selection();
-                act(item.value);
-              }}
-              onLongPress={onLongPress && (() => onLongPress(item.value))}
-              style={styles.tab}
-            >
-              {item.icon && <Icon name={item.icon} size={14} color={colors.muted} strokeWidth={1.5} />}
-              <Text variant="medium" tone={active ? 'default' : 'muted'}>
-                {item.label}
-              </Text>
-              {!!item.count && (
-                <View
-                  style={[
-                    styles.count,
-                    { backgroundColor: active ? colors.tabCountActive : colors.tabCount },
-                  ]}
+    <View
+      accessibilityRole="tablist"
+      style={[styles.bar, fixed && [styles.fixed, { backgroundColor: backdrop }], style]}
+    >
+      {fixed && <Fade edge="bottom" height={space.md} />}
+      <Glass style={styles.glass}>
+        <View style={styles.clip}>
+          <ScrollView
+            ref={scroll}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
+            contentContainerStyle={styles.tabs}
+          >
+            {items.map((item) => {
+              const active = item.value === value;
+              return (
+                <Pressable
+                  key={item.value}
+                  accessibilityRole="tab"
+                  accessibilityLabel={[item.label, item.description, item.count].filter(Boolean).join(', ')}
+                  accessibilityState={{ selected: active }}
+                  onLayout={(event) => {
+                    const { x, width } = event.nativeEvent.layout;
+                    setPositions((all) =>
+                      all[item.value]?.x === x && all[item.value]?.width === width
+                        ? all
+                        : { ...all, [item.value]: { x, width } },
+                    );
+                  }}
+                  onPress={() => {
+                    const act = active ? onReselect : onChange;
+                    if (!act) return;
+                    haptics.selection();
+                    act(item.value);
+                  }}
+                  style={styles.tab}
                 >
-                  <Text variant="tiny" maxFontSizeMultiplier={1.1}>
-                    {item.count.toLocaleString('pt-BR')}
+                  <Text variant="medium" tone={active ? 'default' : 'muted'}>
+                    {item.label}
                   </Text>
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
-        <Animated.View pointerEvents="none" style={[styles.underline, underline]} />
-      </ScrollView>
-      {!!trailing && (
-        <View style={styles.trailing}>
-          <View pointerEvents="none" style={styles.trailingFade} />
-          {trailing}
+                  {!!item.count && (
+                    <View style={[styles.count, active && styles.countActive]}>
+                      <Text variant="tiny" maxFontSizeMultiplier={1.1}>
+                        {item.count.toLocaleString('pt-BR')}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+            <Animated.View pointerEvents="none" style={[styles.underline, underline]} />
+          </ScrollView>
+          {/* A aba que passa da cápsula some aos poucos, em vez de ser cortada na curva dela. */}
+          <View pointerEvents="none" style={[styles.edge, styles.start]} />
+          <View pointerEvents="none" style={[styles.edge, styles.end]} />
         </View>
-      )}
+        {trailing}
+      </Glass>
     </View>
   );
 }
 
-/** Escolha entre poucas opções numa pílula cinza, com a opção atual em branco. */
+/** Escolha entre poucas opções numa pílula cinza, com a opção atual em destaque. */
 export function Segmented<T extends string>({
   items,
   value,
@@ -140,7 +145,7 @@ export function Segmented<T extends string>({
   style?: StyleProp<ViewStyle>;
 }) {
   const [width, setWidth] = useState(0);
-  const step = width ? (width - 8) / items.length : 0;
+  const step = width ? (width - 6) / items.length : 0;
   const index = Math.max(
     0,
     items.findIndex((item) => item.value === value),
@@ -170,7 +175,7 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityLabel={item.label}
             accessibilityState={{ selected: active }}
-            hitSlop={{ top: 4, bottom: 4 }}
+            hitSlop={{ top: 2, bottom: 2 }}
             onPress={() => {
               if (active) return;
               haptics.selection();
@@ -196,56 +201,74 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Respiro de cada lado de uma aba; o traço azul fica entre eles. */
+const TAB_INSET = 10;
+const EDGE = 18;
+/** Perto da cor do vidro nos dois temas. */
+const EDGE_COLOR = layers.white[1];
+
 const styles = StyleSheet.create({
-  bar: {
+  bar: { paddingHorizontal: space.lg, paddingVertical: space.sm },
+  fixed: { zIndex: 1, paddingTop: space.xs },
+  glass: {
+    ...column,
+    // A coluna já conta o respiro das laterais, que aqui é da barra.
+    maxWidth: size.content - space.lg * 2,
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
+    minHeight: size.touch,
+    borderRadius: size.touch / 2,
   },
-  tabs: { paddingHorizontal: space.sm - 2 },
-  trailing: { paddingRight: space.sm },
-  // O nome da aba que passa por trás do botão some aos poucos, em vez de ser cortado.
-  trailingFade: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: -space.xxl,
-    width: space.xxl,
-    backgroundImage: `linear-gradient(to right, ${alpha(colors.background, 0)}, ${colors.background})`,
+  clip: { flex: 1, overflow: 'hidden', borderRadius: size.touch / 2 },
+  tabs: { paddingHorizontal: space.sm },
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: size.touch,
+    paddingHorizontal: TAB_INSET,
   },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: space.sm - 1, height: 44, paddingHorizontal: 10 },
   count: {
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 5,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 9,
+    borderRadius: 10,
+    backgroundColor: colors.neutral,
   },
+  countActive: { backgroundColor: colors.neutralPressed },
   underline: {
     position: 'absolute',
     left: 0,
-    bottom: 0,
-    height: 2,
+    bottom: 4,
+    height: 2.5,
     borderRadius: 2,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.link,
+  },
+  edge: { position: 'absolute', top: 0, bottom: 0, width: EDGE },
+  start: {
+    left: 0,
+    ...gradient('to right', alpha(EDGE_COLOR, 0.9), alpha(EDGE_COLOR, 0)),
+  },
+  end: {
+    right: 0,
+    ...gradient('to right', alpha(EDGE_COLOR, 0), alpha(EDGE_COLOR, 0.9)),
   },
   segmented: {
     flexDirection: 'row',
-    height: 40,
-    padding: 4,
+    height: size.control,
+    padding: 3,
     borderRadius: radius.pill,
     backgroundColor: colors.neutral,
   },
   thumb: {
     position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 4,
+    top: 3,
+    bottom: 3,
+    left: 3,
     borderRadius: radius.pill,
-    backgroundColor: colors.background,
+    backgroundColor: colors.thumb,
     ...pillShadow,
   },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },

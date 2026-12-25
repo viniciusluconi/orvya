@@ -14,11 +14,11 @@ import { goBack } from '@/lib/navigation';
 import { confirmDiscard } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { colors, hairline, size, space } from '@/theme';
+import { column, space } from '@/theme';
 import { Button } from './Button';
-import { HeaderButton } from './Header';
 import { Footer, FOOTER_HEIGHT } from './Screen';
 import { Banner } from './States';
+import { Page } from './Surface';
 import { Text } from './Text';
 import { useToast } from './Toast';
 
@@ -32,8 +32,8 @@ export type Submitted = boolean | (() => void);
 export type FormScrollRef = RefObject<ComponentRef<typeof KeyboardAwareScrollView> | null>;
 
 /**
- * Formulário em folha: "Cancelar" à esquerda, a ação principal fixa no fim, acima do teclado. Sair com alterações
- * pergunta antes; enquanto salva, a tela não fecha; depois de salvar, fecha sem perguntar.
+ * Formulário em folha: fecha arrastando para baixo, sem botão na barra, e a ação principal fica fixa no fim, acima do
+ * teclado. Sair com alterações pergunta antes; enquanto salva, a tela não fecha; depois de salvar, fecha sem perguntar.
  */
 export function FormScreen({
   title,
@@ -87,14 +87,8 @@ export function FormScreen({
     else goBack();
   };
   return (
-    <View style={styles.screen}>
-      <Stack.Screen
-        options={{
-          title,
-          gestureEnabled: !submitting,
-          headerLeft: () => <HeaderButton title="Cancelar" disabled={submitting} onPress={goBack} />,
-        }}
-      />
+    <Page>
+      <Stack.Screen options={{ title, gestureEnabled: !submitting }} />
       <KeyboardAwareScrollView
         ref={scroll}
         style={styles.fill}
@@ -131,7 +125,7 @@ export function FormScreen({
           onPress={() => void submit()}
         />
       </Footer>
-    </View>
+    </Page>
   );
 }
 
@@ -176,7 +170,7 @@ export function useUnsavedGuard(dirty: boolean, busy = false): () => void {
   return release;
 }
 
-/** Grupo de campos com título, separado por uma linha. */
+/** Grupo de campos com título. */
 export function FormSection({
   title,
   required,
@@ -291,22 +285,14 @@ export function useForm<V extends object>(initial: V) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   content: {
+    ...column,
     flexGrow: 1,
     gap: space.xl,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
     padding: space.lg,
     paddingBottom: space.xxl,
   },
   section: { gap: space.lg },
-  sectionHeader: {
-    gap: space.xs,
-    paddingBottom: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-  },
+  sectionHeader: { gap: space.xs },
 });

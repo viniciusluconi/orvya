@@ -6,7 +6,7 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { TagChips } from '@/features/etiquetas/Tags';
 import { openExternalLink } from '@/lib/links';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { MonitorIcon } from './MonitorIcon';
 import type { MatterDetail } from './types';
 import type { MatterMenus } from './useMatterMenus';
@@ -18,7 +18,7 @@ export function MatterSummary({ matter, menus }: { matter: MatterDetail; menus: 
   const { follow, openTags } = menus;
   return (
     <View style={styles.summary}>
-      <Text variant="record" accessibilityRole="header" selectable>
+      <Text variant="title" accessibilityRole="header" selectable>
         {matter.title}
       </Text>
       <View style={styles.line}>
@@ -35,21 +35,17 @@ export function MatterSummary({ matter, menus }: { matter: MatterDetail; menus: 
           <IconButton
             icon="copy"
             label="Copiar número CNJ"
-            size={32}
-            iconSize={14}
-            color={colors.muted}
+            small
             onPress={() => {
               void Clipboard.setStringAsync(cnjFormatted);
-              toast.success('Número CNJ copiado.');
+              toast.copied('Número CNJ copiado.');
             }}
           />
           {!!tribunalUrl && (
             <IconButton
               icon="external-link"
               label="Abrir no tribunal"
-              size={32}
-              iconSize={16}
-              color={colors.muted}
+              small
               onPress={() => void openExternalLink(tribunalUrl)}
             />
           )}
@@ -58,7 +54,7 @@ export function MatterSummary({ matter, menus }: { matter: MatterDetail; menus: 
       <View style={styles.court}>
         {matter.type === 'LAWSUIT' && (
           <View style={styles.monitor}>
-            <MonitorIcon matter={matter} size={16} />
+            <MonitorIcon matter={matter} />
           </View>
         )}
         <Text tone="muted" style={styles.kind}>

@@ -1,7 +1,8 @@
-import { memo, type ReactNode } from 'react';
+import { memo } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Block as Surface, Divider, RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { alpha, colors, hairline, radius, space, typography } from '@/theme';
+import { colors, measureOf, radius, space, typography } from '@/theme';
 import { CopyButton } from './CopyButton';
 import { Inlines, type Base } from './Inline';
 import { ITEM_LANGUAGE } from './itemBlock';
@@ -9,14 +10,10 @@ import { ItemCards } from './ItemCards';
 import { parseSourceBlocks, plainText, settleMarkdown, type Block, type Inline } from './markdown';
 import { tableText } from './markdownOutput';
 
-const BODY: Base = { fontSize: typography.reading.fontSize, lineHeight: typography.reading.lineHeight };
-/** Títulos do web nas molduras estreitas. Daí para baixo, o tamanho do texto. */
-const HEADINGS: Record<number, Base> = {
-  1: { fontSize: 19, lineHeight: 26, bold: true },
-  2: { fontSize: 17, lineHeight: 24, bold: true },
-  3: { fontSize: 17, lineHeight: 24, bold: true },
-};
-const CELL: Base = { fontSize: 13, lineHeight: 18 };
+const BODY: Base = measureOf(typography.reading);
+/** O título principal; os outros têm o tamanho do texto, em negrito. */
+const HEADINGS: Record<number, Base> = { 1: { ...measureOf(typography.section), bold: true } };
+const CELL: Base = measureOf(typography.small);
 const CELL_MIN = 64;
 const CELL_MAX = 220;
 /** Largura média de uma letra das células, para a coluna acompanhar o conteúdo. */
@@ -97,15 +94,15 @@ function BlockView({ block, base, partial }: { block: Block; base: Base; partial
     case 'code':
       if (block.lang === ITEM_LANGUAGE) return <ItemCards code={block.v} partial={partial} />;
       return (
-        <View style={styles.code}>
+        <Surface style={styles.code}>
           <Text selectable style={styles.codeText}>
             {block.v}
           </Text>
           <CopyButton label="Copiar código" text={() => block.v} />
-        </View>
+        </Surface>
       );
     case 'hr':
-      return <View style={styles.rule} />;
+      return <Divider style={styles.rule} />;
     case 'table':
       return <Table block={block} />;
   }
@@ -131,14 +128,11 @@ function Table({ block }: { block: Extract<Block, { t: 'table' }> }) {
     return Math.min(CELL_MAX, Math.max(CELL_MIN, longest * letter + space.md * 2));
   });
   return (
-    <View style={styles.table}>
+    <Surface style={styles.table}>
       <ScrollView horizontal contentContainerStyle={styles.tableContent}>
         <View style={styles.tableGrid}>
           {rows.map((cells, row) => (
-            <View
-              key={row}
-              style={[styles.tableRow, row > 0 && styles.tableDivided, row === 0 && styles.tableHead]}
-            >
+            <View key={row} style={styles.tableRow}>
               {cells.map((cell, column) => (
                 <View key={column} style={[styles.cell, { flexBasis: widths[column] }]}>
                   <Text align={block.align[column] ?? undefined} style={CELL}>
@@ -146,19 +140,19 @@ function Table({ block }: { block: Extract<Block, { t: 'table' }> }) {
                   </Text>
                 </View>
               ))}
+              <RowLine inset={space.md} />
             </View>
           ))}
         </View>
       </ScrollView>
-      <Bar>
+      <View style={styles.bar}>
         <CopyButton label="Copiar tabela" text={() => tableText(block)} />
-      </Bar>
-    </View>
+      </View>
+    </Surface>
   );
 }
 
 const length = (text: string) => text.length;
-const Bar = ({ children }: { children: ReactNode }) => <View style={styles.bar}>{children}</View>;
 
 const styles = StyleSheet.create({
   view: { gap: space.md },
@@ -168,31 +162,13 @@ const styles = StyleSheet.create({
   marker: { minWidth: space.xxl, paddingRight: space.sm, textAlign: 'right' },
   itemContent: { flex: 1, minWidth: 0, gap: space.sm - 2 },
   quote: { gap: space.sm, paddingLeft: space.md, borderLeftWidth: 3, borderLeftColor: colors.border },
-  code: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space.xs,
-    paddingLeft: space.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    backgroundColor: alpha(colors.neutral, 0.5),
-  },
-  codeText: { flex: 1, paddingVertical: space.md, lineHeight: 21 },
-  rule: { height: hairline, marginVertical: space.sm, backgroundColor: colors.border },
-  table: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
+  code: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs, padding: space.sm },
+  codeText: { flex: 1, padding: space.sm },
+  rule: { marginVertical: space.sm },
+  table: { borderRadius: radius.control },
   tableContent: { minWidth: '100%' },
   tableGrid: { flexGrow: 1 },
   tableRow: { flexDirection: 'row' },
-  tableHead: { backgroundColor: alpha(colors.neutral, 0.6) },
-  tableDivided: { borderTopWidth: hairline, borderTopColor: colors.border },
   cell: { flexGrow: 1, flexShrink: 0, paddingHorizontal: space.md, paddingVertical: space.sm },
-  bar: { alignItems: 'flex-end', borderTopWidth: hairline, borderTopColor: colors.border },
+  bar: { alignItems: 'flex-end', padding: space.sm },
 });

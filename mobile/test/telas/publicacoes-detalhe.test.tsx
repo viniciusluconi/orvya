@@ -73,7 +73,7 @@ const READ_ONLY = person({ tenant: { readOnly: true } });
 const button = (name: string | RegExp) => screen.queryByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 const ready = () => screen.findByText('Texto da publicação');
-const menu = async (choose = 'Cancelar') => {
+const menu = async (choose?: string) => {
   const shown = answerMenu(choose);
   await press('Mais ações');
   return shown[0];
@@ -128,12 +128,7 @@ describe('leitura', () => {
   test('copia e compartilha o texto pelo menu', async () => {
     await open();
     await ready();
-    expect(await menu('Copiar texto')).toEqual([
-      'Copiar texto',
-      'Compartilhar texto',
-      'Não é do escritório',
-      'Cancelar',
-    ]);
+    expect(await menu('Copiar texto')).toEqual(['Copiar texto', 'Compartilhar texto', 'Não é do escritório']);
     expect(mockCopy).toHaveBeenCalledWith(TEXT);
     const share = jest
       .spyOn(Share, 'share')
@@ -188,7 +183,7 @@ describe('estados', () => {
       'Adicionar atividade sem concluir a publicação',
     ])
       expect(button(name)).toBeNull();
-    expect(await menu()).toEqual(['Copiar texto', 'Compartilhar texto', 'Cancelar']);
+    expect(await menu()).toEqual(['Copiar texto', 'Compartilhar texto']);
   });
 
   test('só para consulta, sem sugestão nem atividade, o cartão diz que não há nenhuma', async () => {
@@ -481,7 +476,7 @@ describe('atividades', () => {
     await ready();
     const shown = answerMenu('Audiência');
     await press('Adicionar atividade sem concluir a publicação');
-    expect(shown[0]).toEqual(['Prazo', 'Audiência', 'Tarefa', 'Evento', 'Cancelar']);
+    expect(shown[0]).toEqual(['Prazo', 'Audiência', 'Tarefa', 'Evento']);
     expect(screen).toHavePathname('/atividades/nova');
     expect(screen).toHaveSearchParams({
       tipo: 'HEARING',

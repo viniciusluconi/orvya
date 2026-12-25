@@ -35,8 +35,8 @@ export const NOTIFICATION_TYPE_OPTIONS = Object.entries(CONTACT_NOTIFICATION_TYP
 );
 
 export const DEFAULT_VIEWS: ViewChoice[] = [
-  { id: 'all', name: 'Todos os contatos', icon: 'address-book', params: {} },
-  { id: 'mine', name: 'Meus contatos', icon: 'user-check', params: { mine: 'true' } },
+  { id: 'all', name: 'Todos os contatos', params: {} },
+  { id: 'mine', name: 'Meus contatos', params: { mine: 'true' } },
 ];
 
 /** Filtros de uma visão, no lugar de todos os que estavam em vigor. */

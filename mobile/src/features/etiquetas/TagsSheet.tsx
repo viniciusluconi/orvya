@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { SearchField } from '@/components/Field';
+import { MARK, SearchField } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { Skeleton } from '@/components/Loading';
+import { Pop } from '@/components/Pop';
 import { Sheet } from '@/components/Sheet';
 import { ErrorState } from '@/components/States';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { useRefreshAreas } from '@/lib/refresh';
 import { normalizeText } from '@/lib/text';
-import { colors, hairline, radius, size, space } from '@/theme';
+import { colors, radius, size, space } from '@/theme';
 import { useTags, type TagRef } from './api';
 import { TagDot } from './TagDot';
 
@@ -62,9 +64,7 @@ function RecordTags({ open, onClose, entity, id, value, onChanged }: TagsSheetPr
       tall={searchable}
       footer={<Button title="Concluir" size="lg" style={styles.fill} onPress={close} />}
     >
-      {searchable && (
-        <SearchField value={term} onSearch={setTerm} placeholder="Pesquisar" style={styles.search} />
-      )}
+      {searchable && <SearchField value={term} onSearch={setTerm} style={styles.search} />}
       <FlatList
         data={visible}
         keyExtractor={(tag) => tag.id}
@@ -81,9 +81,10 @@ function RecordTags({ open, onClose, entity, id, value, onChanged }: TagsSheetPr
             <TagsSkeleton />
           )
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <TagOption
             tag={item}
+            last={index === visible.length - 1}
             checked={selected.includes(item.id)}
             disabled={full && !selected.includes(item.id)}
             onPress={() => toggle(item.id)}
@@ -96,11 +97,13 @@ function RecordTags({ open, onClose, entity, id, value, onChanged }: TagsSheetPr
 
 function TagOption({
   tag,
+  last,
   checked,
   disabled,
   onPress,
 }: {
   tag: TagRef;
+  last: boolean;
   checked: boolean;
   disabled: boolean;
   onPress: () => void;
@@ -122,12 +125,15 @@ function TagOption({
       ]}
     >
       <View style={[styles.box, checked && styles.boxChecked]}>
-        {checked && <Icon name="check" size={14} color={colors.inverse} strokeWidth={2.4} />}
+        <Pop on={checked}>
+          <Icon name="check" size="small" color={colors.inverse} />
+        </Pop>
       </View>
       <TagDot color={tag.color} />
       <Text variant="input" style={styles.fill}>
         {tag.name}
       </Text>
+      {!last && <RowLine />}
     </Pressable>
   );
 }
@@ -137,7 +143,7 @@ function TagsSkeleton() {
     <View accessible accessibilityLabel="Carregando" accessibilityState={{ busy: true }}>
       {[42, 28, 36, 24].map((width) => (
         <View key={width} style={styles.option}>
-          <Skeleton width={18} height={18} />
+          <Skeleton width={MARK} height={MARK} />
           <Skeleton width={`${width}%`} height={14} />
         </View>
       ))}
@@ -219,19 +225,17 @@ const styles = StyleSheet.create({
     minHeight: size.touch + 4,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm + 2,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
   disabled: { opacity: 0.5 },
+  // A caixa de marcar dos formulários.
   box: {
-    width: 18,
-    height: 18,
+    width: MARK,
+    height: MARK,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.muted,
+    borderWidth: 1.5,
+    borderColor: colors.control,
     borderRadius: radius.badge,
-    backgroundColor: colors.background,
   },
   boxChecked: { borderColor: colors.primary, backgroundColor: colors.primary },
   message: { padding: space.xxl },

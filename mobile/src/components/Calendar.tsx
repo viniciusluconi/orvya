@@ -18,7 +18,7 @@ import {
   WEEKDAYS_SHORT,
 } from '@/lib/calendar';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, size as sizes, space } from '@/theme';
+import { colors, radius, size as sizes, space, type Color } from '@/theme';
 import { IconButton } from './Button';
 import { Chevron } from './Chevron';
 import { GlassPressable } from './Glass';
@@ -39,7 +39,7 @@ export const useToday = () => useSyncExternalStore(watchDay, todayIso, todayIso)
 
 /** Ponto do dia na cor do tipo da atividade. */
 export interface DayMark {
-  color: string;
+  color: Color;
   /** Mais claro: atividade concluída ou cancelada. */
   dim?: boolean;
 }
@@ -129,29 +129,17 @@ export function MonthCalendar({
       onPress={() => setPicking(true)}
       contentStyle={styles.title}
     >
-      <Text variant={header === 'left' ? 'headingMedium' : 'body'} numberOfLines={1}>
+      <Text variant="medium" numberOfLines={1} style={styles.titleText}>
         {monthLabel(month)}
       </Text>
-      <Icon name="angle-down" size={14} color={colors.muted} />
+      <Icon name="angle-down" size="small" />
     </GlassPressable>
   );
   const previous = (
-    <IconButton
-      icon="angle-left"
-      label="Mês anterior"
-      iconSize={16}
-      disabled={!canGoBack}
-      onPress={() => step(-1)}
-    />
+    <IconButton icon="angle-left" label="Mês anterior" disabled={!canGoBack} onPress={() => step(-1)} />
   );
   const next = (
-    <IconButton
-      icon="angle-right"
-      label="Próximo mês"
-      iconSize={16}
-      disabled={!canGoForward}
-      onPress={() => step(1)}
-    />
+    <IconButton icon="angle-right" label="Próximo mês" disabled={!canGoForward} onPress={() => step(1)} />
   );
 
   return (
@@ -276,19 +264,19 @@ function Day({
               styles.circle,
               pressed && { backgroundColor: colors.pressed },
               selected && { backgroundColor: colors.primary },
-              today && { backgroundColor: colors.navy },
+              today && { backgroundColor: colors.strong },
             ]}
           >
             <Text
-              variant="support"
-              tone={today || selected ? 'inverse' : outside ? 'muted' : 'default'}
+              variant="input"
+              tone={today ? 'onStrong' : selected ? 'inverse' : outside ? 'subtle' : 'default'}
               maxFontSizeMultiplier={1.3}
             >
               {Number(iso.slice(8))}
             </Text>
             {count > 0 && (
               <View style={[styles.count, count > 99 && styles.countWide]}>
-                <Text variant="tiny" maxFontSizeMultiplier={1} style={{ color: colors.icon }}>
+                <Text variant="tiny" maxFontSizeMultiplier={1}>
                   {count > 99 ? '99+' : count}
                 </Text>
               </View>
@@ -379,7 +367,6 @@ export function MonthPicker({ value, onSelect, min, max, style }: MonthPickerPro
         <IconButton
           icon="angle-left"
           label={choosingYear ? 'Anos anteriores' : 'Ano anterior'}
-          iconSize={16}
           disabled={(choosingYear ? page : year) <= firstYear}
           onPress={() => move(-1)}
         />
@@ -392,13 +379,14 @@ export function MonthPicker({ value, onSelect, min, max, style }: MonthPickerPro
           onPress={() => setChoosingYear(!choosingYear)}
           contentStyle={styles.title}
         >
-          <Text>{choosingYear ? `${page} – ${page + YEARS_PER_PAGE - 1}` : year}</Text>
-          <Chevron open={choosingYear} size={14} />
+          <Text variant="medium" style={styles.titleText}>
+            {choosingYear ? `${page} – ${page + YEARS_PER_PAGE - 1}` : year}
+          </Text>
+          <Chevron open={choosingYear} />
         </GlassPressable>
         <IconButton
           icon="angle-right"
           label={choosingYear ? 'Próximos anos' : 'Próximo ano'}
-          iconSize={16}
           disabled={(choosingYear ? page + YEARS_PER_PAGE - 1 : year) >= lastYear}
           onPress={() => move(1)}
         />
@@ -422,7 +410,7 @@ export function MonthPicker({ value, onSelect, min, max, style }: MonthPickerPro
                 option.disabled && styles.disabled,
               ]}
             >
-              <Text tone={option.selected ? 'default' : 'primary'} numberOfLines={1}>
+              <Text variant={option.selected ? 'strong' : 'body'} numberOfLines={1}>
                 {option.text}
               </Text>
             </Pressable>
@@ -461,13 +449,7 @@ export function PeriodNav({
 }: PeriodNavProps) {
   return (
     <View style={[styles.period, style]}>
-      <IconButton
-        icon="angle-left"
-        label={previousLabel}
-        iconSize={16}
-        disabled={disabled}
-        onPress={onPrevious}
-      />
+      <IconButton icon="angle-left" label={previousLabel} disabled={disabled} onPress={onPrevious} />
       {onPress ? (
         <GlassPressable
           height={sizes.control}
@@ -481,10 +463,10 @@ export function PeriodNav({
           style={[styles.periodLabel, styles.shrink]}
           contentStyle={styles.title}
         >
-          <Text numberOfLines={1} style={styles.shrink}>
+          <Text variant="medium" numberOfLines={1} style={[styles.titleText, styles.shrink]}>
             {label}
           </Text>
-          <Icon name="angle-down" size={14} color={colors.muted} />
+          <Icon name="angle-down" size="small" />
         </GlassPressable>
       ) : (
         <Text
@@ -496,13 +478,13 @@ export function PeriodNav({
           {label}
         </Text>
       )}
-      <IconButton icon="angle-right" label={nextLabel} iconSize={16} disabled={disabled} onPress={onNext} />
+      <IconButton icon="angle-right" label={nextLabel} disabled={disabled} onPress={onNext} />
     </View>
   );
 }
 
 const WEEKDAY_HEIGHT = 24;
-const CIRCLE = 32;
+const CIRCLE = 34;
 
 const styles = StyleSheet.create({
   root: { width: '100%' },
@@ -514,6 +496,7 @@ const styles = StyleSheet.create({
   },
   arrows: { flexDirection: 'row', gap: space.xs },
   title: { flexDirection: 'row', gap: space.xs, paddingHorizontal: space.lg },
+  titleText: { color: colors.action },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, minHeight: WEEKDAY_HEIGHT, paddingVertical: space.xs },
   day: { flex: 1, minHeight: sizes.touch, alignItems: 'center', justifyContent: 'center' },
@@ -534,10 +517,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.control,
-    backgroundColor: colors.background,
+    borderRadius: 8,
+    backgroundColor: colors.avatar,
   },
   // Mais para fora, para não cobrir o número do dia.
   countWide: { right: -12 },

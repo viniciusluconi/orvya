@@ -3,7 +3,7 @@ name: Atendimentos
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:

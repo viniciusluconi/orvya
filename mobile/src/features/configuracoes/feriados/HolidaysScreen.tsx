@@ -5,9 +5,10 @@ import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { GroupedList, GroupTitle, ListHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Segmented } from '@/components/Tabs';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
@@ -15,7 +16,7 @@ import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { date } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { ActionRow } from '../ActionRow';
 import { adminOnly } from '../adminOnly';
 import { useAction } from '../useAction';
@@ -51,22 +52,19 @@ function Holidays() {
   };
 
   return (
-    <>
+    <Page grouped>
       <Stack.Screen
         options={{
           title: TITLE,
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Adicionar feriado',
-                  hidden: perms.readOnly,
-                  onPress: () => router.push('/configuracoes/feriados/novo'),
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar feriado',
+                hidden: perms.readOnly,
+                onPress: () => router.push('/configuracoes/feriados/novo'),
+              },
+            ]),
         }}
       />
       <GroupedList
@@ -96,7 +94,7 @@ function Holidays() {
           />
         )}
       />
-    </>
+    </Page>
   );
 }
 
@@ -105,7 +103,6 @@ function HolidayRow({ holiday, onRemove }: { holiday: Holiday; onRemove?: () => 
   const details = [date(holiday.date), placeText(holiday)].filter(Boolean).join(' · ');
   return (
     <ActionRow
-      name={holiday.name}
       actions={
         onRemove
           ? [
@@ -120,32 +117,25 @@ function HolidayRow({ holiday, onRemove }: { holiday: Holiday; onRemove?: () => 
           : []
       }
       accessibilityLabel={`${holiday.name}, ${details}, ${scope}`}
-      style={styles.row}
       trailing={
         <View style={styles.trailing}>
           <Badge tone={holiday.isNational ? 'neutral' : 'info'} style={styles.scope}>
             {scope}
           </Badge>
           {onRemove && (
-            <IconButton
-              icon="trash-alt"
-              label={`Remover ${holiday.name}`}
-              color={colors.muted}
-              onPress={onRemove}
-            />
+            <IconButton icon="trash-alt" label={`Remover ${holiday.name}`} small onPress={onRemove} />
           )}
         </View>
       }
     >
-      <Text variant="medium">{holiday.name}</Text>
+      <Text variant="strong">{holiday.name}</Text>
       <Text tone="muted">{details}</Text>
     </ActionRow>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { alignItems: 'center' },
-  trailing: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  trailing: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: space.sm },
   scope: { alignSelf: 'center' },
 });
 

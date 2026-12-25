@@ -90,7 +90,7 @@ export function LinkSheet({
           type="contact"
           value={contact}
           onChange={setContact}
-          placeholder="Buscar contato"
+          placeholder="Pesquisar"
           disabled={busy}
         />
         <RecordField
@@ -98,7 +98,7 @@ export function LinkSheet({
           type="matter"
           value={matter}
           onChange={setMatter}
-          placeholder="Buscar processo"
+          placeholder="Pesquisar"
           disabled={busy}
           hint={
             restricted

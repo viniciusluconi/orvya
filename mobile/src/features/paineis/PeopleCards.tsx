@@ -87,7 +87,7 @@ export function CountByPerson({
             name: person.name,
             value: person.pct ?? person.count,
             text: textOf(person),
-            parts: [{ color: colors.navy, value: 1 }],
+            parts: [{ color: colors.strong, value: 1 }],
           }))}
         />
       )}

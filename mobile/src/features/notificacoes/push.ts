@@ -85,7 +85,7 @@ async function register(userId: string, token: string) {
     await api.post('/me/devices', {
       token,
       environment: await iphone.environment(),
-      platform: 'IOS',
+      platform: iphone.platform,
       appVersion: APP_VERSION,
     });
     storage.set(OWNER, userId);
@@ -98,7 +98,7 @@ async function register(userId: string, token: string) {
 watchSession({
   leaving: async () => {
     if (!registered) return;
-    await api.del(`/me/devices/${registered.token}`, undefined, { timeout: 3_000 });
+    await api.del(iphone.addressOf(registered.token), undefined, { timeout: 3_000 });
     // Sem registro em vigor, a sessão que continuar aberta (a saída falhou) registra o aparelho de novo.
     registered = null;
     removed = true;

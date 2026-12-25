@@ -62,17 +62,21 @@ export const CLEARED: AgendaFilters = {
   status: 'OPEN',
 };
 
+/** Sem filtro além do padrão: o escritório todo, de todos os tipos, a concluir. */
+export const isCleared = ({ people, types, status }: AgendaFilters) =>
+  !people.length && types.length === CLEARED.types.length && status === CLEARED.status;
+
 export interface AgendaState {
   view: AgendaView;
   /** Dia escolhido: a semana e o mês à vista são os dele. */
   day: string;
-  /** Período próprio da lista: um dia só, ou o que veio de um atalho do Início. */
+  /** Período próprio da lista: um dia só, ou o que veio de um atalho. */
   range: { from: string; to: string } | null;
   /** Todas as atrasadas, de qualquer data. */
   overdue: boolean;
   filters: AgendaFilters;
   /**
-   * Aberta por um atalho (um número do Início, um aviso): mostra o escritório todo, como o número contou, e o que muda
+   * Aberta por um atalho (um link do web, um aviso): mostra o escritório todo, como o número contou, e o que muda
    * aqui não vira preferência.
    */
   visiting: boolean;
@@ -81,19 +85,16 @@ export interface AgendaState {
 const isListOf = (value: unknown, allowed: readonly string[]) =>
   Array.isArray(value) && value.length > 0 && value.every((item) => allowed.includes(item as string));
 
-/** Visão e filtros guardados no aparelho. O que não for reconhecido volta ao padrão: semana, todos e a concluir. */
-export function savedAgenda(saved: unknown): Pick<AgendaState, 'view' | 'filters'> {
-  const { view, filters } = (saved ?? {}) as { view?: unknown; filters?: Partial<AgendaFilters> };
+/** Filtros guardados no aparelho. O que não for reconhecido volta ao padrão: todos e a concluir. */
+export function savedFilters(saved: unknown): AgendaFilters {
+  const { filters } = (saved ?? {}) as { filters?: Partial<AgendaFilters> };
   return {
-    view: VIEWS.find((option) => option.value === view)?.value ?? 'semana',
-    filters: {
-      people: Array.isArray(filters?.people)
-        ? filters.people.filter((id) => typeof id === 'string')
-        : CLEARED.people,
-      roles: isListOf(filters?.roles, CLEARED.roles) ? filters!.roles! : CLEARED.roles,
-      types: isListOf(filters?.types, CLEARED.types) ? filters!.types! : CLEARED.types,
-      status: STATUSES.find((option) => option.value === filters?.status)?.value ?? CLEARED.status,
-    },
+    people: Array.isArray(filters?.people)
+      ? filters.people.filter((id) => typeof id === 'string')
+      : CLEARED.people,
+    roles: isListOf(filters?.roles, CLEARED.roles) ? filters!.roles! : CLEARED.roles,
+    types: isListOf(filters?.types, CLEARED.types) ? filters!.types! : CLEARED.types,
+    status: STATUSES.find((option) => option.value === filters?.status)?.value ?? CLEARED.status,
   };
 }
 
@@ -199,9 +200,17 @@ export interface Slot {
   columns: number;
 }
 
-/** Posição de cada horário na grade do dia. Os que se sobrepõem dividem a largura. */
-export function layoutDay(items: Activity[]): { slots: Slot[]; hidden: { hour: number; count: number }[] } {
+/**
+ * Posição de cada horário na grade do dia. Os que se sobrepõem dividem a largura, até `most` começando na mesma hora; quando
+ * passam disso, aparecem só os primeiros (`crowded`), e os demais são contados.
+ */
+export function layoutDay(
+  items: Activity[],
+  most = PER_HOUR,
+  crowded = most,
+): { slots: Slot[]; hidden: { hour: number; count: number }[] } {
   const perHour = new Map<number, number>();
+  const shown = (hour: number) => (perHour.get(hour)! > most ? crowded : most);
   const timed = items
     .filter(isTimed)
     .map((activity) => {
@@ -217,12 +226,13 @@ export function layoutDay(items: Activity[]): { slots: Slot[]; hidden: { hour: n
       };
     })
     .sort((a, b) => a.start - b.start || b.end - a.end)
-    .filter(({ start }) => {
-      const hour = Math.floor(start / 60);
-      const count = (perHour.get(hour) ?? 0) + 1;
-      perHour.set(hour, count);
-      return count <= PER_HOUR;
-    });
+    .map((item) => {
+      const hour = Math.floor(item.start / 60);
+      const order = (perHour.get(hour) ?? 0) + 1;
+      perHour.set(hour, order);
+      return { ...item, hour, order };
+    })
+    .filter(({ hour, order }) => order <= shown(hour));
 
   const slots: Slot[] = [];
   let group: Slot[] = [];
@@ -233,7 +243,7 @@ export function layoutDay(items: Activity[]): { slots: Slot[]; hidden: { hour: n
     group = [];
     ends = [];
   };
-  for (const item of timed) {
+  for (const { hour: _hour, order: _order, ...item } of timed) {
     if (group.length && item.start >= Math.max(...ends)) close();
     const free = ends.findIndex((end) => end <= item.start);
     const column = free < 0 ? ends.length : free;
@@ -244,8 +254,8 @@ export function layoutDay(items: Activity[]): { slots: Slot[]; hidden: { hour: n
   return {
     slots,
     hidden: [...perHour]
-      .filter(([, count]) => count > PER_HOUR)
-      .map(([hour, count]) => ({ hour, count: count - PER_HOUR })),
+      .filter(([, count]) => count > most)
+      .map(([hour, count]) => ({ hour, count: count - crowded })),
   };
 }
 

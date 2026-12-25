@@ -4,7 +4,7 @@ import Svg, { Rect } from 'react-native-svg';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
-import { colors, space } from '@/theme';
+import { colors, space, useShade, type Color } from '@/theme';
 import { stackStarts } from './rules';
 
 export interface Bar {
@@ -15,7 +15,7 @@ export interface Bar {
   /** Texto no fim da linha. */
   text: string;
   /** Partes da barra, na ordem do desenho. */
-  parts: { color: string; value: number }[];
+  parts: { color: Color; value: number }[];
   /** Conteúdo da barra em palavras: aparece ao tocar e completa a leitura em voz alta. */
   detail?: string;
 }
@@ -92,7 +92,7 @@ export function BarList({
       {visible.length < bars.length && (
         <Button
           title={`Ver todos (${bars.length})`}
-          variant="link"
+          variant="neutral"
           size="sm"
           style={styles.all}
           onPress={onShowAll}
@@ -106,6 +106,7 @@ const THICKNESS = 14;
 
 /** A largura das partes é uma porcentagem da barra: o desenho acompanha a tela sem precisar de medida. */
 function Parts({ parts }: { parts: Bar['parts'] }) {
+  const shade = useShade();
   const starts = stackStarts(parts.map((part) => part.value));
   const total = parts.reduce((sum, part) => sum + part.value, 0);
   const percent = (value: number) => `${(value / total) * 100}%`;
@@ -115,11 +116,11 @@ function Parts({ parts }: { parts: Bar['parts'] }) {
         ({ value, color }, index) =>
           value > 0 && (
             <Rect
-              key={color}
+              key={index}
               x={percent(starts[index])}
               width={percent(value)}
               height={THICKNESS}
-              fill={color}
+              fill={shade(color)}
             />
           ),
       )}

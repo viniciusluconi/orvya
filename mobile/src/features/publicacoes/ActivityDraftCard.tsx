@@ -6,12 +6,13 @@ import { DateField, TimeField } from '@/components/DateFields';
 import { Checkbox, TextField } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { SelectField } from '@/components/Select';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { MemberField } from '@/features/comum/fields';
 import { useMembers } from '@/features/comum/lookups';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { colors, radius, space } from '@/theme';
+import { space } from '@/theme';
 import { ActivityTypeBadge } from './ActivityTypeBadge';
 import { dateLabel, isTimed, type ActivityDraft } from './assign';
 
@@ -51,7 +52,7 @@ export function ActivityDraftCard({
   const name = title.trim() || `Atividade ${position}`;
 
   return (
-    <View style={[styles.card, invalid && styles.invalid]}>
+    <Block padded style={styles.card}>
       <View style={styles.head}>
         <Checkbox
           checked={checked}
@@ -80,9 +81,7 @@ export function ActivityDraftCard({
               </Text>
             )}
           </View>
-          {checked && !invalid && (
-            <Icon name={open ? 'angle-up' : 'edit'} size={18} color={open ? colors.muted : colors.primary} />
-          )}
+          {checked && !invalid && <Icon name={open ? 'angle-up' : 'edit'} size={open ? 'small' : 'text'} />}
         </Pressable>
       </View>
       {open && (
@@ -142,22 +141,20 @@ export function ActivityDraftCard({
         </Text>
       )}
       {draft.added && (
-        <Button title="Retirar atividade" variant="link" size="sm" onPress={onRemove} style={styles.remove} />
+        <Button
+          title="Retirar atividade"
+          variant="neutral"
+          size="sm"
+          onPress={onRemove}
+          style={styles.remove}
+        />
       )}
-    </View>
+    </Block>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: space.md,
-    padding: space.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-  },
-  invalid: { borderColor: colors.danger },
+  card: { gap: space.md },
   head: { flexDirection: 'row', gap: space.md },
   summary: { flex: 1, flexDirection: 'row', gap: space.md },
   off: { opacity: 0.5 },

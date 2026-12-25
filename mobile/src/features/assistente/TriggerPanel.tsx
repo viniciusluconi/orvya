@@ -3,7 +3,7 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '@/components/Button';
 import { Text } from '@/components/Text';
-import { colors, floatingShadow, hairline, radius, space } from '@/theme';
+import { colors, glassShadow, radius, space } from '@/theme';
 import { useChatConfig } from './api';
 import { assistantError } from './errors';
 import { DeepRow, MentionRow, PickerMessage, SkillRow, useMentionSearch } from './PickerRows';
@@ -46,14 +46,7 @@ export function TriggerPanel({
         <Text variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.title}>
           {mention ? 'Citar um item do Orvya' : 'Habilidades'}
         </Text>
-        <IconButton
-          icon="times"
-          label="Fechar a lista"
-          size={32}
-          iconSize={14}
-          color={colors.muted}
-          onPress={onClose}
-        />
+        <IconButton icon="times" label="Fechar a lista" small onPress={onClose} />
       </View>
       <ScrollView
         style={{ maxHeight: Math.max(LIST_MIN, Math.min(room, height * 0.4)) }}
@@ -112,7 +105,7 @@ function Skills({
     return <PickerMessage>{isPending ? 'Buscando…' : `Nenhuma habilidade com “${query}”.`}</PickerMessage>;
   return (
     <>
-      {matches.deep && <DeepRow selected={false} onPress={onDeep} />}
+      {matches.deep && <DeepRow onPress={onDeep} />}
       {matches.skills.map((skill) => (
         <SkillRow key={skill.id} skill={skill} onPress={() => onSkill(skill)} />
       ))}
@@ -123,22 +116,19 @@ function Skills({
 const styles = StyleSheet.create({
   panel: {
     marginBottom: space.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.card,
     borderCurve: 'continuous',
-    backgroundColor: colors.background,
+    backgroundColor: colors.raised,
     overflow: 'hidden',
-    ...floatingShadow,
+    ...glassShadow,
   },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: space.lg,
-    paddingRight: space.xs,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
+    paddingRight: space.sm,
+    paddingVertical: space.sm,
   },
   title: { flex: 1 },
-  group: { paddingHorizontal: space.lg, paddingTop: space.sm, textTransform: 'uppercase' },
+  group: { paddingHorizontal: space.lg, paddingTop: space.sm },
 });

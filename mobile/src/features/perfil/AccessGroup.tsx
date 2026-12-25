@@ -5,6 +5,7 @@ import { masks } from '@orvya/ui/masks';
 import { GoogleMark } from '@/components/Logo';
 import { MenuGroup } from '@/components/Row';
 import { useToast } from '@/components/Toast';
+import { SYSTEM, THIS_DEVICE } from '@/lib/device';
 import { api, ApiError } from '@/lib/api';
 import { useAuth, useMe } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -29,7 +30,10 @@ const OPERATIONS: Record<
   },
   'unlink-apple': {
     title: 'Desconectar ID Apple',
-    description: 'Confirme sua senha. Depois, não será mais possível entrar com a Apple, nem no iPhone.',
+    description:
+      SYSTEM === 'iOS'
+        ? `Confirme sua senha. Depois, não será mais possível entrar com a Apple, nem no ${THIS_DEVICE}.`
+        : 'Confirme sua senha. Depois, não será mais possível entrar com a Apple.',
     confirmLabel: 'Desconectar',
     danger: true,
     done: 'ID Apple desconectado.',
@@ -163,7 +167,7 @@ export function AccessGroup() {
             empty={!apple}
             hint={
               !apple
-                ? 'Entre no Orvya com a Apple, no navegador e no iPhone.'
+                ? `Entre no Orvya com a Apple, no navegador e no ${THIS_DEVICE}.`
                 : apple.linkedAt
                   ? `Conectado em ${dateTime(apple.linkedAt)}`
                   : undefined

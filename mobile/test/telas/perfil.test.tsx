@@ -9,16 +9,8 @@ import { pickPhotos, takePhoto } from '@/lib/files';
 import { openExternalLink } from '@/lib/links';
 import type { Me } from '@/lib/me';
 import { requestAppleCredential } from '@/lib/sign-in';
-import {
-  answerAlert,
-  chooseInMenu,
-  clearDevice,
-  deviceValues,
-  holdDialogs,
-  menuOptions,
-  preferences,
-  privacy,
-} from '../dados/perfil';
+import { answerAlert, clearDevice, deviceValues, holdDialogs, preferences, privacy } from '../dados/perfil';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, ME, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
@@ -249,17 +241,22 @@ describe('contas conectadas', () => {
 });
 
 describe('foto', () => {
+  /** Abre o menu do botão da foto e escolhe uma opção. */
+  const choosePhoto = async (option: string) => {
+    chooseFromMenus(option);
+    await fireEvent.press(await screen.findByTestId('foto'));
+  };
+
   test('envia a foto escolhida e recusa a grande demais', async () => {
     await openProfile({}, { 'POST /me/photo': { hasPhoto: true } });
-    await fireEvent.press(await screen.findByTestId('foto'));
-    expect(menuOptions()).toEqual(['Tirar foto', 'Escolher das fotos', 'Cancelar']);
     (pickPhotos as jest.Mock).mockResolvedValueOnce([{ ...PHOTO, size: 6 * 1024 * 1024 }]);
-    await chooseInMenu('Escolher das fotos');
+    await choosePhoto('Escolher das fotos');
+    expect(openedMenus.at(-1)?.options).toEqual(['Tirar foto', 'Escolher das fotos']);
     expect(await screen.findByText('Escolha uma imagem de até 5 MB.')).toBeTruthy();
     expect(server.sent('POST /me/photo')).toEqual([]);
     (takePhoto as jest.Mock).mockResolvedValueOnce([PHOTO]);
     server.on({ 'GET /auth/me': person({ user: { hasPhoto: true } }) });
-    await chooseInMenu('Tirar foto');
+    await choosePhoto('Tirar foto');
     expect(await screen.findByText('Foto atualizada.')).toBeTruthy();
     expect(takePhoto).toHaveBeenCalledWith({ square: true });
     expect((server.sent('POST /me/photo')[0].body as FormData).get('file')).toBeTruthy();
@@ -275,19 +272,18 @@ describe('foto', () => {
         }),
       },
     );
-    await fireEvent.press(await screen.findByTestId('foto'));
     (pickPhotos as jest.Mock).mockResolvedValueOnce([]);
-    await chooseInMenu('Escolher das fotos');
+    await choosePhoto('Escolher das fotos');
     expect(server.sent('POST /me/photo')).toEqual([]);
     (pickPhotos as jest.Mock).mockResolvedValueOnce([PHOTO]);
-    await chooseInMenu('Escolher das fotos');
+    await choosePhoto('Escolher das fotos');
     expect(await screen.findByText('Formato inválido. Envie uma imagem JPG, PNG ou WEBP.')).toBeTruthy();
   });
 
   test('remover pergunta antes', async () => {
     await openProfile({ hasPhoto: true }, { 'DELETE /me/photo': undefined });
-    await fireEvent.press(await screen.findByTestId('foto'));
-    await chooseInMenu('Remover foto');
+    await choosePhoto('Remover foto');
+    expect(openedMenus.at(-1)?.destructive).toEqual(['Remover foto']);
     expect(server.sent('DELETE /me/photo')).toEqual([]);
     server.on({ 'GET /auth/me': ME });
     await answerAlert('Remover');

@@ -94,9 +94,7 @@ export function TitleField({
           )
         }
       >
-        {!!titles.data?.length && (
-          <SearchField value={term} onSearch={setTerm} placeholder="Pesquisar" style={styles.search} />
-        )}
+        {!!titles.data?.length && <SearchField value={term} onSearch={setTerm} style={styles.search} />}
         <FlatList
           data={items}
           keyExtractor={(item) => item.id}
@@ -126,7 +124,7 @@ export function TitleField({
                   <Button
                     title={`Cadastrar “${term}”`}
                     icon="plus"
-                    variant="link"
+                    variant="neutral"
                     onPress={() => register(term)}
                   />
                 )}

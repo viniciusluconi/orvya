@@ -1,10 +1,12 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { IconButton } from '@/components/Button';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
+import type { MenuAction } from '@/components/Menu';
 import { ScrollScreen } from '@/components/Screen';
 import { EmptyState, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Tabs } from '@/components/Tabs';
 import { ContactSignaturesPanel } from '@/features/assinaturas/ContactSignaturesPanel';
 import { ContactAssistantCard } from '@/features/assistente/cards';
@@ -21,12 +23,11 @@ import { ContactFeesPanel } from '@/features/honorarios/FeesPanel';
 import { MessagesPanel } from '@/features/mensagens/MessagesPanel';
 import { ContactMattersPanel } from '@/features/processos/ContactMattersPanel';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { isNotFound } from '@/lib/errors';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { ContactData } from './ContactData';
 import { ContactHeader } from './ContactHeader';
 import { ContactSkeleton } from './ContactSkeleton';
@@ -41,10 +42,10 @@ export function ContactScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const contact = useContact(id);
   useRefetchOnFocus(contact);
-  if (!contact.data && isNotFound(contact.error))
-    return (
-      <>
-        <Stack.Screen options={{ title: 'Contato' }} />
+  return (
+    <Page grouped>
+      <Stack.Screen options={{ title: contact.data?.name ?? 'Contato' }} />
+      {!contact.data && isNotFound(contact.error) ? (
         <EmptyState
           illustration="not-found"
           title="Contato não encontrado"
@@ -54,26 +55,21 @@ export function ContactScreen() {
             onPress: () => router.dismissTo('/contatos' as Href),
           }}
         />
-      </>
-    );
-  return (
-    <View style={styles.screen}>
-      <Stack.Screen options={{ title: contact.data?.name ?? 'Contato' }} />
-      <QueryView query={contact} loading={<ContactSkeleton />}>
-        {(data) => <ContactDetail contact={data} onRefresh={contact.refetch} />}
-      </QueryView>
-    </View>
+      ) : (
+        <QueryView query={contact} loading={<ContactSkeleton />}>
+          {(data) => <ContactDetail contact={data} onRefresh={contact.refetch} />}
+        </QueryView>
+      )}
+    </Page>
   );
 }
 
 function ContactDetail({ contact, onRefresh }: { contact: Contact; onRefresh: () => Promise<unknown> }) {
   const perms = usePerms();
   const reference = { id: contact.id, label: contact.name };
-  const add = useAddMenu(
-    ['MATTER', 'CONSULTATION', 'DOCUMENT', 'HONORARY', 'EXPENSE'],
-    { contact: reference },
-    'Adicionar ao contato',
-  );
+  const add = useAddMenu(['MATTER', 'CONSULTATION', 'DOCUMENT', 'HONORARY', 'EXPENSE'], {
+    contact: reference,
+  });
   const { edit, remove } = useContactActions(contact);
   const refresh = useRefreshAreas();
   const summary = useContactSummary(contact.id);
@@ -84,46 +80,41 @@ function ContactDetail({ contact, onRefresh }: { contact: Contact; onRefresh: ()
   const askAssistant = useAskAssistant();
   const [tagging, setTagging] = useState(false);
 
-  const more = () =>
-    showMenu(
-      [
-        askAssistant({ type: 'contact', id: contact.id, label: contact.name }),
-        { label: 'Etiquetas', hidden: perms.readOnly, onPress: () => setTagging(true) },
-        {
-          label: 'Excluir contato',
-          destructive: true,
-          hidden: !remove,
-          onPress: () => {
-            void remove?.().then((removed) => {
-              if (removed) goBack();
-            });
-          },
-        },
-      ],
-      { title: contact.name },
-    );
+  const more: MenuAction[] = [
+    askAssistant({ type: 'contact', id: contact.id, label: contact.name }),
+    { label: 'Etiquetas', icon: 'tag', hidden: perms.readOnly, onPress: () => setTagging(true) },
+    {
+      label: 'Excluir contato',
+      icon: 'trash-alt',
+      destructive: true,
+      hidden: !remove,
+      onPress: () => {
+        void remove?.().then((removed) => {
+          if (removed) goBack();
+        });
+      },
+    },
+  ];
 
   return (
     <>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                { icon: 'plus', label: 'Adicionar ao contato', hidden: !add.available, onPress: add.open },
-                { icon: 'edit', label: 'Editar contato', hidden: !edit, onPress: () => edit?.() },
-                {
-                  icon: 'ellipsis-h',
-                  label: 'Mais ações',
-                  hidden: perms.readOnly,
-                  onPress: more,
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              { icon: 'plus', label: 'Adicionar ao contato', hidden: !add.available, ...add.button },
+              { icon: 'edit', label: 'Editar contato', hidden: !edit, onPress: () => edit?.() },
+              {
+                icon: 'ellipsis-h',
+                label: 'Mais ações',
+                hidden: perms.readOnly,
+                menu: { actions: more },
+              },
+            ]),
         }}
       />
       <Tabs
+        fixed
         items={sections}
         value={section}
         onChange={open}
@@ -131,23 +122,20 @@ function ContactDetail({ contact, onRefresh }: { contact: Contact; onRefresh: ()
           <IconButton
             icon="angle-down"
             label="Todas as seções"
-            onPress={() =>
-              showMenu(
-                sections.map(({ value, label, count }) => ({
-                  label: count ? `${label} (${count})` : label,
-                  onPress: () => open(value),
-                })),
-                { title: contact.name },
-              )
-            }
+            small
+            menu={{
+              actions: sections.map(({ value, label, count }) => ({
+                label: count ? `${label} (${count})` : label,
+                selected: value === section,
+                onPress: () => open(value),
+              })),
+            }}
+            style={styles.all}
           />
         }
       />
       {section === 'cadastro' ? (
-        <ScrollScreen
-          gap={space.xxl}
-          onRefresh={() => Promise.all([onRefresh(), summary.refetch(), refresh('captain')])}
-        >
+        <ScrollScreen onRefresh={() => Promise.all([onRefresh(), summary.refetch(), refresh('captain')])}>
           <ContactHeader contact={contact} />
           <ContactAssistantCard contactId={contact.id} />
           <ContactData contact={contact} />
@@ -194,4 +182,7 @@ function SectionPanel({ section, contact }: { section: Exclude<Section, 'cadastr
   }
 }
 
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.background } });
+const styles = StyleSheet.create({
+  // Da borda da cápsula, a mesma folga de cima e de baixo.
+  all: { marginRight: space.xs + 2 },
+});

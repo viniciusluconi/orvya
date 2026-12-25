@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { SkeletonRows } from '@/components/Loading';
@@ -14,7 +14,7 @@ import { api } from '@/lib/api';
 import { confirm } from '@/lib/dialogs';
 import { isNotFound } from '@/lib/errors';
 import { dateTime, plural, relative } from '@/lib/format';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { describeDevice } from './device';
 
 /** Um acesso aberto da conta (GET /auth/sessions), do mais recente para o mais antigo. */
@@ -72,11 +72,18 @@ export function SessionsScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Acessos' }} />
-      <ScrollScreen onRefresh={() => query.refetch()} gap={space.xl}>
-        <Text variant="support" tone="muted">
+      <ScrollScreen grouped onRefresh={() => query.refetch()} gap={space.xl}>
+        <Text tone="muted" style={styles.intro}>
           Encerre os acessos que você não reconhece e, depois, altere a sua senha.
         </Text>
-        <QueryView query={query} loading={<SkeletonRows rows={3} />}>
+        <QueryView
+          query={query}
+          loading={
+            <MenuGroup>
+              <SkeletonRows rows={3} />
+            </MenuGroup>
+          }
+        >
           {(accesses) => {
             const own = accesses.filter((access) => access.current);
             const others = accesses.filter((access) => !access.current);
@@ -130,21 +137,18 @@ function AccessList({
           <Row
             key={access.id}
             last={index === accesses.length - 1}
-            leading={
-              <View style={styles.icon}>
-                <Icon name={icon} size={18} color={colors.muted} />
-              </View>
-            }
+            leading={<Icon name={icon} />}
             trailing={
               onEnd && (
                 <Button
                   title="Encerrar"
-                  variant="link"
+                  variant="neutral"
                   size="sm"
                   accessibilityLabel={`Encerrar ${name}`}
                   loading={ending.includes(access.id)}
                   disabled={ending.length > 0}
                   onPress={() => onEnd(access)}
+                  style={styles.end}
                 />
               )
             }
@@ -163,13 +167,8 @@ function AccessList({
 }
 
 const styles = StyleSheet.create({
+  // Alinhado com o título dos blocos.
+  intro: { paddingHorizontal: space.lg },
   row: { alignItems: 'center' },
-  icon: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: colors.neutral,
-  },
+  end: { alignSelf: 'center' },
 });

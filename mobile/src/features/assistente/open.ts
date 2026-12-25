@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
+import type { MenuAction } from '@/components/Menu';
 import { openForm, useRecordContext, type RecordRef } from '@/features/comum/context';
-import type { MenuAction } from '@/lib/dialogs';
 import { useAssistant } from './status';
 import type { Mention, PageContext } from './types';
 
@@ -26,6 +26,7 @@ export function useAskAssistant(): (subject: Subject) => MenuAction {
   const visible = useAssistant().visible('copilot');
   return (subject) => ({
     label: 'Perguntar ao Assistente',
+    icon: 'assistant',
     hidden: !visible,
     onPress: () => openAssistant(subject),
   });

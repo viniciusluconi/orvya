@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
   LinearTransition,
@@ -18,15 +18,16 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth } from '@/lib/auth';
+import { COPY_SHOWN_BY_SYSTEM } from '@/lib/device';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, space, typography } from '@/theme';
+import { colors, radius, space, type Color } from '@/theme';
 import { Button, IconButton } from './Button';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
+import { ToastLayer } from './ToastLayer';
 
 type Tone = 'success' | 'info' | 'warning' | 'error' | 'loading';
 
@@ -45,15 +46,17 @@ interface ToastItem extends ToastOptions {
   title: string;
 }
 
-const LOOK: Record<Exclude<Tone, 'loading'>, { icon: IconName; color: string; duration: number }> = {
-  success: { icon: 'check-circle', color: colors.success, duration: 4000 },
-  info: { icon: 'info-circle', color: colors.primary, duration: 5000 },
-  warning: { icon: 'exclamation-triangle', color: colors.warning, duration: 7000 },
-  error: { icon: 'times-circle', color: colors.danger, duration: 8000 },
+const LOOK: Record<Exclude<Tone, 'loading'>, { icon: IconName; color: Color; duration: number }> = {
+  success: { icon: 'check-circle', color: colors.done, duration: 4000 },
+  info: { icon: 'info-circle', color: colors.link, duration: 5000 },
+  warning: { icon: 'exclamation-triangle', color: colors.attention, duration: 7000 },
+  error: { icon: 'times-circle', color: colors.alert, duration: 8000 },
 };
 
 export interface Toasts {
   success: (title: string, options?: ToastOptions) => number;
+  /** Algo foi copiado. Onde o próprio sistema já mostra o que foi, o app não repete: um aviso cobriria o outro. */
+  copied: (title: string) => void;
   info: (title: string, options?: ToastOptions) => number;
   warning: (title: string, options?: ToastOptions) => number;
   /** Texto pronto ou qualquer erro, já traduzido para a pessoa. */
@@ -114,6 +117,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
     return {
       success: (title, options) => show('success', title, options),
+      copied: (title) => {
+        if (COPY_SHOWN_BY_SYSTEM) haptics.success();
+        else show('success', title);
+      },
       info: (title, options) => show('info', title, options),
       warning: (title, options) => show('warning', title, options),
       loading: (title, options) => show('loading', title, options),
@@ -139,23 +146,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {/* Com o app bloqueado, o aviso novo ficaria por cima do bloqueio, com o texto e os botões à mostra. */}
       {items.length > 0 && !locked && (
-        <Overlay>
+        <ToastLayer>
           <ToastList items={items} raised={raised?.height ?? 0} onDismiss={dismiss} />
-        </Overlay>
+        </ToastLayer>
       )}
     </ToastContext.Provider>
-  );
-}
-
-/**
- * No iPhone, a camada de janela inteira fica acima das folhas nativas. Ela não prende o VoiceOver: o aviso é lido, e a tela
- * de baixo continua ao alcance.
- */
-function Overlay({ children }: { children: ReactNode }) {
-  return Platform.OS === 'ios' ? (
-    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>{children}</FullWindowOverlay>
-  ) : (
-    children
   );
 }
 
@@ -184,7 +179,7 @@ function ToastList({
         const action = item.action && (
           <Button
             title={item.action.label}
-            variant="link"
+            variant="neutral"
             size="sm"
             style={[styles.action, long ? styles.below : styles.beside]}
             onPress={() => {
@@ -210,16 +205,14 @@ function ToastList({
           >
             <Glass style={styles.toast}>
               {look ? (
-                <Icon name={look.icon} size={16} color={look.color} style={styles.icon} />
+                <Icon name={look.icon} color={look.color} />
               ) : (
                 <ActivityIndicator size="small" color={colors.muted} />
               )}
               <View style={styles.text}>
-                <Text variant="medium" style={styles.title}>
-                  {item.title}
-                </Text>
+                <Text variant="medium">{item.title}</Text>
                 {!!item.description && (
-                  <Text tone="muted" style={styles.description}>
+                  <Text variant="small" tone="muted">
                     {item.description}
                   </Text>
                 )}
@@ -230,9 +223,7 @@ function ToastList({
                 <IconButton
                   icon="times"
                   label="Fechar aviso"
-                  size={28}
-                  iconSize={14}
-                  color={colors.muted}
+                  small
                   style={styles.close}
                   onPress={() => onDismiss(item.id)}
                 />
@@ -266,16 +257,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: space.sm + 2,
     padding: 14,
-    borderRadius: radius.panel,
+    borderRadius: radius.card,
     borderCurve: 'continuous',
   },
-  icon: { marginTop: 2 },
   text: { flex: 1, gap: 2 },
-  title: { fontSize: 13, lineHeight: 20 },
-  description: { fontSize: 13, lineHeight: typography.body.lineHeight - 1 },
-  action: { backgroundColor: colors.primarySoft },
+  action: { backgroundColor: colors.neutral },
   // Mais altos que a linha do texto, os botões entram no respiro do aviso, que continua com a mesma altura.
   beside: { marginVertical: -6 },
   below: { alignSelf: 'flex-start', marginTop: space.sm },
-  close: { marginVertical: -4, marginRight: -4, backgroundColor: colors.neutral },
+  close: { marginVertical: -6, marginRight: -6 },
 });

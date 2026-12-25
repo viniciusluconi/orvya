@@ -12,7 +12,6 @@ import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
-import { colors } from '@/theme';
 import { labelOf } from './labels';
 import { NOTIFICATION_SCHEDULE, NotificationSheet } from './NotificationSheet';
 import { useContactNotifications, useNotificationsChange } from './queries';
@@ -36,7 +35,7 @@ export function NotificationsPanel({ contact }: { contact: Contact }) {
                 icon="plus"
                 variant="neutral"
                 onPress={() => setAdding(true)}
-                style={{ alignSelf: 'flex-end' }}
+                style={styles.add}
               />
             </ListHeader>
           )
@@ -111,7 +110,7 @@ function NotificationRow({
           <IconButton
             icon="trash-alt"
             label={`Remover notificação: ${label}, ${email}`}
-            color={colors.muted}
+            small
             loading={removing}
             onPress={() => void remove()}
           />
@@ -128,4 +127,8 @@ function NotificationRow({
   );
 }
 
-const styles = StyleSheet.create({ texts: { gap: 3 } });
+const styles = StyleSheet.create({
+  // Sem o botão em cima, o bloco da lista encostaria nas abas da ficha.
+  add: { alignSelf: 'flex-end' },
+  texts: { gap: 3 },
+});

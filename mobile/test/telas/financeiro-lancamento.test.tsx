@@ -3,10 +3,10 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Clipboard from 'expo-clipboard';
 import type { ComponentType } from 'react';
 import { Share } from 'react-native';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 import {
   answerAlert,
-  answerMenu,
   BANK,
   CHARGE,
   day,
@@ -34,7 +34,7 @@ const open = (record: EntryDetail | Refusal, answers: Record<string, unknown> = 
     { ...LISTS, 'GET /financial/entries/l-1': record, ...answers },
     {
       others: [
-        'inicio',
+        'agenda',
         'historico',
         'contatos/[id]',
         'contatos/[id]/editar',
@@ -79,7 +79,7 @@ describe('dados do lançamento', () => {
   });
 
   test('transferência: explica e só deixa excluir', async () => {
-    const shown = answerMenu('Histórico');
+    chooseFromMenus('Histórico');
     await open({ ...TRANSFER, id: 'l-1' });
     expect(
       await screen.findByText(
@@ -89,7 +89,7 @@ describe('dados do lançamento', () => {
     expect(screen.queryByLabelText('Editar')).toBeNull();
     expect(screen.queryByText('Desfazer baixa')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Mais ações'));
-    expect(shown).toEqual([['Histórico', 'Excluir', 'Cancelar']]);
+    expect(openedMenus).toMatchObject([{ options: ['Histórico', 'Excluir'], destructive: ['Excluir'] }]);
     expect(screen).toHavePathname('/historico');
     expect(screen).toHaveSearchParams({
       registro: 'ENTRY',
@@ -99,7 +99,7 @@ describe('dados do lançamento', () => {
   });
 
   test('gerado por fatura: leva à fatura e não oferece excluir', async () => {
-    const shown = answerMenu('Cancelar');
+    chooseFromMenus();
     await open(entry({ billId: 'f-1', bill: { id: 'f-1', number: 12 } }));
     expect(
       await screen.findByText(
@@ -107,13 +107,13 @@ describe('dados do lançamento', () => {
       ),
     ).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Mais ações'));
-    expect(shown).toEqual([['Histórico', 'Cancelar']]);
+    expect(openedMenus.map(({ options }) => options)).toEqual([['Histórico']]);
     await fireEvent.press(screen.getByText('Nº 12'));
     expect(screen).toHavePathname('/financeiro/faturas/f-1');
   });
 
   test('em escritório só para consulta não há nenhuma alteração', async () => {
-    const shown = answerMenu('Cancelar');
+    chooseFromMenus();
     await open(entry({ account: CHARGING }), {}, { me: person({ tenant: { readOnly: true } }) });
     expect(await screen.findByText('Honorários de dezembro')).toBeTruthy();
     expect(screen.getByText('Nenhum anexo.')).toBeTruthy();
@@ -121,7 +121,7 @@ describe('dados do lançamento', () => {
       expect(screen.queryByText(action)).toBeNull();
     expect(screen.queryByLabelText('Editar')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Mais ações'));
-    expect(shown).toEqual([['Histórico', 'Cancelar']]);
+    expect(openedMenus.map(({ options }) => options)).toEqual([['Histórico']]);
   });
 
   test('lançamento que não existe mais e falta de acesso', async () => {
@@ -221,7 +221,7 @@ describe('baixa e exclusão', () => {
   });
 
   test('excluir sai da tela; recusado, fica e explica', async () => {
-    answerMenu('Excluir');
+    chooseFromMenus('Excluir', 'Excluir');
     answerAlert('Excluir');
     await open(entry(), {
       'DELETE /financial/entries/l-1': new Refusal(
@@ -235,7 +235,7 @@ describe('baixa e exclusão', () => {
     expect(screen).toHavePathname('/financeiro/lancamentos/l-1');
     server.on({ 'DELETE /financial/entries/l-1': undefined });
     await fireEvent.press(screen.getByLabelText('Mais ações'));
-    await waitFor(() => expect(screen).toHavePathname('/inicio'));
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
     expect(server.sent('DELETE /financial/entries/l-1')[1].query.get('scope')).toBe('this');
   });
 });

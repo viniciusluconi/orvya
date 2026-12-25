@@ -4,17 +4,18 @@ import { StyleSheet, View } from 'react-native';
 import { formatBRL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
-import { Card, Details } from '@/components/Card';
-import { HeaderIcons } from '@/components/Header';
+import { Card, DetailsCard } from '@/components/Card';
+import { headerIcons } from '@/components/Header';
+import type { MenuContent } from '@/components/Menu';
 import { ScrollScreen } from '@/components/Screen';
 import { Banner, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { date } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
-import { colors, fonts, space } from '@/theme';
+import { space } from '@/theme';
 import { ChargeSection } from './ChargeSection';
 import { hasActiveCharge, isOpenCharge } from './charges';
 import { DetailSkeleton } from './DetailSkeleton';
@@ -42,10 +43,11 @@ export function EntryScreen() {
   const entry = query.data;
   const can = entry && entryAbilities(entry, perms.readOnly);
 
-  const more = (current: EntryDetail) =>
-    showMenu([
+  const moreOf = (current: EntryDetail): MenuContent => ({
+    actions: [
       {
         label: 'Histórico',
+        icon: 'history',
         onPress: () => {
           const params = new URLSearchParams({ registro: 'ENTRY', id, titulo: entryTitle(current) });
           router.push(`/historico?${params.toString()}` as Href);
@@ -53,14 +55,16 @@ export function EntryScreen() {
       },
       {
         label: 'Excluir',
+        icon: 'trash-alt',
         destructive: true,
         hidden: !can?.remove,
         onPress: () => void actions.remove(current),
       },
-    ]);
+    ],
+  });
 
   return (
-    <View style={styles.screen}>
+    <Page grouped>
       <Stack.Screen
         options={{
           title: !entry
@@ -71,9 +75,8 @@ export function EntryScreen() {
                 ? 'Entrada'
                 : 'Saída',
           headerRight: () =>
-            entry ? (
-              <HeaderIcons
-                items={[
+            entry
+              ? headerIcons([
                   {
                     icon: 'edit',
                     label: 'Editar',
@@ -85,18 +88,17 @@ export function EntryScreen() {
                     icon: 'ellipsis-h',
                     label: 'Mais ações',
                     disabled: actions.busy,
-                    onPress: () => more(entry),
+                    menu: moreOf(entry),
                   },
-                ]}
-              />
-            ) : null,
+                ])
+              : null,
         }}
       />
       <QueryView query={query} loading={<DetailSkeleton />}>
         {(data) => <Content entry={data} actions={actions} onRefresh={() => query.refetch()} />}
       </QueryView>
       {actions.sheet}
-    </View>
+    </Page>
   );
 }
 
@@ -144,7 +146,7 @@ function Content({
         ) : can.unsettle ? (
           <Button
             title="Desfazer baixa"
-            icon="undo-alt"
+            icon="undo"
             variant="neutral"
             size="lg"
             style={styles.fill}
@@ -155,10 +157,10 @@ function Content({
       }
     >
       <View style={styles.hero}>
-        <Text variant="record" accessibilityRole="header" selectable>
+        <Text variant="title" accessibilityRole="header" selectable>
           {entryTitle(entry)}
         </Text>
-        <Text variant="title" tone={incoming ? 'primary' : 'danger'} style={styles.value} selectable>
+        <Text variant="section" tone={incoming ? 'primary' : 'danger'} selectable>
           {formatBRL(entry.value)}
         </Text>
         <View style={styles.status}>
@@ -182,65 +184,63 @@ function Content({
         </Banner>
       )}
       {chargeFirst && charge}
-      <Card compact>
-        <Details
-          inline
-          items={[
-            {
-              label: incoming ? 'Recebida em' : 'Paga em',
-              value: date(entry.settledAt),
-              hidden: !entry.settledAt,
-            },
-            {
-              label: incoming ? 'Recebida de' : 'Paga para',
-              value: entry.counterpart && (
-                <LinkValue href={`/contatos/${entry.counterpart.id}`}>{entry.counterpart.name}</LinkValue>
-              ),
-              hidden: entry.isTransfer,
-            },
-            { label: 'Conta', value: entry.account.name },
-            {
-              label: 'Tipo',
-              value: entry.isTransfer ? 'Transferência' : kindLabels(entry.direction)[entry.kind],
-            },
-            { label: 'Categoria', value: entry.category.name, hidden: entry.isTransfer },
-            { label: 'Centro de custo', value: entry.costCenter?.name, hidden: entry.isTransfer },
-            { label: 'Número do documento', value: entryDocument(entry), hidden: !entryDocument(entry) },
-            {
-              label: 'Processo',
-              value: entry.matter && (
-                <LinkValue href={`/processos/${entry.matter.id}`}>{entry.matter.title}</LinkValue>
-              ),
-              hidden: !entry.matter,
-            },
-            {
-              label: 'Fatura',
-              value: !entry.bill ? null : perms.feature('financial') ? (
-                <LinkValue
-                  href={`/financeiro/faturas/${entry.bill.id}`}
-                >{`Nº ${entry.bill.number}`}</LinkValue>
-              ) : (
-                `Nº ${entry.bill.number}`
-              ),
-              hidden: !entry.bill,
-            },
-            { label: 'Recorrência', value: 'Mensal', hidden: !entry.recurrenceGroupId },
-          ]}
-        />
-      </Card>
+      <DetailsCard
+        items={[
+          {
+            label: incoming ? 'Recebida em' : 'Paga em',
+            value: date(entry.settledAt),
+            hidden: !entry.settledAt,
+          },
+          {
+            label: incoming ? 'Recebida de' : 'Paga para',
+            value: entry.counterpart && (
+              <LinkValue href={`/contatos/${entry.counterpart.id}`}>{entry.counterpart.name}</LinkValue>
+            ),
+            hidden: entry.isTransfer,
+          },
+          { label: 'Conta', value: entry.account.name },
+          {
+            label: 'Tipo',
+            value: entry.isTransfer ? 'Transferência' : kindLabels(entry.direction)[entry.kind],
+          },
+          { label: 'Categoria', value: entry.category.name, hidden: entry.isTransfer },
+          { label: 'Centro de custo', value: entry.costCenter?.name, hidden: entry.isTransfer },
+          { label: 'Número do documento', value: entryDocument(entry), hidden: !entryDocument(entry) },
+          {
+            label: 'Processo',
+            value: entry.matter && (
+              <LinkValue href={`/processos/${entry.matter.id}`}>{entry.matter.title}</LinkValue>
+            ),
+            hidden: !entry.matter,
+          },
+          {
+            label: 'Fatura',
+            value: !entry.bill ? null : perms.feature('financial') ? (
+              <LinkValue href={`/financeiro/faturas/${entry.bill.id}`}>{`Nº ${entry.bill.number}`}</LinkValue>
+            ) : (
+              `Nº ${entry.bill.number}`
+            ),
+            hidden: !entry.bill,
+          },
+          { label: 'Recorrência', value: 'Mensal', hidden: !entry.recurrenceGroupId },
+        ]}
+      />
       {!chargeFirst && charge}
-      <Card title="Anexos do lançamento" compact>
-        <EntryAttachments entryId={entry.id} files={entry.attachments} canEdit={!perms.readOnly} />
+      <Card title="Anexos do lançamento">
+        <EntryAttachments
+          entryId={entry.id}
+          files={entry.attachments}
+          canEdit={!perms.readOnly}
+          addVariant="small"
+        />
       </Card>
     </ScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
   hero: { gap: space.xs, paddingBottom: space.xs },
-  value: fonts.semibold,
   status: {
     flexDirection: 'row',
     flexWrap: 'wrap',

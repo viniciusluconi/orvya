@@ -36,8 +36,8 @@ export function tabsOf(counts: AlertCounts | undefined, current: AlertTab): TabI
     (category) => category !== 'INTEGRATION' || category === current || unreadOf(category, counts) > 0,
   );
   return [
-    { value: 'IMPORTANT', label: 'Importantes', icon: 'star', count: unreadOf('IMPORTANT', counts) },
-    { value: 'ALL', label: 'Todas', icon: 'bell', count: unreadOf('ALL', counts) },
+    { value: 'IMPORTANT', label: 'Importantes', count: unreadOf('IMPORTANT', counts) },
+    { value: 'ALL', label: 'Todas', count: unreadOf('ALL', counts) },
     ...categories.map((category) => ({
       value: category,
       label: categoryLabel(category),

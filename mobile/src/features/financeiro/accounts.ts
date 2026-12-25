@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Option } from '@/components/Select';
 import { api } from '@/lib/api';
-import { sumMoney } from './money';
 
 /** Conta de GET /financial/accounts. */
 export interface Account {
@@ -62,18 +61,6 @@ export const useCostCenters = () =>
     queryFn: ({ signal }) => api.get<CostCenter[]>('/financial/cost-centers', undefined, { signal }),
     staleTime: 300_000,
   });
-
-/** Saldo de hoje e previsto: contas ativas ou só a escolhida no filtro. */
-export function balanceOf(accounts: Account[] | undefined, accountId?: string | null) {
-  const counted = (accounts ?? []).filter(
-    (account) => account.isActive && (!accountId || account.id === accountId),
-  );
-  return {
-    count: counted.length,
-    balance: sumMoney(counted.map((account) => account.balance)),
-    forecast: sumMoney(counted.map((account) => account.forecastBalance)),
-  };
-}
 
 /** Contas que podem ser escolhidas: as ativas e a que já está no registro. */
 export const accountOptions = (accounts: Account[] | undefined, current?: string | null): Option[] =>

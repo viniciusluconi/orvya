@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
-import { size, space } from '@/theme';
+import { column, space } from '@/theme';
 
 /** Lançamento ou fatura em carregamento: nome, valor, situação e os cartões. */
 export function DetailSkeleton() {
@@ -19,9 +19,7 @@ export function DetailSkeleton() {
 const styles = StyleSheet.create({
   page: {
     gap: space.lg,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     padding: space.lg,
   },
   hero: { gap: space.sm },

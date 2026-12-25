@@ -2,13 +2,13 @@ import { router, type Href } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { formatCpfCnpj } from '@orvya/shared';
 import { Badge, type BadgeTone } from '@/components/Badge';
-import { Card, Details, type Detail } from '@/components/Card';
+import { Card, Details, DetailsCard, type Detail } from '@/components/Card';
 import type { IconName } from '@/components/Icon';
 import { MenuGroup, MenuRow } from '@/components/Row';
 import { Text } from '@/components/Text';
 import { percent } from '@/features/honorarios/rules';
 import { money, plural } from '@/lib/format';
-import { colors, fonts, space } from '@/theme';
+import { colors, space } from '@/theme';
 import { eventText, eventTime } from './rules';
 import type { Charge, ChargeItem, HistoryEntry, Payer } from './types';
 
@@ -27,9 +27,7 @@ export function Hero({
   return (
     <View style={styles.hero}>
       <View style={styles.amount}>
-        <Text variant="title" style={styles.value}>
-          {money(value)}
-        </Text>
+        <Text variant="title">{money(value)}</Text>
         <Badge tone={status.tone}>{status.label}</Badge>
       </View>
       <Text variant="input">{name}</Text>
@@ -100,7 +98,7 @@ export function adjustmentDetails({ interestPct, fine, discount }: Charge): Deta
 export function PayerCard({ payer, contactId }: { payer: Payer; contactId: string | null }) {
   return (
     <>
-      <Card title="Dados do cliente" compact>
+      <Card title="Dados do cliente">
         <Details
           items={[
             { label: 'Nome', value: payer.name },
@@ -133,18 +131,16 @@ export function PayerCard({ payer, contactId }: { payer: Payer; contactId: strin
 export function ItemsCard({ items }: { items: ChargeItem[] | null }) {
   if (!items || (items.length < 2 && (items[0]?.amount ?? 1) === 1)) return null;
   return (
-    <Card title="Itens de cobrança" compact>
-      <Details
-        inline
-        items={items.map((item, index) => ({
-          label:
-            item.amount > 1
-              ? `${item.name} (${item.amount} × ${money(item.value)})`
-              : item.name || `Item ${index + 1}`,
-          value: money(item.value * item.amount),
-        }))}
-      />
-    </Card>
+    <DetailsCard
+      title="Itens de cobrança"
+      items={items.map((item, index) => ({
+        label:
+          item.amount > 1
+            ? `${item.name} (${item.amount} × ${money(item.value)})`
+            : item.name || `Item ${index + 1}`,
+        value: money(item.value * item.amount),
+      }))}
+    />
   );
 }
 
@@ -155,7 +151,7 @@ export function HistoryCard({ history }: { history: HistoryEntry[] | null }) {
   });
   if (!events.length) return null;
   return (
-    <Card title="Histórico" compact>
+    <Card title="Histórico">
       <View style={styles.events}>
         {events.map(({ when, text }, index) => (
           <View key={index} accessible style={styles.event}>
@@ -175,7 +171,6 @@ export function HistoryCard({ history }: { history: HistoryEntry[] | null }) {
 const styles = StyleSheet.create({
   hero: { gap: space.xs },
   amount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
-  value: fonts.semibold,
   events: { gap: space.md },
   event: { gap: 2 },
 });

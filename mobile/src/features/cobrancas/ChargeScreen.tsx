@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
+import { DetailsCard } from '@/components/Card';
 import { Button } from '@/components/Button';
-import { Card, Details } from '@/components/Card';
 import { MenuGroup, MenuRow } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
 import { ErrorState, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { usePerms } from '@/lib/auth';
 import { date, money } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
@@ -26,7 +27,7 @@ export function ChargeScreen() {
   // Sem a conta no endereço (um atalho antigo), vale a padrão.
   const accountId = conta || main?.id;
   return (
-    <>
+    <Page grouped>
       <Stack.Screen options={{ title: carnet ? 'Carnê' : 'Cobrança' }} />
       {!perms.can('financial.access') ? (
         <RestrictedCharges />
@@ -43,7 +44,7 @@ export function ChargeScreen() {
       ) : (
         <NoChargeAccount />
       )}
-    </>
+    </Page>
   );
 }
 
@@ -176,31 +177,29 @@ function ChargeContent({
             },
           ]}
         />
-        <Card title="Dados da cobrança" compact>
-          <Details
-            inline
-            items={[
-              { label: 'Forma de pagamento', value: billingTypeOf(charge.billingType) },
-              {
-                label: 'Parcela',
-                value: `${carnet?.parcel ?? charge.installmentNumber}${carnet?.parcels ? ` de ${carnet.parcels}` : ''}`,
-                hidden: !carnet?.parcel && !charge.installmentNumber,
-              },
-              { label: 'Vencimento', value: date(charge.dueDate) },
-              { label: 'Pagamento', value: date(charge.paymentDate), hidden: !charge.paymentDate },
-              { label: 'Emissão', value: date(charge.dateCreated) },
-              {
-                label: 'Valor líquido',
-                value: money(charge.netValue),
-                hidden: !charge.netValue || Number(charge.netValue) === Number(charge.value),
-              },
-              ...adjustmentDetails(charge),
-              { label: 'Origem', value: originOf(charge) ?? 'Emitida pelo Orvya' },
-              // Contas com número de cobrança: é o que o cliente vê no boleto.
-              { label: 'Número', value: charge.id, hidden: !/^\d+$/.test(charge.id) },
-            ]}
-          />
-        </Card>
+        <DetailsCard
+          title="Dados da cobrança"
+          items={[
+            { label: 'Forma de pagamento', value: billingTypeOf(charge.billingType) },
+            {
+              label: 'Parcela',
+              value: `${carnet?.parcel ?? charge.installmentNumber}${carnet?.parcels ? ` de ${carnet.parcels}` : ''}`,
+              hidden: !carnet?.parcel && !charge.installmentNumber,
+            },
+            { label: 'Vencimento', value: date(charge.dueDate) },
+            { label: 'Pagamento', value: date(charge.paymentDate), hidden: !charge.paymentDate },
+            { label: 'Emissão', value: date(charge.dateCreated) },
+            {
+              label: 'Valor líquido',
+              value: money(charge.netValue),
+              hidden: !charge.netValue || Number(charge.netValue) === Number(charge.value),
+            },
+            ...adjustmentDetails(charge),
+            { label: 'Origem', value: originOf(charge) ?? 'Emitida pelo Orvya' },
+            // Contas com número de cobrança: é o que o cliente vê no boleto.
+            { label: 'Número', value: charge.id, hidden: !/^\d+$/.test(charge.id) },
+          ]}
+        />
         {source && <SourceRow entryId={source.entryId} billId={source.billId} />}
         <PayerCard
           payer={

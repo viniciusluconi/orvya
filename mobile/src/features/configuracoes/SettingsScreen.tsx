@@ -23,7 +23,7 @@ const ORGANIZATION: Entry[] = [
   { icon: 'tag', label: 'Etiquetas', href: '/configuracoes/etiquetas' },
   { icon: 'calendar-alt', label: 'Feriados', href: '/configuracoes/feriados' },
 ];
-const ASSISTANT: Entry[] = [{ icon: 'captain', label: 'Assistente', href: '/configuracoes/assistente' }];
+const ASSISTANT: Entry[] = [{ icon: 'assistant', label: 'Assistente', href: '/configuracoes/assistente' }];
 
 /** Seções das configurações que cabem no celular; as demais ficam no computador. */
 function Settings() {
@@ -31,7 +31,7 @@ function Settings() {
   return (
     <>
       <Stack.Screen options={{ title: TITLE }} />
-      <ScrollScreen onRefresh={assistant.refetch}>
+      <ScrollScreen grouped onRefresh={assistant.refetch}>
         <Section title="Escritório" entries={OFFICE} />
         <Section title="Organização" entries={ORGANIZATION} />
         {assistant.data && <Section entries={ASSISTANT} />}

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import { RowMeta, RowText, RowTitle } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
 import { EmptyState, QueryView } from '@/components/States';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
@@ -27,17 +28,20 @@ function Teams() {
       <Stack.Screen
         options={{
           title: TITLE,
-          headerRight: () => (
-            <HeaderIcons
-              items={[{ icon: 'plus', label: 'Adicionar equipe', hidden: perms.readOnly, onPress: addTeam }]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              { icon: 'plus', label: 'Adicionar equipe', hidden: perms.readOnly, onPress: addTeam },
+            ]),
         }}
       />
-      <ScrollScreen flush gap={0} onRefresh={teams.refetch}>
+      <ScrollScreen grouped onRefresh={teams.refetch}>
         <QueryView
           query={teams}
-          loading={<SkeletonRows />}
+          loading={
+            <Block>
+              <SkeletonRows />
+            </Block>
+          }
           isEmpty={(items) => items.length === 0}
           empty={
             <EmptyState
@@ -48,16 +52,18 @@ function Teams() {
             />
           }
         >
-          {(items) =>
-            items.map((team, index) => (
-              <TeamRow
-                key={team.id}
-                team={team}
-                last={index === items.length - 1}
-                onRemove={perms.readOnly ? undefined : () => void remove(team)}
-              />
-            ))
-          }
+          {(items) => (
+            <Block>
+              {items.map((team, index) => (
+                <TeamRow
+                  key={team.id}
+                  team={team}
+                  last={index === items.length - 1}
+                  onRemove={perms.readOnly ? undefined : () => void remove(team)}
+                />
+              ))}
+            </Block>
+          )}
         </QueryView>
       </ScrollScreen>
     </>
@@ -69,7 +75,6 @@ function TeamRow({ team, last, onRemove }: { team: OfficeTeam; last: boolean; on
   const count = plural(team.members.length, 'pessoa', 'pessoas');
   return (
     <ActionRow
-      name={team.name}
       actions={
         onRemove
           ? [

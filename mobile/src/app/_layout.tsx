@@ -1,7 +1,9 @@
-import { Stack } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { setBackgroundColorAsync } from 'expo-system-ui';
+import { useEffect, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -14,6 +16,7 @@ import { ToastProvider } from '@/components/Toast';
 import '@/features/notificacoes/push';
 import { AuthProvider, useAuthState, viewOf } from '@/lib/auth';
 import { connectQueryManagers } from '@/lib/query';
+import { colors, SchemeProvider, useScheme, useShade } from '@/theme';
 
 /** Falha ao desenhar uma tela não derruba o app: vale para todas as telas, também as das pilhas de dentro. */
 export const unstable_settings = { screenErrorBoundary: ScreenError };
@@ -23,22 +26,54 @@ void SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   useEffect(() => connectQueryManagers(), []);
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <KeyboardProvider>
-          <AuthProvider>
-            <ToastProvider>
-              <StatusBar style="dark" />
-              <RootNavigator />
-              <ConnectionNotice />
-              <LockScreen />
-            </ToastProvider>
-          </AuthProvider>
-        </KeyboardProvider>
-      </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <SchemeProvider>
+        <SystemTheme>
+          <SafeAreaProvider>
+            <KeyboardProvider>
+              <AuthProvider>
+                <ToastProvider>
+                  <RootNavigator />
+                  <ConnectionNotice />
+                  <LockScreen />
+                </ToastProvider>
+              </AuthProvider>
+            </KeyboardProvider>
+          </SafeAreaProvider>
+        </SystemTheme>
+      </SchemeProvider>
     </GestureHandlerRootView>
   );
 }
+
+/** Leva o tema do aparelho ao que não é tela do app: a barra do iPhone, o relógio e o fundo da janela, atrás das folhas. */
+function SystemTheme({ children }: { children: ReactNode }) {
+  const dark = useScheme() === 'dark';
+  const shade = useShade();
+  const background = shade(colors.background);
+  useEffect(() => void setBackgroundColorAsync(background), [background]);
+  return (
+    <ThemeProvider
+      value={{
+        ...DefaultTheme,
+        dark,
+        colors: {
+          primary: shade(colors.action),
+          background,
+          card: background,
+          text: shade(colors.text),
+          border: shade(colors.border),
+          notification: colors.danger,
+        },
+      }}
+    >
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      {children}
+    </ThemeProvider>
+  );
+}
+
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: colors.background } });
 
 /** Tela de cada situação do acesso. Sem dizer qual, o roteador abriria a de nome mais curto entre as liberadas. */
 const HOME = {

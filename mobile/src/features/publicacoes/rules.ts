@@ -19,9 +19,9 @@ import type {
 /** Regras e textos das publicações, iguais aos do web. Nada aqui busca dados nem lê o relógio. */
 
 export const KINDS: TabItem<PublicationKind>[] = [
-  { value: 'ALL', label: 'Todas', icon: 'layer-group' },
-  { value: 'INTIMATION', label: 'Intimação', icon: 'gavel' },
-  { value: 'PUBLICATION', label: 'Publicação', icon: 'newspaper' },
+  { value: 'ALL', label: 'Todas' },
+  { value: 'INTIMATION', label: 'Intimação' },
+  { value: 'PUBLICATION', label: 'Publicação' },
 ];
 
 export const STATUSES: { value: PublicationStatus; label: string }[] = [

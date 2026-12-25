@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { answerAlert, holidaysOf } from '../dados/configuracoes';
+import { chooseFromMenus, openedMenus } from '../menu';
 import {
   fireEvent,
   openScreen,
@@ -117,8 +118,9 @@ test('cadastra e lembra a abrangência e o local no próximo', async () => {
   await fireEvent.changeText(await screen.findByLabelText('Nome'), ' Padroeira da cidade ');
   await press('Data, obrigatório');
   await press(TODAY);
+  chooseFromMenus('Municipal');
   await press('Abrangência');
-  await press('Municipal');
+  expect(openedMenus).toMatchObject([{ selected: 'Forense (tribunal ou comarca)' }]);
   await press('Estado');
   await fireEvent.changeText(screen.getByLabelText('Pesquisar'), 'sp');
   await press('SP');

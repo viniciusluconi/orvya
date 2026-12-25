@@ -44,7 +44,7 @@ export function ContactMattersPanel({ contact }: { contact: RecordRef }) {
               title="Adicionar processo"
               icon="plus"
               variant="neutral"
-              onPress={add.open}
+              {...add.button}
               style={{ alignSelf: 'flex-end' }}
             />
           </ListHeader>

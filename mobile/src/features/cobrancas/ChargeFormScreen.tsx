@@ -5,7 +5,6 @@ import { useToday } from '@/components/Calendar';
 import { DateField } from '@/components/DateFields';
 import { MoneyField, TextArea } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
-import { HeaderButton } from '@/components/Header';
 import { SelectField } from '@/components/Select';
 import { Banner, EmptyState, ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -18,7 +17,6 @@ import { creationError } from '@/features/financeiro/charges';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { isOffline } from '@/lib/errors';
-import { goBack } from '@/lib/navigation';
 import { useRefreshAreas } from '@/lib/refresh';
 import { AdjustmentsSection } from './AdjustmentsSection';
 import { charges } from './api';
@@ -49,12 +47,7 @@ export function ChargeFormScreen() {
   if (allowed && !perms.readOnly && account) return <ChargeForm account={account} accounts={accounts} />;
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: 'Adicionar cobrança',
-          headerLeft: () => <HeaderButton title="Cancelar" onPress={goBack} />,
-        }}
-      />
+      <Stack.Screen options={{ title: 'Adicionar cobrança' }} />
       {!allowed ? (
         <RestrictedCharges />
       ) : perms.readOnly ? (

@@ -7,12 +7,12 @@ import { Badge } from '@/components/Badge';
 import { Button, IconButton } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Skeleton } from '@/components/Loading';
+import { Divider, RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { addActions } from '@/features/comum/addActions';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
-import { colors, hairline, space } from '@/theme';
-import { ActivityTypeBadge } from './ActivityTypeBadge';
+import { space } from '@/theme';
+import { ActivityTypeBadge, BADGE } from './ActivityTypeBadge';
 import { activityWhen, assignHref, originNote, publicationName } from './rules';
 import type { PublicationActivity, PublicationDetail, PublicationSuggestion } from './types';
 
@@ -50,16 +50,7 @@ export function PublicationActivitiesCard({
   return (
     <Card
       title="Atividades"
-      action={
-        add.length > 0 && (
-          <IconButton
-            icon="plus"
-            label={addLabel}
-            color={colors.primary}
-            onPress={() => showMenu(add, { title: addLabel })}
-          />
-        )
-      }
+      action={add.length > 0 && <IconButton icon="plus" label={addLabel} small menu={{ actions: add }} />}
     >
       <View style={styles.content}>
         {received && (
@@ -71,9 +62,11 @@ export function PublicationActivitiesCard({
                 <Skeleton height={36} />
               </>
             ) : (
-              found.map((suggestion, index) => (
-                <SuggestionRow key={index} suggestion={suggestion} divided={index > 0} />
-              ))
+              <View>
+                {found.map((suggestion, index) => (
+                  <SuggestionRow key={index} suggestion={suggestion} last={index === found.length - 1} />
+                ))}
+              </View>
             )}
             {!perms.readOnly && (
               <Button
@@ -95,12 +88,21 @@ export function PublicationActivitiesCard({
         )}
         {!activities && p.activitiesCount > 0 && <Skeleton height={36} />}
         {!!activities?.length && (
-          <View style={[styles.section, received && styles.created]}>
-            {received && <SectionLabel>Já criadas</SectionLabel>}
-            {activities.map((activity, index) => (
-              <ActivityLine key={activity.id} activity={activity} divided={index > 0} />
-            ))}
-          </View>
+          <>
+            {received && <Divider />}
+            <View style={styles.section}>
+              {received && <SectionLabel>Já criadas</SectionLabel>}
+              <View>
+                {activities.map((activity, index) => (
+                  <ActivityLine
+                    key={activity.id}
+                    activity={activity}
+                    last={index === activities.length - 1}
+                  />
+                ))}
+              </View>
+            </View>
+          </>
         )}
         {nothing && <Text tone="muted">Nenhuma atividade criada a partir desta publicação.</Text>}
         {hidden > 0 && (
@@ -117,15 +119,15 @@ export function PublicationActivitiesCard({
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <Text variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.label}>
+    <Text variant="smallStrong" tone="muted" accessibilityRole="header">
       {children}
     </Text>
   );
 }
 
-function SuggestionRow({ suggestion, divided }: { suggestion: PublicationSuggestion; divided: boolean }) {
+function SuggestionRow({ suggestion, last }: { suggestion: PublicationSuggestion; last: boolean }) {
   return (
-    <View accessible style={[styles.row, divided && styles.divided]}>
+    <View accessible style={styles.row}>
       <ActivityTypeBadge type={suggestion.type} />
       <View style={styles.rowText}>
         <Text>{suggestion.title}</Text>
@@ -139,6 +141,7 @@ function SuggestionRow({ suggestion, divided }: { suggestion: PublicationSuggest
           </Text>
         )}
       </View>
+      {!last && <RowLine inset={BADGE + space.md} end={-space.lg} />}
     </View>
   );
 }
@@ -148,7 +151,7 @@ const CLOSED: Partial<Record<PublicationActivity['status'], ReactNode>> = {
   CANCELED: <Badge tone="danger">Cancelada</Badge>,
 };
 
-function ActivityLine({ activity, divided }: { activity: PublicationActivity; divided: boolean }) {
+function ActivityLine({ activity, last }: { activity: PublicationActivity; last: boolean }) {
   const details = [activityWhen(activity), activity.responsibleName].filter(Boolean).join(' · ');
   const open = activity.status === 'OPEN';
   return (
@@ -162,7 +165,7 @@ function ActivityLine({ activity, divided }: { activity: PublicationActivity; di
         .filter(Boolean)
         .join(', ')}
       onPress={() => router.push(`/atividades/${activity.id}` as Href)}
-      style={({ pressed }) => [styles.row, divided && styles.divided, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <ActivityTypeBadge type={activity.type} />
       <View style={styles.rowText}>
@@ -174,6 +177,7 @@ function ActivityLine({ activity, divided }: { activity: PublicationActivity; di
         </Text>
       </View>
       {CLOSED[activity.status]}
+      {!last && <RowLine inset={BADGE + space.md} end={-space.lg} />}
     </Pressable>
   );
 }
@@ -181,16 +185,8 @@ function ActivityLine({ activity, divided }: { activity: PublicationActivity; di
 const styles = StyleSheet.create({
   content: { gap: space.lg },
   section: { gap: space.sm },
-  created: { paddingTop: space.lg, borderTopWidth: hairline, borderTopColor: colors.border },
-  label: { textTransform: 'uppercase', letterSpacing: 0.4 },
   review: { marginTop: space.xs },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.xs },
-  divided: {
-    marginTop: space.xs,
-    paddingTop: space.md,
-    borderTopWidth: hairline,
-    borderTopColor: colors.border,
-  },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.sm + 2 },
   pressed: { opacity: 0.6 },
   rowText: { flex: 1, gap: 2 },
   done: { textDecorationLine: 'line-through' },

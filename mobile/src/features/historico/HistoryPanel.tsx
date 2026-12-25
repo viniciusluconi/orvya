@@ -1,18 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SkeletonRows } from '@/components/Loading';
+import { ListHeader, PagedList } from '@/components/Screen';
 import { SelectField } from '@/components/Select';
-import { EmptyState, ErrorState } from '@/components/States';
+import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
-import { useRefetchOnFocus, useRefresh } from '@/lib/lists';
+import { useCursorList, useRefetchOnFocus } from '@/lib/lists';
 import { useRefreshAreas, type Area } from '@/lib/refresh';
-import { colors, size, space } from '@/theme';
 import { HistoryRow, type HistoryItem } from './HistoryRow';
 import { excerpt, valueText } from './values';
 
@@ -43,29 +39,28 @@ export function HistoryPanel({
   /** Nome do registro acima das alterações, quando a tela não o mostra. */
   title?: string;
 }) {
-  const insets = useSafeAreaInsets();
   const perms = usePerms();
   const [field, setField] = useState<string | null>(null);
-  const query = useQuery({
+  const list = useCursorList<HistoryItem & { id: string }>({
     queryKey: ['history', entity, id],
-    queryFn: ({ signal }) => api.get<HistoryItem[]>(pathOf(entity, id), undefined, { signal }),
+    // A API manda todas de uma vez: uma página só, com os mesmos estados das outras listas.
+    fetchPage: async (_cursor, signal) => {
+      const items = await api.get<HistoryItem[]>(pathOf(entity, id), undefined, { signal });
+      return { items: items.map((item) => ({ ...item, id: keyOf(item) })), nextCursor: null };
+    },
+    keepPrevious: false,
   });
-  useRefetchOnFocus(query);
-  const refresh = useRefresh(() => query.refetch());
+  useRefetchOnFocus(list.query);
   const { restoring, restore } = useRestore(entity, id);
 
-  const items = query.data ?? [];
+  const { items } = list;
   const labels = new Map(items.flatMap((item) => (item.field ? [[item.field, item.label]] : [])));
   return (
-    <FlatList
-      data={field ? items.filter((item) => item.field === field) : items}
-      keyExtractor={keyOf}
-      style={styles.fill}
-      contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + space.xxl }]}
-      refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
-      ListHeaderComponent={
+    <PagedList
+      list={{ ...list, items: field ? items.filter((item) => item.field === field) : items }}
+      header={
         title || labels.size > 1 ? (
-          <View style={styles.header}>
+          <ListHeader>
             {!!title && (
               <Text variant="heading" accessibilityRole="header" numberOfLines={3}>
                 {title}
@@ -80,22 +75,14 @@ export function HistoryPanel({
                 options={[...labels].map(([value, label]) => ({ value, label }))}
               />
             )}
-          </View>
+          </ListHeader>
         ) : undefined
       }
-      ListEmptyComponent={
-        query.data ? (
-          <EmptyState title="Nenhuma alteração registrada." />
-        ) : query.error ? (
-          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-        ) : (
-          <SkeletonRows />
-        )
-      }
-      renderItem={({ item }) => (
+      empty={<EmptyState title="Nenhuma alteração registrada." />}
+      renderItem={(item) => (
         <HistoryRow
           item={item}
-          restoring={restoring === keyOf(item)}
+          restoring={restoring === item.id}
           disabled={!!restoring}
           onRestore={item.restorable && !perms.readOnly ? () => void restore(item) : undefined}
         />
@@ -134,9 +121,3 @@ function useRestore(entity: HistoryEntity, id: string) {
   };
   return { restoring, restore };
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  list: { flexGrow: 1, width: '100%', maxWidth: size.content, alignSelf: 'center' },
-  header: { gap: space.lg, padding: space.lg },
-});

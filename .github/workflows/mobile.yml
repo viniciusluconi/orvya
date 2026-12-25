@@ -39,6 +39,20 @@ on:
         description: Versão (ex. 2.0.0); em branco, a próxima
         type: string
         default: ''
+      mac:
+        description: Mac. O com chip Intel leva três vezes o tempo, mas sai da fila na hora
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
+      aparelho:
+        description: Aparelho do simulador. Um só, para conferir mais rápido uma correção
+        type: choice
+        options: [iPhone e iPad, iPhone, iPad]
+        default: iPhone e iPad
+      simulador:
+        description: Passar pelo simulador antes. Desligue só para um código que já passou por ele no PR
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -89,11 +103,11 @@ jobs:
 
   simulador:
     name: App no simulador
-    # O código de uma tag já passou por aqui no PR.
-    if: github.ref_type != 'tag'
-    # Se os Macs com chip Apple estiverem lotados, `macos-26-intel` serve, em três vezes o tempo.
-    runs-on: macos-26
-    timeout-minutes: 90
+    # O código de uma tag já passou por aqui no PR; à mão, quem roda diz se passou.
+    if: github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.simulador)
+    # Com os Macs de chip Apple lotados, o GitHub desiste em 15 minutos: rode à mão e escolha o Intel em "Mac".
+    runs-on: &mac ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: &prazo ${{ inputs.mac == 'macos-26-intel' && 200 || 90 }}
     env:
       EXPO_PUBLIC_ORVYA_URL: http://localhost:8099
       EXPO_PUBLIC_APPLE_SIGN_IN: '1'
@@ -154,8 +168,13 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Roteiros e capturas
-        run: simulador/rodar.sh "$APP" 'iPhone 17 Pro' build/capturas
+      - name: Roteiros e capturas no iPhone
+        if: inputs.aparelho != 'iPad'
+        run: simulador/rodar.sh "$APP" 'iPhone 17 Pro' build/capturas/iphone
+      # Também depois de uma falha no iPhone: uma volta mostra os problemas dos dois.
+      - name: Roteiros e capturas no iPad
+        if: (success() || failure()) && inputs.aparelho != 'iPhone'
+        run: simulador/rodar.sh "$APP" 'iPad Pro 11-inch' build/capturas/ipad
       - name: Capturas
         if: always()
         uses: actions/upload-artifact@v4
@@ -168,14 +187,17 @@ jobs:
   testflight:
     name: TestFlight (teste interno)
     needs: [verificacoes, simulador]
+    # Sem um Mac livre, o simulador acaba "cancelado", o que o GitHub não conta como falha: ele precisa ter passado, ou não ter
+    # sido pedido (numa tag ou à mão).
     if: >-
-      !failure() && !cancelled() && (
+      !cancelled() && needs.verificacoes.result == 'success'
+      && (needs.simulador.result == 'success' || needs.simulador.result == 'skipped') && (
         startsWith(github.ref, 'refs/tags/ios-v')
         || (github.event_name == 'workflow_dispatch' && inputs.testflight)
         || contains(github.event.pull_request.labels.*.name, 'ensaio-testflight')
       )
-    runs-on: macos-26
-    timeout-minutes: 90
+    runs-on: *mac
+    timeout-minutes: *prazo
     concurrency: { group: testflight, cancel-in-progress: false }
     env:
       ENVIAR: ${{ github.event_name == 'pull_request' && 'nao' || 'sim' }}

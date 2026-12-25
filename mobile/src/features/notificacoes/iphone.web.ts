@@ -8,6 +8,8 @@ const nothing = async () => undefined;
 const never = () => () => undefined;
 
 export const iphone: typeof native = {
+  platform: 'IOS',
+  addressOf: (token) => `/me/devices/${token}`,
   supported: true,
   permission: async () => (window.localStorage.getItem(KEY) as Permission | null) ?? 'undetermined',
   ask: async () => {

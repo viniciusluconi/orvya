@@ -1,44 +1,31 @@
-import type { IconName } from '@/components/Icon';
+import type { MenuIcon } from '@/components/Menu';
 import { Row, type RowProps } from '@/components/Row';
 import { SwipeRow } from '@/components/SwipeRow';
-import { showMenu } from '@/lib/dialogs';
 import { colors } from '@/theme';
 
 export interface RowAction {
   label: string;
   /** Nome curto, para o botão que aparece ao arrastar a linha. */
   short?: string;
-  icon: IconName;
+  icon: MenuIcon;
   danger?: boolean;
-  /** Só no toque longo e no VoiceOver: não aparece ao arrastar. */
+  /** Só no menu que abre ao segurar: não aparece ao arrastar. */
   menuOnly?: boolean;
   onPress: () => void;
 }
 
 /**
- * Linha com ações rápidas: arrastando para a esquerda, com o toque longo ou pelas ações do VoiceOver. As mesmas ações têm
- * sempre um botão à vista em outro lugar (a tela do registro, o fim do formulário ou a própria linha).
+ * Linha com ações rápidas: arrastando para a esquerda ou no menu que abre ao segurar. As mesmas ações têm sempre um botão à
+ * vista em outro lugar (a tela do registro, o fim do formulário ou a própria linha). Sem ações (escritório só para consulta,
+ * feriado nacional), a linha só informa.
  */
 export function ActionRow({
-  name,
   actions,
   children,
   ...row
-}: RowProps & {
-  /** Nome do item, no título do menu que abre com o toque longo. */
-  name: string;
+}: Omit<RowProps, 'menu'> & {
   actions: RowAction[];
 }) {
-  // Sem ações (escritório só para consulta, feriado nacional), a linha só informa.
-  const interactive = actions.length > 0 && {
-    onLongPress: () =>
-      showMenu(
-        actions.map(({ label, danger, onPress }) => ({ label, destructive: danger, onPress })),
-        { title: name },
-      ),
-    accessibilityActions: actions.map(({ label }) => ({ name: label, label })),
-    onAccessibilityAction: (chosen: string) => actions.find(({ label }) => label === chosen)?.onPress(),
-  };
   return (
     <SwipeRow
       trailing={actions
@@ -46,11 +33,21 @@ export function ActionRow({
         .map(({ label, short = label, icon, danger, onPress }) => ({
           label: short,
           icon,
-          color: danger ? colors.danger : colors.muted,
+          color: danger ? colors.danger : colors.gray,
           onPress,
         }))}
     >
-      <Row {...row} {...interactive}>
+      <Row
+        {...row}
+        menu={{
+          actions: actions.map(({ label, icon, danger, onPress }) => ({
+            label,
+            icon,
+            destructive: danger,
+            onPress,
+          })),
+        }}
+      >
         {children}
       </Row>
     </SwipeRow>

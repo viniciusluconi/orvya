@@ -1,9 +1,10 @@
 import { PUBLICATION_SCOPE_LABEL, PUBLICATION_SCOPES, publicationSearchSchema, UFS } from '@orvya/shared';
 import { masks } from '@orvya/ui/masks';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Field, MaskField, RadioGroup, TextField } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
+import { DrawnGlass, GlassPressable } from '@/components/Glass';
 import { SelectField } from '@/components/Select';
 import { Segmented } from '@/components/Tabs';
 import { Text } from '@/components/Text';
@@ -16,7 +17,7 @@ import { usePerms } from '@/lib/auth';
 import { unconfirmed } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, radius, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { ClosedForm, PublicationsFormGate } from './access';
 import { useSearches } from './queries';
 import type { PublicationSearch } from './types';
@@ -256,7 +257,7 @@ function NameForm({ title, initial }: { title: string; initial?: PublicationSear
   );
 }
 
-/** Estados em botões, um ou vários: mais rápido que uma lista de 27 linhas. */
+/** Estados em botões, um ou vários: mais rápido que uma lista de 27 linhas. São muitos, e o vidro deles é só desenhado. */
 function StatesField({
   single,
   value,
@@ -271,28 +272,31 @@ function StatesField({
   return (
     <Field label={single ? 'Estado' : 'Estados'} required error={error}>
       <View style={styles.states} accessibilityRole={single ? 'radiogroup' : undefined}>
-        {UFS.map((uf) => {
-          const checked = value.includes(uf);
-          return (
-            <Pressable
-              key={uf}
-              accessibilityRole={single ? 'radio' : 'checkbox'}
-              accessibilityLabel={uf}
-              accessibilityState={{ checked }}
-              hitSlop={3}
-              onPress={() => {
-                haptics.selection();
-                if (single) onChange([uf]);
-                else onChange(checked ? value.filter((other) => other !== uf) : [...value, uf]);
-              }}
-              style={[styles.state, checked && styles.stateChecked]}
-            >
-              <Text variant={checked ? 'strong' : 'body'} tone={checked ? 'primary' : 'default'}>
-                {uf}
-              </Text>
-            </Pressable>
-          );
-        })}
+        <DrawnGlass>
+          {UFS.map((uf) => {
+            const checked = value.includes(uf);
+            return (
+              <GlassPressable
+                key={uf}
+                tone={checked ? 'primary' : 'plain'}
+                height={size.control}
+                accessibilityRole={single ? 'radio' : 'checkbox'}
+                accessibilityLabel={uf}
+                accessibilityState={{ checked }}
+                onPress={() => {
+                  haptics.selection();
+                  if (single) onChange([uf]);
+                  else onChange(checked ? value.filter((other) => other !== uf) : [...value, uf]);
+                }}
+                style={styles.state}
+              >
+                <Text variant="medium" style={{ color: checked ? colors.inverse : colors.action }}>
+                  {uf}
+                </Text>
+              </GlassPressable>
+            );
+          })}
+        </DrawnGlass>
       </View>
     </Field>
   );
@@ -302,15 +306,5 @@ const styles = StyleSheet.create({
   oab: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   half: { flexGrow: 1, flexBasis: 140 },
   states: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  state: {
-    minWidth: 48,
-    minHeight: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.fieldBorder,
-    borderRadius: radius.control,
-    backgroundColor: colors.field,
-  },
-  stateChecked: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  state: { minWidth: 52 },
 });

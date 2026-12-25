@@ -3,7 +3,7 @@ name: Publicações
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: 'Hoje: .*'
+    visible: 'Hoje, .*'
     timeout: 120000
 - tapOn: 'Publicações, .*aba.*'
 - extendedWaitUntil:

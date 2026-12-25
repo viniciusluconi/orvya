@@ -310,7 +310,7 @@ function DocumentFields({ form }: { form: ContactForm }) {
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <View style={styles.group}>
-    <Text tone="muted" accessibilityRole="header">
+    <Text variant="strong" accessibilityRole="header">
       {title}
     </Text>
     {children}

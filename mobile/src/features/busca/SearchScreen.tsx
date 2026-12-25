@@ -7,17 +7,18 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Row } from '@/components/Row';
 import { GroupedList } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
+import { Page, useBackdrop } from '@/components/Surface';
 import { Tabs } from '@/components/Tabs';
 import { Text } from '@/components/Text';
 import { spoken } from '@/features/contatos/labels';
 import { plural } from '@/lib/format';
 import { openAppLink } from '@/lib/links';
-import { colors, hairline, space } from '@/theme';
+import { column, space } from '@/theme';
 import { useSearch } from './queries';
 import { canSearch, groupResults, highlight, subtitleOf, type ResultGroup } from './rules';
 import { TYPES, type SearchResult, type SearchType } from './types';
 
-const TABS = [{ value: 'all' as const, label: 'Todos', icon: 'search' as const }, ...TYPES];
+const TABS = [{ value: 'all' as const, label: 'Todos' }, ...TYPES];
 const ICON = Object.fromEntries(TYPES.map(({ value, icon }) => [value, icon])) as Record<
   SearchType,
   IconName
@@ -42,12 +43,12 @@ export function SearchScreen() {
         : [];
 
   return (
-    <View style={styles.screen}>
+    <Page>
       <Stack.Screen options={{ title: 'Pesquisar no escritório' }} />
       <View style={styles.field}>
         <SearchField value={term} onSearch={setTerm} autoFocus={!q} />
       </View>
-      {ready && <Tabs items={TABS} value={type} onChange={setType} />}
+      {ready && <Tabs fixed items={TABS} value={type} onChange={setType} />}
       {ready ? (
         <GroupedList
           sections={sections}
@@ -101,15 +102,16 @@ export function SearchScreen() {
           description="Busque por processo, contato, atendimento, tarefa ou prazo."
         />
       )}
-    </View>
+    </Page>
   );
 }
 
 /** Título do grupo, com "Ver todos" quando há mais do que cabe nele. Na aba de um tipo só, o título é a própria aba. */
 function GroupHeader({ title, onMore }: { title: string; onMore?: () => void }) {
+  const backdrop = useBackdrop();
   if (!title) return <></>;
   return (
-    <View style={styles.group}>
+    <View style={[styles.group, { backgroundColor: backdrop }]}>
       <Text variant="strong" accessibilityRole="header" style={styles.fill}>
         {title}
       </Text>
@@ -117,7 +119,7 @@ function GroupHeader({ title, onMore }: { title: string; onMore?: () => void }) 
         <Button
           title="Ver todos"
           accessibilityLabel={`Ver todos: ${title}`}
-          variant="link"
+          variant="neutral"
           size="sm"
           onPress={onMore}
           style={styles.more}
@@ -133,7 +135,7 @@ function ResultRow({ result, term, onPress }: { result: SearchResult; term: stri
     <Row
       onPress={onPress}
       accessibilityLabel={spoken([result.title, subtitle].filter(Boolean).join(', '))}
-      leading={<Icon name={ICON[result.type]} size={20} color={colors.muted} />}
+      leading={<Icon name={ICON[result.type]} />}
     >
       <Highlighted text={result.title} term={term} />
       {!!subtitle && <Highlighted text={subtitle} term={term} small />}
@@ -158,22 +160,18 @@ function Highlighted({ text, term, small }: { text: string; term: string; small?
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   fill: { flex: 1 },
-  field: { paddingHorizontal: space.lg, paddingVertical: space.md },
+  // À frente das abas, que cortariam a sombra do vidro dela.
+  field: { ...column, zIndex: 2, paddingHorizontal: space.lg, paddingVertical: space.md },
   waiting: { opacity: 0.6 },
   count: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
   group: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 40,
-    paddingLeft: space.lg,
-    paddingRight: space.sm,
-    paddingTop: space.md,
-    paddingBottom: space.xs,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.sm,
   },
-  more: { minHeight: 28, paddingVertical: 0 },
+  // Mais alto que o título, o botão entra no respiro do grupo, que não muda de altura.
+  more: { marginVertical: -6 },
 });

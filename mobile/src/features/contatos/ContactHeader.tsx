@@ -2,15 +2,16 @@ import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import { GlassPressable } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
+import type { MenuContent } from '@/components/Menu';
 import { Text } from '@/components/Text';
 import { TagChips } from '@/features/etiquetas/Tags';
 import { date } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { colors, size, space } from '@/theme';
+import { size, space } from '@/theme';
 import { KindIcon } from './KindIcon';
 import { KIND_LABEL } from './labels';
 import type { Contact } from './types';
-import { useContactActions } from './useContactActions';
+import { buttonOf, useContactActions } from './useContactActions';
 
 /** Quem é o contato, as etiquetas dele e os atalhos para falar com ele. */
 export function ContactHeader({ contact }: { contact: Contact }) {
@@ -20,7 +21,7 @@ export function ContactHeader({ contact }: { contact: Contact }) {
       <View style={styles.identity}>
         <KindIcon kind={kind} size={56} />
         <View style={styles.texts}>
-          <Text variant="record" accessibilityRole="header">
+          <Text variant="title" accessibilityRole="header">
             {name}
           </Text>
           <View style={styles.line}>
@@ -43,14 +44,14 @@ function QuickActions({ contact }: { contact: Contact }) {
   const { call, whatsapp, email, message } = useContactActions(contact);
   return (
     <View style={styles.actions}>
-      <QuickAction icon="phone" label="Ligar" onPress={call} missing="Sem telefone no cadastro" />
+      <QuickAction icon="phone" label="Ligar" {...buttonOf(call)} missing="Sem telefone no cadastro" />
       <QuickAction
         icon="whatsapp"
         label="WhatsApp"
-        onPress={whatsapp}
+        {...buttonOf(whatsapp)}
         missing="Sem celular com DDD no cadastro"
       />
-      <QuickAction icon="envelope" label="E-mail" onPress={email} missing="Sem e-mail no cadastro" />
+      <QuickAction icon="envelope" label="E-mail" {...buttonOf(email)} missing="Sem e-mail no cadastro" />
       {message && <QuickAction icon="paper-plane" label="Mensagem" onPress={message} />}
     </View>
   );
@@ -61,38 +62,40 @@ function QuickAction({
   label,
   missing,
   onPress,
+  menu,
 }: {
   icon: IconName;
   label: string;
   /** Por que o botão está apagado, para o VoiceOver. */
   missing?: string;
   onPress?: () => void;
+  menu?: MenuContent;
 }) {
+  const off = !onPress && !menu;
   return (
     <View style={styles.action}>
       <GlassPressable
         height={CIRCLE}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityHint={onPress ? undefined : missing}
-        accessibilityState={{ disabled: !onPress }}
-        disabled={!onPress}
-        // O nome embaixo também conta como botão.
-        hitSlop={{ bottom: 24, left: space.sm, right: space.sm }}
+        accessibilityHint={off ? missing : undefined}
+        accessibilityState={{ disabled: off }}
+        disabled={off}
+        menu={menu}
         onPress={() => {
           haptics.tap();
           onPress?.();
         }}
         style={styles.circle}
       >
-        <Icon name={icon} size={22} color={colors.primary} />
+        <Icon name={icon} size="button" />
       </GlassPressable>
       <Text
         aria-hidden
         variant="small"
         numberOfLines={1}
         maxFontSizeMultiplier={1.2}
-        style={!onPress && styles.disabled}
+        style={off && styles.disabled}
       >
         {label}
       </Text>

@@ -1,21 +1,16 @@
 import { router, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
-import { Row, RowText } from '@/components/Row';
+import type { MenuAction } from '@/components/Menu';
+import { Row, RowText, RowTitle } from '@/components/Row';
 import { Text } from '@/components/Text';
 import { TagChips } from '@/features/etiquetas/Tags';
 import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import { usePerms } from '@/lib/auth';
-import { showMenu } from '@/lib/dialogs';
 import { date, relative } from '@/lib/format';
 import { colors, space } from '@/theme';
 import { WAITING_ON_LABEL, type ConsultationListItem } from './types';
 import type { ConsultationCommands } from './useConsultationCommands';
-
-interface RowAction extends SwipeAction {
-  /** Nome por inteiro, no menu e no VoiceOver: no botão do gesto só cabe `label`. */
-  name: string;
-}
 
 /** Atendimento na lista: abre ao tocar; ao arrastar ou segurar, as ações que a pessoa pode fazer nele. */
 export function ConsultationRow({
@@ -39,34 +34,34 @@ export function ConsultationRow({
     .join(' · ');
 
   const status = active ? 'Encerrar' : 'Reabrir';
-  const actions: RowAction[] = [];
-  if (active && !perms.readOnly)
-    actions.push({
-      name: 'De quem é a vez',
+  const changeStatus = () => void commands.changeStatus(item);
+  const menu: MenuAction[] = [];
+  const swipes: SwipeAction[] = [];
+  if (active && !perms.readOnly) {
+    // As opções já à vista, em vez de um item que abriria outro menu.
+    menu.push(...commands.waitingMenu(item).actions);
+    swipes.push({
       label: 'A vez',
       icon: 'user-clock',
       color: colors.muted,
-      onPress: () => commands.chooseWaiting(item),
+      onPress: () => void commands.askWaiting(item),
     });
-  if (item.permissions.canEdit && !perms.readOnly)
-    actions.push({
-      name: status,
+  }
+  if (item.permissions.canEdit && !perms.readOnly) {
+    menu.push({ label: status, divided: true, onPress: changeStatus });
+    swipes.push({
       label: status,
       icon: active ? 'archive' : 'undo',
       color: colors.primary,
-      onPress: () => void commands.changeStatus(item),
+      onPress: changeStatus,
     });
-  const openMenu = () =>
-    showMenu(
-      actions.map(({ name, onPress }) => ({ label: name, onPress })),
-      { title: item.subject },
-    );
+  }
 
   return (
-    <SwipeRow trailing={actions}>
+    <SwipeRow trailing={swipes}>
       <Row
         onPress={() => router.push(`/atendimentos/${item.id}` as Href)}
-        onLongPress={actions.length ? openMenu : undefined}
+        menu={{ actions: menu }}
         accessibilityLabel={[
           item.subject,
           clients,
@@ -79,12 +74,8 @@ export function ConsultationRow({
         ]
           .filter(Boolean)
           .join(', ')}
-        accessibilityActions={actions.map(({ name }) => ({ name, label: name }))}
-        onAccessibilityAction={(wanted) => actions.find(({ name }) => name === wanted)?.onPress()}
       >
-        <Text variant="strong" numberOfLines={2}>
-          {item.subject}
-        </Text>
+        <RowTitle lines={2}>{item.subject}</RowTitle>
         <RowText>{clients}</RowText>
         {!!item.matter && <RowText muted>{item.matter.title}</RowText>}
         {(closed || item.waitingOn || item.tags.length > 0) && (

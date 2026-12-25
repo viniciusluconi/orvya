@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
+import { chooseFromMenus, openedMenus } from '../menu';
 import { fireEvent, openScreen, person, Refusal, screen, server } from '../telas';
-import { account, answerMenu, BANK, entry, freezeToday, LISTS, page } from '../dados/financeiro';
+import { account, BANK, entry, freezeToday, LISTS, page } from '../dados/financeiro';
 import { FinancialScreen } from '@/features/financeiro/FinancialScreen';
 
 const open = (url: string, answers: Record<string, unknown> = {}, options = {}) =>
@@ -47,7 +48,7 @@ describe('abas conforme o acesso', () => {
     expect(server.requests.filter(({ path }) => path.startsWith('/financial'))).toEqual([]);
   });
 
-  test('sem o financeiro completo ficam os lançamentos, e o saldo não leva às contas', async () => {
+  test('sem o financeiro completo ficam só os lançamentos', async () => {
     await open(
       '/financeiro?aba=faturas',
       {},
@@ -55,7 +56,6 @@ describe('abas conforme o acesso', () => {
     );
     expect(await screen.findByText('Honorários de dezembro')).toBeTruthy();
     expect(screen.queryAllByRole('tab')).toEqual([]);
-    expect((await screen.findByLabelText(/^Saldo de 2 contas/)).props.accessibilityRole).toBeUndefined();
   });
 
   test('sem nenhum acesso, explica a quem pedir', async () => {
@@ -65,10 +65,12 @@ describe('abas conforme o acesso', () => {
   });
 
   test('o "+" acompanha a aba', async () => {
-    const shown = answerMenu('Honorário com % no êxito');
+    chooseFromMenus('Honorário com % no êxito');
     await open('/financeiro?aba=despesas');
     await fireEvent.press(await screen.findByLabelText('Adicionar despesa'));
-    expect(shown).toEqual([['Honorário', 'Honorário com % no êxito', 'Despesa', 'Cancelar']]);
+    expect(openedMenus.map(({ options }) => options)).toEqual([
+      ['Honorário', 'Honorário com % no êxito', 'Despesa'],
+    ]);
     expect(screen).toHavePathname('/honorarios/novo');
     expect(screen).toHaveSearchParams({ tipo: 'exito' });
   });
@@ -90,8 +92,6 @@ describe('contas', () => {
     ).toBeTruthy();
     expect(screen.getByLabelText(/^Caixa do escritório, Ativa, Padrão, Outros/)).toBeTruthy();
     expect(screen.getByLabelText(/^Conta antiga, Inativa/)).toBeTruthy();
-    // A conta inativa não entra no saldo.
-    expect(screen.getByLabelText('Saldo: R$ 1.299,90, R$ 1.800,10 previsto')).toBeTruthy();
     expect(screen.queryByLabelText(/^Adicionar/)).toBeNull();
   });
 

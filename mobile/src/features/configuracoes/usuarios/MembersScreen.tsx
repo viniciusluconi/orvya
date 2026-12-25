@@ -6,12 +6,13 @@ import { ACCESS_PROFILE_LABEL } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { Checkbox } from '@/components/Field';
-import { HeaderIcons } from '@/components/Header';
+import { headerIcons } from '@/components/Header';
 import { SkeletonRows } from '@/components/Loading';
 import { RowText } from '@/components/Row';
-import { ListHeader, ScrollScreen } from '@/components/Screen';
+import { ScrollScreen } from '@/components/Screen';
 import { useLocalSearch } from '@/components/Select';
 import { Banner, EmptyState, QueryView } from '@/components/States';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { SearchToolbar } from '@/components/Toolbar';
 import { usePerms } from '@/lib/auth';
@@ -53,59 +54,67 @@ function Members() {
       <Stack.Screen
         options={{
           title: TITLE,
-          headerRight: () => (
-            <HeaderIcons
-              items={[
-                {
-                  icon: 'plus',
-                  label: 'Adicionar usuário',
-                  hidden: perms.readOnly || !seats.data || full,
-                  onPress: () => router.push('/configuracoes/usuarios/novo'),
-                },
-              ]}
-            />
-          ),
+          headerRight: () =>
+            headerIcons([
+              {
+                icon: 'plus',
+                label: 'Adicionar usuário',
+                hidden: perms.readOnly || !seats.data || full,
+                onPress: () => router.push('/configuracoes/usuarios/novo'),
+              },
+            ]),
         }}
       />
-      <ScrollScreen flush gap={0} onRefresh={() => Promise.all([members.refetch(), seats.refetch()])}>
-        <ListHeader>
-          <SearchToolbar term={term} onSearch={setTerm} placeholder="Buscar usuário" />
-          <View style={styles.bar}>
-            <View style={styles.activeOnly}>
-              <Checkbox label="Apenas ativos" checked={activeOnly} onChange={setActiveOnly} />
-            </View>
-            {seats.data && (
-              <Text tone="muted">
-                {`${seats.data.used} de ${seats.data.max} ${seats.data.max === 1 ? 'usuário' : 'usuários'}`}
-              </Text>
-            )}
+      <ScrollScreen
+        grouped
+        gap={space.md}
+        onRefresh={() => Promise.all([members.refetch(), seats.refetch()])}
+      >
+        <SearchToolbar term={term} onSearch={setTerm} searchLabel="Pesquisar usuários" />
+        <View style={styles.bar}>
+          <View style={styles.activeOnly}>
+            <Checkbox label="Apenas ativos" checked={activeOnly} onChange={setActiveOnly} />
           </View>
-          {seats.data && full && !perms.readOnly && <Banner>{noSeatsText(seats.data)}</Banner>}
-          {seats.error && !seats.data && !members.error && (
-            <Banner
-              tone="warning"
-              title="Não foi possível consultar as vagas"
-              action={{
-                label: 'Tentar novamente',
-                loading: seats.isFetching,
-                onPress: () => void seats.refetch(),
-              }}
-            >
-              {errorMessage(seats.error)}
-            </Banner>
+          {seats.data && (
+            <Text tone="muted">
+              {`${seats.data.used} de ${seats.data.max} ${seats.data.max === 1 ? 'usuário' : 'usuários'}`}
+            </Text>
           )}
-        </ListHeader>
-        <QueryView query={members} loading={<SkeletonRows avatar />}>
+        </View>
+        {seats.data && full && !perms.readOnly && <Banner>{noSeatsText(seats.data)}</Banner>}
+        {seats.error && !seats.data && !members.error && (
+          <Banner
+            tone="warning"
+            title="Não foi possível consultar as vagas"
+            action={{
+              label: 'Tentar novamente',
+              loading: seats.isFetching,
+              onPress: () => void seats.refetch(),
+            }}
+          >
+            {errorMessage(seats.error)}
+          </Banner>
+        )}
+        <QueryView
+          query={members}
+          loading={
+            <Block>
+              <SkeletonRows avatar />
+            </Block>
+          }
+        >
           {() =>
             visible.length ? (
-              visible.map((member, index) => (
-                <MemberRow
-                  key={member.id}
-                  member={member}
-                  actions={perms.readOnly ? [] : actionsOf(member)}
-                  last={index === visible.length - 1}
-                />
-              ))
+              <Block>
+                {visible.map((member, index) => (
+                  <MemberRow
+                    key={member.id}
+                    member={member}
+                    actions={perms.readOnly ? [] : actionsOf(member)}
+                    last={index === visible.length - 1}
+                  />
+                ))}
+              </Block>
             ) : (
               <EmptyState illustration="filter" title="Nenhum usuário encontrado" />
             )
@@ -123,7 +132,6 @@ function MemberRow({ member, actions, last }: { member: OfficeMember; actions: R
   const extras = extraAccess(member).join(' · ');
   return (
     <ActionRow
-      name={member.name}
       actions={actions}
       last={last}
       leading={<Avatar name={member.name} size={40} />}

@@ -215,7 +215,7 @@ export function HearingSheet({
               <Button
                 title="Dispensar"
                 size="sm"
-                variant="link"
+                variant="neutral"
                 disabled={pending || saving}
                 accessibilityLabel="Dispensar sugestão"
                 onPress={() => void dismiss()}
@@ -245,7 +245,7 @@ function Excerpt({ text }: { text: string }) {
       {long && (
         <Button
           title={whole ? 'Ler menos' : 'Ler mais'}
-          variant="link"
+          variant="neutral"
           size="sm"
           style={styles.more}
           onPress={() => setWhole(!whole)}

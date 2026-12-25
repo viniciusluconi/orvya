@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { documentUpdateSchema } from '@orvya/shared';
@@ -19,7 +19,6 @@ import { goBack } from '@/lib/navigation';
 import { useRefreshAreas } from '@/lib/refresh';
 import { problemsOf } from '@/lib/validation';
 import { space } from '@/theme';
-import { CancelHeader } from './CancelHeader';
 import { DocumentView } from './DocumentView';
 import { DescriptionField, invalidLabels, LinkFields } from './form';
 import { UrlField } from './LinkForm';
@@ -43,9 +42,10 @@ export function EditDocumentScreen() {
   const document = query.data;
 
   if (document?.canEdit && !perms.readOnly) return <EditForm opened={document} />;
+  // Quem só consulta vê o documento em blocos; antes de saber, a folha é a do formulário, branca.
   return (
-    <ScrollScreen>
-      <CancelHeader title={document ? 'Documento' : 'Editar documento'} label="Fechar" />
+    <ScrollScreen grouped={!!document}>
+      <Stack.Screen options={{ title: document ? 'Documento' : 'Editar documento' }} />
       {document ? (
         <DocumentView document={document} />
       ) : query.error ? (
@@ -223,6 +223,7 @@ function EditForm({ opened }: { opened: DocumentItem }) {
       <Button
         title={isLink ? 'Excluir link' : 'Excluir documento'}
         variant="dangerSoft"
+        size="lg"
         icon="trash-alt"
         disabled={submitting}
         loading={removal === 'running'}

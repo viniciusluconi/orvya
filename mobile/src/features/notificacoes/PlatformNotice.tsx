@@ -2,19 +2,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { NOTICE_ICONS, type PlatformNotice as Notice } from '@orvya/shared';
+import { Button, IconButton } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { hrefFor, openHref } from '@/lib/links';
-import { radius, space } from '@/theme';
+import { space } from '@/theme';
 import { noticeColors } from './noticeColors';
 import { useMinute } from './useMinute';
 
 const EVERY = 5 * 60_000;
 
-/** Aviso da plataforma (manutenção, novidades), em faixa no Início. Sem aviso, não ocupa espaço. */
+/** Aviso da plataforma (manutenção, novidades), em faixa no alto da Agenda. Sem aviso, não ocupa espaço. */
 export function PlatformNotice() {
   const me = useMe();
   const client = useQueryClient();
@@ -60,48 +61,42 @@ function NoticeStrip({
   const { text, background } = noticeColors(notice);
   // O botão só aparece quando leva a uma tela do app: páginas de fora podem falar de planos e preços.
   const href = notice.hasButton ? hrefFor(notice.buttonUrl) : null;
-  const fontSize = Math.min(18, Math.max(12, notice.fontSize));
+  // O tamanho escolhido no aviso vira o mais próximo dos tamanhos do app.
+  const variant = notice.fontSize >= 16 ? 'input' : notice.fontSize >= 14 ? 'body' : 'small';
   return (
     <View style={[styles.strip, { backgroundColor: background }]}>
-      {notice.icon && (
-        <Icon name={notice.icon in NOTICE_ICONS ? notice.icon : 'info-circle'} size={18} color={text} />
-      )}
+      {notice.icon && <Icon name={notice.icon in NOTICE_ICONS ? notice.icon : 'info-circle'} color={text} />}
       <View style={styles.content}>
         {/* Só abre o texto inteiro para quem vê: o VoiceOver já lê tudo de uma vez. */}
         <Pressable accessible={false} onPress={() => setExpanded((open) => !open)}>
           <Text
+            variant={variant}
             accessibilityLabel={`Aviso do Orvya: ${notice.text}`}
             numberOfLines={expanded ? undefined : 2}
-            style={{ color: text, fontSize, lineHeight: Math.round(fontSize * 1.35) }}
+            style={{ color: text }}
           >
             {notice.text}
           </Text>
         </Pressable>
         {href && (
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
+          <Button
+            title={notice.buttonText}
+            variant="neutral"
+            size="sm"
+            style={styles.button}
             onPress={() => openHref(href)}
-            style={({ pressed }) => [styles.button, { borderColor: text }, pressed && styles.pressed]}
-          >
-            <Text variant="medium" numberOfLines={1} style={{ color: text }}>
-              {notice.buttonText}
-            </Text>
-          </Pressable>
+          />
         )}
       </View>
       {notice.dismissible && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Fechar aviso"
-          accessibilityState={{ disabled: closing }}
+        <IconButton
+          icon="times"
+          label="Fechar aviso"
+          small
           disabled={closing}
-          hitSlop={14}
+          style={styles.close}
           onPress={onClose}
-          style={({ pressed }) => (pressed || closing) && styles.pressed}
-        >
-          <Icon name="times" size={18} color={text} />
-        </Pressable>
+        />
       )}
     </View>
   );
@@ -116,13 +111,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm + 2,
   },
   content: { flex: 1, gap: space.sm },
-  button: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-  },
-  pressed: { opacity: 0.6 },
+  button: { alignSelf: 'flex-start', maxWidth: '100%' },
+  // Mais alto que a linha do texto, o botão entra no respiro da faixa, que não muda de altura.
+  close: { marginVertical: -6, marginRight: -6 },
 });

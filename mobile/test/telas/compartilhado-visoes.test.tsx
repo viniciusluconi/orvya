@@ -6,8 +6,8 @@ import { Text } from '@/components/Text';
 import { ViewTabs, type ViewChoice } from '@/features/visoes/ViewTabs';
 
 const DEFAULTS: ViewChoice[] = [
-  { id: 'all', name: 'Todos os processos', icon: 'folder', params: {} },
-  { id: 'mine', name: 'Meus processos', icon: 'user-check', params: { mine: '1' } },
+  { id: 'all', name: 'Todos os processos', params: {} },
+  { id: 'mine', name: 'Meus processos', params: { mine: '1' } },
 ];
 const VIEWS = [
   savedView(),

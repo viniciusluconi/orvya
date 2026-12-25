@@ -3,7 +3,8 @@ import { EnvelopeScreen } from '@/features/assinaturas/EnvelopeScreen';
 import type { EnvelopeDetail } from '@/features/assinaturas/types';
 import { openFile, shareFile } from '@/lib/files';
 import { CONNECTED, COUNTS, envelopeDetail, envelopeItem, recipient } from '../dados/documentos';
-import { answerAlert, chooseFromMenus } from '../dados/processos';
+import { answerAlert } from '../dados/processos';
+import { chooseFromMenus } from '../menu';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
 jest.mock('@/lib/files', () => ({

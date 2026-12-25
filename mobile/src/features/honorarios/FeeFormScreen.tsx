@@ -1,12 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { HeaderButton } from '@/components/Header';
 import { SkeletonCards } from '@/components/Loading';
 import { EmptyState, QueryView } from '@/components/States';
 import { READ_ONLY } from '@/features/comum/readOnly';
 import { usePerms } from '@/lib/auth';
-import { goBack } from '@/lib/navigation';
 import { space } from '@/theme';
 import { ExpenseForm } from './ExpenseForm';
 import { HonoraryForm } from './HonoraryForm';
@@ -21,7 +19,7 @@ function FeeFormGate({ title, children }: { title: string; children: ReactNode }
   if (perms.can('honoraries.access') && !perms.readOnly) return children;
   return (
     <>
-      <Stack.Screen options={{ title, headerLeft: Cancel }} />
+      <Stack.Screen options={{ title }} />
       {perms.can('honoraries.access') ? (
         <EmptyState illustration="lock" {...READ_ONLY} />
       ) : (
@@ -30,8 +28,6 @@ function FeeFormGate({ title, children }: { title: string; children: ReactNode }
     </>
   );
 }
-
-const Cancel = () => <HeaderButton title="Cancelar" onPress={goBack} />;
 
 /** `/honorarios/novo?tipo=honorario|exito|despesa` */
 export function NewFeeScreen() {
@@ -60,8 +56,8 @@ function EditFee({ id, kind, title }: { id: string; kind: FeeKind; title: string
   const query = useFee(kind, id);
   return (
     <>
-      {/* Até o formulário abrir, a folha já tem nome e por onde sair. */}
-      <Stack.Screen options={{ title, headerLeft: Cancel }} />
+      {/* Até o formulário abrir, a folha já tem nome. */}
+      <Stack.Screen options={{ title }} />
       <QueryView
         query={query}
         loading={

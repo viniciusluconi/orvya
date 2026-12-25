@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { Icon, type IconName } from './Icon';
+import { colors } from '@/theme';
+import { Glyph, type IconName } from './Icon';
 
 /**
  * Desenhos coloridos de apps/web/public/assets/icons/file-types, com o estilo passado para atributos, que é o que o
@@ -49,14 +50,14 @@ export interface FileTypeIconProps {
   name?: string | null;
   /** Tipo informado pelo servidor ou pelo seletor de arquivos, para nomes sem extensão. */
   mime?: string | null;
-  /** Lado da caixa, como no `Icon`. */
+  /** Lado da caixa: 24 nas linhas e nos cartões; 32 onde o arquivo é o assunto. */
   size?: number;
 }
 
 /** Ícone do tipo do arquivo: PDF e Word coloridos, os demais no traço do app. Decorativo, ao lado do nome. */
-export function FileTypeIcon({ name, mime, size = 16 }: FileTypeIconProps) {
+export function FileTypeIcon({ name, mime, size = 24 }: FileTypeIconProps) {
   const kind = fileKindOf(name, mime);
-  if (kind !== 'pdf' && kind !== 'word') return <Icon name={kind} size={size} />;
+  if (kind !== 'pdf' && kind !== 'word') return <Glyph name={kind} size={size} color={colors.muted} />;
   return (
     <View style={{ width: size, height: size }} aria-hidden pointerEvents="none">
       <SvgXml xml={FILE_DRAWINGS[kind]} width={size} height={size} />
