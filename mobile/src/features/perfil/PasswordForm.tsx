@@ -8,7 +8,7 @@ import { FormScreen, useForm } from '@/components/FormScreen';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
-import { THIS_DEVICE } from './device';
+import { THIS_DEVICE } from '@/lib/device';
 import { recoverPassword } from './recoverPassword';
 
 /**

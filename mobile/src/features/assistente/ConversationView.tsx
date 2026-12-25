@@ -12,7 +12,7 @@ import { Page } from '@/components/Surface';
 import { WRITING_BOX_HEIGHT } from '@/components/WritingBox';
 import { useToast } from '@/components/Toast';
 import { usePerms } from '@/lib/auth';
-import { alpha, colors, gradient, size, space } from '@/theme';
+import { alpha, colors, column, gradient, space } from '@/theme';
 import { useChatConfig } from './api';
 import { useChatActions } from './chatActions';
 import { Composer } from './Composer';
@@ -331,9 +331,7 @@ function ThreadSkeleton() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   banner: {
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     paddingHorizontal: space.lg,
     paddingTop: space.md,
   },
@@ -344,7 +342,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     ...gradient('to bottom', alpha(colors.background, 0), [colors.background, '70%']),
   },
-  box: { width: '100%', maxWidth: size.content, alignSelf: 'center', paddingHorizontal: space.lg },
+  box: { ...column, paddingHorizontal: space.lg },
   skeleton: { flex: 1, gap: 36, padding: space.lg },
   pair: { gap: space.md },
   right: { alignSelf: 'flex-end' },

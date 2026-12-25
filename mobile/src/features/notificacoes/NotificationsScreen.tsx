@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { HeaderButton, headerIcons, stackHeaderOptions } from '@/components/Header';
+import { HeaderButton, headerIcons, useHeaderLeft } from '@/components/Header';
 import { GroupedList, GroupTitle, ListHeader } from '@/components/Screen';
 import { EmptyState } from '@/components/States';
 import { Page } from '@/components/Surface';
@@ -58,6 +58,7 @@ export function NotificationsScreen() {
   const marks = useAlertMarks(items, scope);
   const selection = useAlertSelection({ rows: marks.items, total, hasMore: query.hasNextPage, filter });
   const unread = unreadOf(tab, counts);
+  const headerLeft = useHeaderLeft();
 
   useRefetchOnFocus(query);
 
@@ -101,7 +102,7 @@ export function NotificationsScreen() {
               }
             : {
                 title: 'Notificações',
-                headerLeft: stackHeaderOptions.headerLeft,
+                headerLeft,
                 headerRight: () =>
                   headerIcons([
                     {

@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler/jestSetup';
 import { configure } from '@testing-library/react-native';
+import { resetWindow } from './janela';
 import { resetMenus } from './menu';
 import { server } from './servidor';
 
@@ -13,10 +14,10 @@ jest.mock('react-native-worklets', () => jest.requireActual('react-native-workle
 jest.mock('react-native-keyboard-controller', () =>
   jest.requireActual('react-native-keyboard-controller/jest'),
 );
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context/jest/mock').default,
+  useSafeAreaFrame: () => jest.requireActual<typeof import('./janela')>('./janela').windowFrame(),
+}));
 
 // O arrasto depende da camada nativa de gestos. Nos testes a linha fica parada: as mesmas ações estão no toque longo e nas
 // ações do VoiceOver.
@@ -69,4 +70,5 @@ jest.mock('expo-haptics', () => ({
 beforeEach(() => {
   server.reset();
   resetMenus();
+  resetWindow();
 });

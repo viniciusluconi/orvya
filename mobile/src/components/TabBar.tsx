@@ -21,8 +21,16 @@ const HideContext = createContext<(hidden: boolean) => void>(() => undefined);
 const HiddenContext = createContext(false);
 
 /** Diz às telas quanto espaço a barra ocupa e deixa que uma delas a esconda. */
-export function TabBarSpace({ children }: { children: ReactNode }) {
-  const [hidden, setHidden] = useState(false);
+export function TabBarSpace({
+  hidden: absent,
+  children,
+}: {
+  /** A barra não existe nesta janela: o menu fixo faz o papel dela. */
+  hidden?: boolean;
+  children: ReactNode;
+}) {
+  const [covered, setHidden] = useState(false);
+  const hidden = !!absent || covered;
   const total = useTabBarBottom() + HEIGHT;
   return (
     <HideContext value={setHidden}>

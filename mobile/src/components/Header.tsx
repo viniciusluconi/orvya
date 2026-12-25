@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { goBack } from '@/lib/navigation';
 import { colors, layers, size, space, typography } from '@/theme';
@@ -40,11 +40,22 @@ export const stackHeaderOptions = {
   headerShadowVisible: false,
 } as const;
 
+const noBack = () => null;
+
+/**
+ * Área escolhida no menu fixo do iPad: é uma tela principal, que entra sem deslizar e não tem para onde voltar.
+ */
+export const areaOptions = { animation: 'fade', headerBackVisible: false, headerLeft: noBack } as const;
+export const AreaScreen = createContext(false);
+
+/** O começo da barra, para a tela que põe ali outro botão e depois o devolve. */
+export const useHeaderLeft = () => (use(AreaScreen) ? noBack : stackHeaderOptions.headerLeft);
+
 /** Formulário longo: folha nativa do iPhone, que fecha arrastando para baixo, sem botão na barra. */
 export const modalOptions = {
   ...barOf(layers.white[1]),
   presentation: 'modal',
-  headerLeft: () => null,
+  headerLeft: noBack,
 } as const;
 
 /** Botão de texto da barra ("Fechar", "Todas"), em preto como os de ícone. */

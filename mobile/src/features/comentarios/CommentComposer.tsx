@@ -14,7 +14,7 @@ import { useMembers } from '@/features/comum/lookups';
 import { useMe } from '@/lib/auth';
 import { haptics } from '@/lib/haptics';
 import { normalizeText } from '@/lib/text';
-import { colors, size, space } from '@/theme';
+import { colors, column, size, space } from '@/theme';
 import {
   editDraft,
   EMPTY_DRAFT,
@@ -195,14 +195,12 @@ function Suggestions({
 
 const styles = StyleSheet.create({
   bar: {
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
   },
   at: { color: colors.action },
-  suggestions: { flexGrow: 0, width: '100%', maxWidth: size.content, alignSelf: 'center' },
+  suggestions: { flexGrow: 0, ...column },
   people: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.xs },
   person: { maxWidth: 260 },
   personContent: {

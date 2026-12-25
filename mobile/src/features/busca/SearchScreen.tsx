@@ -13,7 +13,7 @@ import { Text } from '@/components/Text';
 import { spoken } from '@/features/contatos/labels';
 import { plural } from '@/lib/format';
 import { openAppLink } from '@/lib/links';
-import { space } from '@/theme';
+import { column, space } from '@/theme';
 import { useSearch } from './queries';
 import { canSearch, groupResults, highlight, subtitleOf, type ResultGroup } from './rules';
 import { TYPES, type SearchResult, type SearchType } from './types';
@@ -162,7 +162,7 @@ function Highlighted({ text, term, small }: { text: string; term: string; small?
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   // À frente das abas, que cortariam a sombra do vidro dela.
-  field: { zIndex: 2, paddingHorizontal: space.lg, paddingVertical: space.md },
+  field: { ...column, zIndex: 2, paddingHorizontal: space.lg, paddingVertical: space.md },
   waiting: { opacity: 0.6 },
   count: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
   group: {

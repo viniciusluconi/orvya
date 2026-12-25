@@ -6,6 +6,7 @@ import { fade, mix, shadesOf, themed, type Color, type Scheme } from './themed';
 
 export { gradient } from './gradient';
 export { SchemeProvider, useScheme, useShade } from './scheme';
+export { useLayout } from './useLayout';
 export { alpha, eachShade, shadesOf, type Color } from './themed';
 
 /**
@@ -222,9 +223,16 @@ export const size = {
   touch: 44,
   /** A ação da tela. */
   large: 50,
-  /** Largura máxima do conteúdo no iPad. */
-  content: 720,
+  /** Largura do conteúdo no iPad: a mesma no cabeçalho, nas abas, nas listas, nos blocos e nos formulários. */
+  content: 760,
+  /** Largura de uma folha no iPad, onde ela é um cartão no meio da tela. */
+  sheet: 560,
+  /** Menu lateral, aberto por cima da tela ou fixo ao lado dela. */
+  sidebar: 320,
 } as const;
+
+/** Coluna do conteúdo, no meio de uma janela larga. Tudo o que fica nela começa e termina no mesmo lugar. */
+export const column = { width: '100%', maxWidth: size.content, alignSelf: 'center' } as const;
 
 /** Ícones: um tamanho por papel, no app inteiro. Quem usa escolhe o papel, nunca um número. */
 export const iconSize = {

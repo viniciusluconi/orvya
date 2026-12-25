@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
-import { size, space } from '@/theme';
+import { column, size, space } from '@/theme';
 
 /** A ficha enquanto carrega: as seções, quem é, os atalhos e os primeiros blocos do cadastro. */
 export function ContactSkeleton() {
@@ -36,9 +36,7 @@ const styles = StyleSheet.create({
   tabs: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.sm },
   content: {
     gap: space.lg,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     padding: space.lg,
   },
   header: { gap: space.xl },

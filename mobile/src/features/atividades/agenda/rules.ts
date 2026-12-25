@@ -200,8 +200,11 @@ export interface Slot {
   columns: number;
 }
 
-/** Posição de cada horário na grade do dia. Os que se sobrepõem dividem a largura. */
-export function layoutDay(items: Activity[]): { slots: Slot[]; hidden: { hour: number; count: number }[] } {
+/** Posição de cada horário na grade do dia. Os que se sobrepõem dividem a largura, até um limite por hora. */
+export function layoutDay(
+  items: Activity[],
+  most = PER_HOUR,
+): { slots: Slot[]; hidden: { hour: number; count: number }[] } {
   const perHour = new Map<number, number>();
   const timed = items
     .filter(isTimed)
@@ -222,7 +225,7 @@ export function layoutDay(items: Activity[]): { slots: Slot[]; hidden: { hour: n
       const hour = Math.floor(start / 60);
       const count = (perHour.get(hour) ?? 0) + 1;
       perHour.set(hour, count);
-      return count <= PER_HOUR;
+      return count <= most;
     });
 
   const slots: Slot[] = [];
@@ -245,8 +248,8 @@ export function layoutDay(items: Activity[]): { slots: Slot[]; hidden: { hour: n
   return {
     slots,
     hidden: [...perHour]
-      .filter(([, count]) => count > PER_HOUR)
-      .map(([hour, count]) => ({ hour, count: count - PER_HOUR })),
+      .filter(([, count]) => count > most)
+      .map(([hour, count]) => ({ hour, count: count - most })),
   };
 }
 

@@ -23,7 +23,7 @@ import { confirm } from '@/lib/dialogs';
 import { unconfirmed } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useRefetchOnFocus, useRefresh } from '@/lib/lists';
-import { colors, floatingShadow, radius, size, space } from '@/theme';
+import { colors, column, floatingShadow, radius, space } from '@/theme';
 import { CommentCard, CommentsSkeleton, type RecordComment } from './CommentCard';
 import { CommentComposer } from './CommentComposer';
 
@@ -183,9 +183,7 @@ const styles = StyleSheet.create({
   list: {
     flexGrow: 1,
     gap: space.md,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     padding: space.lg,
   },
   state: { flexGrow: 1 },

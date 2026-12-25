@@ -17,7 +17,7 @@ import { ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useRefresh } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
-import { colors, size, space } from '@/theme';
+import { colors, column, space } from '@/theme';
 import { PublicationsGate } from './access';
 import { PublicationActivitiesCard } from './PublicationActivitiesCard';
 import { PublicationAssistantCard } from './PublicationAssistantCard';
@@ -321,9 +321,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   loading: { gap: space.lg, padding: space.lg },
   content: {
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     padding: space.lg,
   },
   above: { gap: space.lg },

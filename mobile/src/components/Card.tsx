@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, size, space, type Color } from '@/theme';
+import { colors, size, space, useLayout, type Color } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Block, Divider } from './Surface';
 import { Text } from './Text';
@@ -70,17 +70,20 @@ export interface Detail {
   hidden?: boolean;
 }
 
-/** Pares de rótulo e valor, um embaixo do outro (ou lado a lado, com `inline`). */
+/**
+ * Pares de rótulo e valor, um embaixo do outro, em duas colunas no iPad; com `inline`, o valor fica ao lado do rótulo.
+ */
 export function Details({ items, inline }: { items: Detail[]; inline?: boolean }) {
+  const { wide } = useLayout();
   const visible = items.filter((item) => !item.hidden);
   return (
-    <View style={inline ? undefined : styles.details}>
+    <View style={inline ? undefined : [styles.details, wide && styles.pairs]}>
       {visible.map((item, index) => {
         const value = item.value === null || item.value === undefined || item.value === '' ? '—' : item.value;
         return (
           <Fragment key={item.label}>
             {inline && index > 0 && <Divider />}
-            <View style={inline ? styles.detailInline : styles.detail}>
+            <View style={inline ? styles.detailInline : [styles.detail, wide && styles.half]}>
               <Text tone="muted" style={inline && styles.detailLabel}>
                 {item.label}
               </Text>
@@ -149,6 +152,8 @@ const styles = StyleSheet.create({
   titled: { gap: space.xs, paddingBottom: space.xs },
   details: { gap: space.md },
   detail: { gap: space.xs },
+  pairs: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 0 },
+  half: { width: '50%', paddingRight: space.lg },
   detailInline: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 11 },
   detailLabel: { flexShrink: 0, maxWidth: '50%' },
   section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.control },

@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { openExternalLink } from '@/lib/links';
 import { space } from '@/theme';
-import { THIS_DEVICE } from './device';
+import { THIS_DEVICE } from '@/lib/device';
 
 /** Assinatura da agenda no Calendário. O endereço dá acesso aos compromissos: só é pedido com a folha aberta. */
 export function CalendarSheet({ open, onClose }: { open: boolean; onClose: () => void }) {

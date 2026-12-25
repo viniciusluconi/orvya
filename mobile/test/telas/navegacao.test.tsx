@@ -17,7 +17,19 @@ import { goBack } from '@/lib/navigation';
 import { secureStore } from '@/lib/secure-store';
 import { storage } from '@/lib/storage';
 import { CONFIG, messageBox, status, type } from '../dados/assistente';
-import { act, fireEvent, ME, person, Refusal, screen, server, testRouter, waitFor } from '../telas';
+import {
+  act,
+  fireEvent,
+  ME,
+  onTablet,
+  person,
+  Refusal,
+  screen,
+  server,
+  testRouter,
+  waitFor,
+  within,
+} from '../telas';
 
 jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
 jest.mock('@/features/notificacoes/AppBackground', () => ({ AppBackground: () => null }));
@@ -218,6 +230,73 @@ describe('menu lateral', () => {
     await drag(60, 0);
     expect(screen.queryByText('Contatos')).toBeNull();
   });
+});
+
+describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
+  beforeEach(() => onTablet());
+  const menu = () => within(screen.getByTestId('menu-fixo'));
+
+  test('ele tem todas as abas, no lugar da barra de baixo, e nada para abrir', async () => {
+    await openTabs(12, ME, { 'GET /captain/status': status(), 'GET /captain/chat/config': CONFIG });
+    expect(await menu().findByLabelText('Assistente')).toBeTruthy();
+    expect(
+      menu()
+        .getAllByRole('button')
+        .map(({ props }) => props.accessibilityLabel),
+    ).toEqual([
+      'Agenda',
+      'Processos',
+      'Publicações, 12 a tratar',
+      'Assistente',
+      'Contatos',
+      'Atendimentos',
+      'Documentos',
+      'Assinatura digital',
+      'Financeiro',
+      'Cobranças',
+      'Meu perfil',
+      'Configurações',
+      'Notificações',
+    ]);
+    expect(screen.queryByLabelText(/aba 1 de/)).toBeNull();
+    expect(screen.queryByLabelText('Abrir o menu')).toBeNull();
+    await fireEvent.press(menu().getByLabelText('Meu perfil'));
+    expect(screen).toHavePathname('/perfil');
+    expect(menu().getByLabelText('Meu perfil')).toBeSelected();
+  });
+
+  test('marca a área aberta, e escolher outra troca a tela, sem empilhar', async () => {
+    await openTabs(0);
+    expect(menu().getByLabelText('Agenda')).toBeSelected();
+    await fireEvent.press(menu().getByLabelText('Contatos'));
+    expect(screen).toHavePathname('/contatos');
+    expect(menu().getByLabelText('Contatos')).toBeSelected();
+    // Tocar na área já aberta não abre outra.
+    await fireEvent.press(menu().getByLabelText('Contatos'));
+    await fireEvent.press(menu().getByLabelText('Configurações'));
+    expect(screen).toHavePathname('/configuracoes');
+    expect(menu().getByLabelText('Contatos')).not.toBeSelected();
+    await testRouter.back();
+    expect(screen).toHavePathname('/agenda');
+  });
+
+  test('um registro aberto continua na área dele, e a pesquisa abre ao lado', async () => {
+    await openTabs(0);
+    await testRouter.push('/processos/p1');
+    expect(menu().getByLabelText('Processos')).toBeSelected();
+    await fireEvent.press(menu().getByLabelText('Pesquisar no escritório'));
+    expect(screen).toHavePathname('/busca');
+    await testRouter.back();
+    expect(screen).toHavePathname('/agenda');
+  });
+});
+
+test('no iPad em pé, valem a barra de baixo e o menu que se abre', async () => {
+  onTablet(834);
+  await openTabs(0);
+  expect(screen.queryByTestId('menu-fixo')).toBeNull();
+  expect(await screen.findByLabelText('Abrir o menu')).toBeTruthy();
+  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
 });
 
 test('o formulário não tem botão na barra: fecha arrastando e, com o VoiceOver, pelo gesto de sair', async () => {

@@ -11,6 +11,7 @@ import { storage } from '@/lib/storage';
 import { server, type ServerAnswer } from './servidor';
 
 export { act, fireEvent, screen, testRouter, userEvent, waitFor, within } from 'expo-router/testing-library';
+export { onTablet } from './janela';
 export { Refusal, server, type ServerRequest } from './servidor';
 
 /** Coordenadora de um escritório fictício, com tudo liberado. Troque o que o teste precisar com `person(...)`. */

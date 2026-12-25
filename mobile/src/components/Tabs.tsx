@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
-import { alpha, colors, gradient, layers, pillShadow, radius, size, space } from '@/theme';
+import { alpha, colors, column, gradient, layers, pillShadow, radius, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { Glass } from './Glass';
 import { Fade } from './Screen';
@@ -210,13 +210,12 @@ const EDGE_COLOR = layers.white[1];
 const styles = StyleSheet.create({
   bar: { paddingHorizontal: space.lg, paddingVertical: space.sm },
   fixed: { zIndex: 1, paddingTop: space.xs },
-  // No iPad, a mesma largura das listas.
   glass: {
+    ...column,
+    // A coluna já conta o respiro das laterais, que aqui é da barra.
+    maxWidth: size.content - space.lg * 2,
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
-    maxWidth: 900 - space.lg * 2,
-    alignSelf: 'center',
     minHeight: size.touch,
     borderRadius: size.touch / 2,
   },

@@ -30,7 +30,7 @@ import {
   signInWithPassword,
 } from '@/lib/sign-in';
 import { storage } from '@/lib/storage';
-import { colors, size, space, useScheme } from '@/theme';
+import { colors, size, space, useLayout, useScheme } from '@/theme';
 
 /** Se o Google estava ligado na última abertura desta tela. */
 const GOOGLE_ENABLED = 'entrada-com-google';
@@ -60,6 +60,7 @@ export default function SignInScreen() {
   const state = useAuthState();
   const { signIn } = useAuth();
   const scheme = useScheme();
+  const { wide } = useLayout();
   // Quem acabou de criar uma nova senha volta com o e-mail.
   const { email: arrived } = useLocalSearchParams<{ email?: string }>();
   const [handled, setHandled] = useState(arrived);
@@ -166,6 +167,7 @@ export default function SignInScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
+          wide && styles.centered,
           { paddingTop: insets.top + 40, paddingBottom: insets.bottom + space.xxl },
         ]}
       >
@@ -355,6 +357,7 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     paddingHorizontal: space.xl,
   },
+  centered: { justifyContent: 'center' },
   title: { marginTop: space.xl },
   providers: { gap: space.sm },
   apple: { height: size.large },

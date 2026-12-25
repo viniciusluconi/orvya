@@ -37,10 +37,9 @@ test('cada botão tem o próprio vidro, na cor do papel dele, e responde ao toqu
 });
 
 test('com o aparelho no escuro, o vidro é grafite, e o da ação principal continua azul', async () => {
-  const system = jest.requireActual<{ default: () => string }>(
-    'react-native/Libraries/Utilities/useColorScheme',
-  );
-  const scheme = jest.spyOn(system, 'default').mockReturnValue('dark');
+  // O preparo dos testes do React Native já troca esta função, que diz sempre "claro".
+  const system = jest.requireMock<{ default: jest.Mock }>('react-native/Libraries/Utilities/useColorScheme');
+  system.default.mockReturnValue('dark');
   await render(
     <SchemeProvider>
       <Button title="Concluir" onPress={jest.fn()} />
@@ -51,7 +50,7 @@ test('com o aparelho no escuro, o vidro é grafite, e o da ação principal cont
     colors.primary,
     shadesOf(colors.glass).dark,
   ]);
-  scheme.mockRestore();
+  system.default.mockReturnValue('light');
 });
 
 test('o vidro tem a altura do botão e não cresce além dela', async () => {

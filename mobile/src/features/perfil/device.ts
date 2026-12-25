@@ -1,8 +1,4 @@
-import { Platform } from 'react-native';
 import type { IconName } from '@/components/Icon';
-
-/** O aparelho em uso, para os textos que falam dele. */
-export const THIS_DEVICE = Platform.OS === 'ios' && Platform.isPad ? 'iPad' : 'iPhone';
 
 // A ordem importa: o Edge e o Opera também se dizem Chrome, e o Chrome também se diz Safari.
 const BROWSERS: [RegExp, string][] = [

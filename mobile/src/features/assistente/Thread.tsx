@@ -8,7 +8,7 @@ import {
 import { Button, IconButton } from '@/components/Button';
 import { useToday } from '@/components/Calendar';
 import { Text } from '@/components/Text';
-import { size, space } from '@/theme';
+import { column, space } from '@/theme';
 import { Answer, type AnswerProps } from './Answer';
 import { Caution } from './Caution';
 import { QuestionBubble } from './QuestionBubble';
@@ -190,9 +190,7 @@ const styles = StyleSheet.create({
   // Até a conversa estar no fim, para a pessoa não ver o começo dela passar.
   hidden: { opacity: 0 },
   content: {
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     gap: space.xxl,
     paddingHorizontal: space.lg,
     paddingTop: space.lg,

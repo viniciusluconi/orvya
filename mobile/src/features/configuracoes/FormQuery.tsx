@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Skeleton } from '@/components/Loading';
 import { ErrorState } from '@/components/States';
 import { Page } from '@/components/Surface';
-import { size, space } from '@/theme';
+import { column, size, space } from '@/theme';
 
 /** Formulário que abre com dados do servidor: até eles chegarem, a folha já tem o título e o carregando. */
 export function FormQuery<T>({
@@ -51,9 +51,7 @@ function FieldsSkeleton() {
 const styles = StyleSheet.create({
   fields: {
     gap: space.xl,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     padding: space.lg,
   },
   field: { gap: space.sm },

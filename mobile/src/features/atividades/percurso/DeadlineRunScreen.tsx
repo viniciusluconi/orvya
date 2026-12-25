@@ -19,7 +19,7 @@ import { useToast } from '@/components/Toast';
 import { confirmDiscard } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { goBack } from '@/lib/navigation';
-import { space } from '@/theme';
+import { column, space } from '@/theme';
 import { ActivityDetailContent } from '../ActivityDetailContent';
 import { RUN_LABEL, RUN_PARAM, runDoneText, runQuery, type RunItem, type RunScope } from './run';
 
@@ -166,6 +166,7 @@ function Run({ queue, scope }: { queue: RunItem[]; scope: RunScope }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   bar: {
+    ...column,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,

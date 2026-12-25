@@ -3,7 +3,7 @@ import { Banner } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { usePushPermission } from '@/features/notificacoes/push';
 import { api } from '@/lib/api';
-import { THIS_DEVICE } from './device';
+import { THIS_DEVICE } from '@/lib/device';
 
 /** Avisos desligados, ou ainda não pedidos, neste aparelho. */
 export function PhoneNotice() {

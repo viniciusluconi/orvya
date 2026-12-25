@@ -6,6 +6,7 @@ import { Menu, spokenActions, visibleActions } from '@/components/Menu';
 import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useMinute } from '@/features/notificacoes/useMinute';
+import { weekdayLabel } from '@/lib/calendar';
 import { plural, splitDateTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { useRefresh } from '@/lib/lists';
@@ -17,60 +18,90 @@ import { clockAt, layoutDay } from './rules';
 
 /** Um minuto por ponto: 60 por hora, como no web. */
 const HOUR = 60;
-const GUTTER = 52;
+export const GUTTER = 52;
+/** Folga à direita das colunas. */
+export const EDGE = space.sm;
 /** Altura do nome da hora, com folga para a letra maior: numa linha sem altura, o iPhone não desenha o texto. */
 const LABEL = 24;
 const ALL_DAY_MAX = 4;
+/** Atividades que começam na mesma hora, lado a lado: na semana inteira, a coluna de cada dia é estreita. */
+const PER_HOUR_IN_WEEK = 2;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
+export interface TimelineDay {
+  day: string;
+  items: Activity[];
+}
+
 /**
- * Um dia da semana: em cima, preso, o que não tem horário; embaixo, as 24 horas. Abre no horário atual ou na primeira
- * atividade do dia.
+ * As 24 horas de um dia ou, no iPad, dos sete dias da semana, lado a lado. Em cima, preso, o que não tem horário. Abre no
+ * horário atual ou na primeira atividade.
  */
-export function DayTimeline({
-  items,
-  isToday,
+export function Timeline({
+  days,
+  today,
   onOpen,
   menuOf,
   onMore,
   onCreate,
   onRefresh,
 }: {
-  items: Activity[];
-  isToday: boolean;
+  days: TimelineDay[];
+  today: string;
   onOpen: (activity: Activity) => void;
   menuOf: ActivityMenu;
   /** Lista do dia, com o que não coube. */
-  onMore: () => void;
+  onMore: (day: string) => void;
   /** Toque longo num horário vazio; sem isso, a grade não responde. */
-  onCreate?: (time: string) => void;
+  onCreate?: (day: string, time: string) => void;
   onRefresh: () => Promise<unknown>;
 }) {
   const bottom = useBottomSpace();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const placed = useRef(false);
+  /** Largura das sete colunas, para saber em qual delas o dedo está. */
+  const width = useRef(0);
   const minute = useMinute();
   const refresh = useRefresh(onRefresh);
-  const { slots, hidden } = layoutDay(items);
-  const allDay = items.filter((item) => !isTimed(item));
+  const week = days.length > 1;
+  const columns = days.map(({ day, items }) => ({
+    day,
+    allDay: items.filter((item) => !isTimed(item)),
+    ...layoutDay(items, week ? PER_HOUR_IN_WEEK : undefined),
+  }));
   const [hours, minutes] = splitDateTime(new Date(minute).toISOString()).time.split(':').map(Number);
   const now = hours * HOUR + minutes;
-  const focus = isToday ? now : (slots[0]?.start ?? 9 * HOUR);
+  const starts = columns.flatMap(({ slots }) => slots.map(({ start }) => start));
+  const focus = days.some(({ day }) => day === today) ? now : Math.min(...starts, 9 * HOUR);
+  const common = { onOpen, menuOf };
   return (
     <View style={styles.fill}>
-      {allDay.length > 0 && (
+      {columns.some(({ allDay }) => allDay.length > 0) && (
         <View style={styles.allDay}>
           <Text variant="small" tone="muted" style={styles.gutterText} maxFontSizeMultiplier={1.2}>
             Dia todo
           </Text>
-          <View style={styles.chips}>
-            {allDay.slice(0, ALL_DAY_MAX).map((item) => (
-              <Slot key={item.id} item={item} onOpen={onOpen} menuOf={menuOf} style={styles.chip} />
-            ))}
-            {allDay.length > ALL_DAY_MAX && (
-              <More count={allDay.length - ALL_DAY_MAX} onPress={onMore} style={styles.more} />
-            )}
-          </View>
+          {columns.map(({ day, allDay }) => (
+            <View key={day} style={[styles.chips, week && styles.stack]}>
+              {allDay.slice(0, ALL_DAY_MAX).map((item) => (
+                <Slot
+                  key={item.id}
+                  item={item}
+                  day={week ? day : undefined}
+                  {...common}
+                  style={week ? styles.stacked : styles.chip}
+                />
+              ))}
+              {allDay.length > ALL_DAY_MAX && (
+                <More
+                  count={allDay.length - ALL_DAY_MAX}
+                  short={week}
+                  onPress={() => onMore(day)}
+                  style={styles.more}
+                />
+              )}
+            </View>
+          ))}
           <RowLine inset={0} />
         </View>
       )}
@@ -93,7 +124,13 @@ export function DayTimeline({
           disabled={!onCreate}
           onLongPress={({ nativeEvent }) => {
             haptics.tap();
-            onCreate?.(clockAt(nativeEvent.locationY));
+            const column = week
+              ? Math.floor(((nativeEvent.locationX - GUTTER) / width.current) * days.length)
+              : 0;
+            onCreate?.(
+              days[Math.max(0, Math.min(days.length - 1, column))].day,
+              clockAt(nativeEvent.locationY),
+            );
           }}
           style={styles.grid}
         >
@@ -105,39 +142,51 @@ export function DayTimeline({
               <View style={styles.line} />
             </View>
           ))}
-          <View pointerEvents="box-none" style={styles.lane}>
-            {slots.map(({ activity, start, end, column, columns }) => (
-              <Slot
-                key={activity.id}
-                item={activity}
-                onOpen={onOpen}
-                menuOf={menuOf}
-                height={end - start - 2}
-                style={[
-                  styles.slot,
-                  {
-                    top: start,
-                    height: end - start - 2,
-                    left: `${(column / columns) * 100}%`,
-                    width: `${100 / columns}%`,
-                  },
-                ]}
-              />
-            ))}
-            {hidden.map(({ hour, count }) => (
-              <More
-                key={hour}
-                count={count}
-                onPress={onMore}
-                style={[styles.hourMore, { top: (hour + 1) * HOUR - 24 }]}
-              />
+          <View
+            testID="day-lanes"
+            pointerEvents="box-none"
+            style={styles.lanes}
+            onLayout={({ nativeEvent }) => {
+              width.current = nativeEvent.layout.width;
+            }}
+          >
+            {columns.map(({ day, slots, hidden }) => (
+              <View key={day} pointerEvents="box-none" style={[styles.lane, week && styles.divided]}>
+                {slots.map(({ activity, start, end, column, columns: total }) => (
+                  <Slot
+                    key={activity.id}
+                    item={activity}
+                    day={week ? day : undefined}
+                    {...common}
+                    height={end - start - 2}
+                    style={[
+                      styles.slot,
+                      {
+                        top: start,
+                        height: end - start - 2,
+                        left: `${(column / total) * 100}%`,
+                        width: `${100 / total}%`,
+                      },
+                    ]}
+                  />
+                ))}
+                {hidden.map(({ hour, count }) => (
+                  <More
+                    key={hour}
+                    count={count}
+                    short={week}
+                    onPress={() => onMore(day)}
+                    style={[styles.hourMore, { top: (hour + 1) * HOUR - 24 }]}
+                  />
+                ))}
+                {day === today && (
+                  <View pointerEvents="none" style={[styles.now, { top: now }]}>
+                    <View style={styles.nowDot} />
+                  </View>
+                )}
+              </View>
             ))}
           </View>
-          {isToday && (
-            <View pointerEvents="none" style={[styles.now, { top: now }]}>
-              <View style={styles.nowDot} />
-            </View>
-          )}
         </Pressable>
       </ScrollView>
     </View>
@@ -147,12 +196,15 @@ export function DayTimeline({
 /** Atividade na grade: fundo claro na cor do tipo; encerrada, riscada em cinza. */
 function Slot({
   item,
+  day,
   height,
   onOpen,
   menuOf,
   style,
 }: {
   item: Activity;
+  /** Dia da coluna, para a leitura em voz alta: na semana inteira, só a posição na tela o diria. */
+  day?: string;
   /** Altura na grade das horas; sem ela, é uma linha do "Dia todo". */
   height?: number;
   onOpen: (activity: Activity) => void;
@@ -168,6 +220,7 @@ function Slot({
       accessibilityRole="button"
       accessibilityLabel={[
         `${ACTIVITY_TYPE_LABEL[item.type]}: ${item.title}`,
+        day && weekdayLabel(day),
         time,
         item.matter?.title,
         closed && ACTIVITY_STATUS_LABEL[item.status].toLowerCase(),
@@ -223,10 +276,13 @@ function Slot({
 
 function More({
   count,
+  short,
   onPress,
   style,
 }: {
   count: number;
+  /** Só o número, numa coluna estreita. */
+  short?: boolean;
   onPress: () => void;
   style: React.ComponentProps<typeof View>['style'];
 }) {
@@ -239,7 +295,9 @@ function More({
       onPress={onPress}
       style={style}
     >
-      <Text variant="small" tone="primary" maxFontSizeMultiplier={1.2}>{`+ ${text}`}</Text>
+      <Text variant="small" tone="primary" maxFontSizeMultiplier={1.2}>
+        {short ? `+${count}` : `+ ${text}`}
+      </Text>
     </Pressable>
   );
 }
@@ -249,10 +307,12 @@ const styles = StyleSheet.create({
   allDay: {
     flexDirection: 'row',
     paddingVertical: space.sm,
-    paddingRight: space.md,
+    paddingRight: EDGE,
   },
   gutterText: { width: GUTTER, paddingHorizontal: space.sm, textAlign: 'center' },
   chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  stack: { flexDirection: 'column', flexWrap: 'nowrap', minWidth: 0, paddingHorizontal: 1 },
+  stacked: { minHeight: size.touch - 14 },
   chip: { flexGrow: 1, flexBasis: '45%', minWidth: 0, minHeight: size.touch - 14 },
   more: { width: '100%', paddingHorizontal: space.sm, paddingVertical: 2 },
   grid: { height: 24 * HOUR },
@@ -266,7 +326,9 @@ const styles = StyleSheet.create({
   },
   hourText: { width: GUTTER, paddingRight: space.sm, textAlign: 'right' },
   line: { flex: 1, height: hairline, backgroundColor: colors.border },
-  lane: { position: 'absolute', top: 0, bottom: 0, left: GUTTER, right: space.sm },
+  lanes: { position: 'absolute', top: 0, bottom: 0, left: GUTTER, right: EDGE, flexDirection: 'row' },
+  lane: { flex: 1 },
+  divided: { borderLeftWidth: hairline, borderLeftColor: colors.border },
   slot: { position: 'absolute', paddingHorizontal: 1, paddingTop: 1 },
   // O tom do tipo é translúcido: sem o fundo branco, a linha da hora riscaria o texto, como nas encerradas.
   opaque: { flex: 1, borderRadius: radius.control, backgroundColor: colors.background },
@@ -287,7 +349,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.badge,
     backgroundColor: colors.background,
   },
-  now: { position: 'absolute', left: GUTTER, right: 0, height: 1, backgroundColor: colors.text },
+  now: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.text },
   nowDot: {
     position: 'absolute',
     top: -3,

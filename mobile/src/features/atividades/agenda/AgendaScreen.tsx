@@ -16,7 +16,7 @@ import { PlatformNotice } from '@/features/notificacoes/PlatformNotice';
 import { usePerms } from '@/lib/auth';
 import { monthOf } from '@/lib/calendar';
 import { isOffline } from '@/lib/errors';
-import { space } from '@/theme';
+import { column, space } from '@/theme';
 import type { Activity } from '../types';
 import { useActivityActions } from '../useActivityActions';
 import { AgendaFilterSheet, filterCount, useAppliedFilters } from './AgendaFilters';
@@ -226,12 +226,9 @@ function JumpSheet({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   readOnly: { paddingHorizontal: space.lg, paddingTop: space.sm },
-  // No iPad, a mesma largura das listas.
   controls: {
     gap: space.sm + 2,
-    width: '100%',
-    maxWidth: 900,
-    alignSelf: 'center',
+    ...column,
     paddingHorizontal: space.lg,
     paddingTop: space.md,
     paddingBottom: space.sm,
@@ -240,6 +237,6 @@ const styles = StyleSheet.create({
   period: { justifyContent: 'space-between' },
   chipBar: { flexGrow: 0, marginHorizontal: -space.lg, overflow: 'visible' },
   chips: { gap: space.sm, paddingHorizontal: space.lg },
-  notice: { gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
+  notice: { ...column, gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
   jump: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: space.lg },
 });

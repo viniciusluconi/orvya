@@ -13,7 +13,7 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { alpha, colors, gradient, radius, size, space } from '@/theme';
+import { alpha, colors, column, gradient, radius, size, space } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
@@ -427,6 +427,7 @@ const styles = StyleSheet.create({
   cover: { position: 'absolute', top: 0, left: 0, right: 0 },
   fade: { position: 'absolute', left: 0, right: 0 },
   headerRow: {
+    ...column,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
@@ -441,9 +442,9 @@ const styles = StyleSheet.create({
     minHeight: size.touch,
     borderRadius: size.touch / 2,
   },
-  content: { flexGrow: 1, width: '100%', maxWidth: size.content, alignSelf: 'center' },
+  content: { ...column, flexGrow: 1 },
   first: { paddingTop: space.md },
-  list: { flexGrow: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
+  list: { ...column, flexGrow: 1 },
   cell: {
     marginHorizontal: space.lg,
     overflow: 'hidden',

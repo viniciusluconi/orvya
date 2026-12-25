@@ -14,7 +14,7 @@ import { goBack } from '@/lib/navigation';
 import { confirmDiscard } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { size, space } from '@/theme';
+import { column, space } from '@/theme';
 import { Button } from './Button';
 import { Footer, FOOTER_HEIGHT } from './Screen';
 import { Banner } from './States';
@@ -287,11 +287,9 @@ export function useForm<V extends object>(initial: V) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: {
+    ...column,
     flexGrow: 1,
     gap: space.xl,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
     padding: space.lg,
     paddingBottom: space.xxl,
   },

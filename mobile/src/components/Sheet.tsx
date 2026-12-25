@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { colors, radius, size, space } from '@/theme';
+import { colors, radius, size, space, useLayout } from '@/theme';
 import { motion } from '@/theme/motion';
 import { GlassBackdrop } from './Glass';
 import { OnSheet } from './Surface';
@@ -44,12 +44,14 @@ const openSheets = new Set<() => void>();
 /** Fecha as folhas abertas, para quem muda de tela por fora delas (um aviso do iPhone tocado). As travadas ficam. */
 export const closeSheets = () => openSheets.forEach((close) => close());
 
+/** Um cartão alto demais viraria uma coluna no meio do iPad. */
+const CARD_HEIGHT = 760;
 const CLOSE = { duration: 200, easing: Easing.in(Easing.ease), reduceMotion: ReduceMotion.System };
 
 /**
- * Folha de vidro que sobe do fim da tela, encostada nas laterais e embaixo: filtros, escolhas e formulários curtos. Fecha arrastando para baixo ou tocando fora, sem
- * botão no cabeçalho; no VoiceOver, pelo puxador ou pelo gesto de voltar. Fica acima de qualquer tela, inclusive de
- * formulários abertos em folha.
+ * Folha de vidro para filtros, escolhas e formulários curtos: no iPhone, sobe do fim da tela, encostada nas laterais e
+ * embaixo; no iPad, é um cartão no meio da janela. Fecha arrastando para baixo ou tocando fora, sem botão no cabeçalho; no
+ * VoiceOver, pelo puxador ou pelo gesto de voltar. Fica acima de qualquer tela, inclusive de formulários abertos em folha.
  */
 export function Sheet({
   open,
@@ -64,6 +66,7 @@ export function Sheet({
   onClosed,
 }: SheetProps) {
   const { height } = useWindowDimensions();
+  const { wide } = useLayout();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(open);
   const progress = useSharedValue(0);
@@ -137,10 +140,17 @@ export function Sheet({
           </Animated.View>
           <KeyboardAvoidingView
             behavior="padding"
-            style={[styles.host, { paddingTop: insets.top }]}
+            style={[styles.host, wide && styles.centered, { paddingTop: insets.top }]}
             pointerEvents="box-none"
           >
-            <SheetSurface animated={surface} pan={pan} maxHeight={height * 0.9} tall={tall} onClose={close}>
+            <SheetSurface
+              animated={surface}
+              pan={pan}
+              card={wide}
+              maxHeight={wide ? Math.min(height * 0.86, CARD_HEIGHT) : height * 0.9}
+              tall={tall}
+              onClose={close}
+            >
               {title !== undefined && (
                 <View style={styles.header}>
                   <View style={styles.titles}>
@@ -165,6 +175,7 @@ export function Sheet({
 function SheetSurface({
   animated,
   pan,
+  card,
   maxHeight,
   tall,
   onClose,
@@ -172,6 +183,8 @@ function SheetSurface({
 }: {
   animated: ReturnType<typeof useAnimatedStyle>;
   pan: ReturnType<typeof Gesture.Pan>;
+  /** Cartão solto no meio da janela, no lugar da folha presa embaixo. */
+  card: boolean;
   maxHeight: number;
   tall?: boolean;
   /** Ausente na folha travada. */
@@ -181,16 +194,18 @@ function SheetSurface({
   const insets = useSafeAreaInsets();
   return (
     <Animated.View
+      testID="folha-de-vidro"
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
       style={[
         styles.surface,
-        { maxHeight, paddingBottom: Math.max(insets.bottom, space.lg) },
+        card && styles.card,
+        { maxHeight, paddingBottom: card ? space.xl : Math.max(insets.bottom, space.lg) },
         tall && { height: maxHeight },
         animated,
       ]}
     >
-      <GlassBackdrop style={styles.glass} />
+      <GlassBackdrop style={[styles.glass, !card && styles.under]} />
       <GestureDetector gesture={pan}>
         <Pressable
           accessibilityRole="button"
@@ -211,14 +226,16 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   backdrop: { backgroundColor: colors.overlay },
   host: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
+  centered: { justifyContent: 'center' },
   surface: {
     // Com o teclado aberto, a folha encolhe: sem isso, o título e a pesquisa sairiam pelo alto da tela.
     flexShrink: 1,
     width: '100%',
-    maxWidth: size.content,
   },
+  card: { maxWidth: size.sheet },
+  glass: { borderRadius: radius.sheet, borderCurve: 'continuous' },
   // Desce além do fim da tela: a mola que sobe a folha e o canto do teclado não deixam uma fresta embaixo dela.
-  glass: { bottom: -radius.sheet * 2, borderRadius: radius.sheet, borderCurve: 'continuous' },
+  under: { bottom: -radius.sheet * 2 },
   grabberArea: { alignItems: 'center', paddingTop: space.sm, paddingBottom: space.sm },
   grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.inactive },
   header: {

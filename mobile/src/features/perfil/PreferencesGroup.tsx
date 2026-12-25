@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { useAuth, useMe } from '@/lib/auth';
 import { CalendarSheet } from './CalendarSheet';
-import { THIS_DEVICE } from './device';
+import { THIS_DEVICE } from '@/lib/device';
 
 /** Avisos, fuso horário e agenda no Calendário: as abas "Notificações" e "Agenda" do perfil no web. */
 export function PreferencesGroup() {

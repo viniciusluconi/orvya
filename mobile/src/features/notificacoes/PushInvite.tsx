@@ -4,7 +4,7 @@ import { Button, ButtonRow } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { THIS_DEVICE } from '@/features/perfil/device';
+import { THIS_DEVICE } from '@/lib/device';
 import { storage } from '@/lib/storage';
 import { colors, space } from '@/theme';
 import { usePushPermission } from './push';

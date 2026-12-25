@@ -1,7 +1,8 @@
 import { Link, router, usePathname, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Avatar } from '@/components/Avatar';
 import { Counter } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
 import { Glass } from '@/components/Glass';
@@ -19,71 +20,96 @@ import { useAuth, useMe, usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
 import { colors, fonts, radius, size, space } from '@/theme';
-import { useTabs } from './useTabs';
+import { useTabs, type Tab } from './useTabs';
 
 interface Entry {
   icon: IconName;
+  /** No lugar do ícone: a foto da pessoa. */
+  leading?: ReactNode;
   label: string;
   onPress: () => void;
   hidden?: boolean;
   /** Quantidade no selo vermelho, com o que ela conta para o VoiceOver. */
   badge?: { text: string; spoken: string };
-  /** A aba em que a pessoa está. */
+  /** Onde a pessoa está: a aba ou, no menu fixo, a área. */
   current?: boolean;
 }
 
-/** Abas que ficam só na barra de baixo. */
+/** Abas que ficam só na barra de baixo. No menu fixo, que toma o lugar dela, aparecem todas. */
 const ONLY_BELOW = new Set(['assistente', 'perfil']);
+/** O que se abre pelo menu: a primeira parte do endereço de cada área. */
+export const MENU_AREAS = [
+  'contatos',
+  'atendimentos',
+  'documentos',
+  'assinaturas',
+  'financeiro',
+  'cobrancas',
+  'configuracoes',
+  'notificacoes',
+  'busca',
+] as const;
 
 /**
  * Menu lateral: as áreas do escritório numa lista só, com as regras de permissão do web. O rodapé é como o do app do Claude:
  * ajustes, pesquisa e notificações sempre à mão. Sair da conta fica em Meu perfil.
+ *
+ * No iPad deitado (`docked`), ele fica fixo ao lado da tela e toma o lugar da barra de abas: marca a área aberta, e escolher
+ * outra troca a tela, em vez de empilhar mais uma.
  */
-export function SideMenu() {
+export function SideMenu({ docked }: { docked?: boolean }) {
   const insets = useSafeAreaInsets();
   const drawer = useSideDrawer();
   const me = useMe();
   const perms = usePerms();
   const pathname = usePathname();
+  const area = useArea();
   const office = useOfficeSwitch();
   const financial = perms.can('financial.access');
   const bottom = Math.max(insets.bottom - space.xs, space.md);
 
   /** A tela entra por cima enquanto o menu se recolhe: na volta, a pessoa está de novo na aba. */
   const go = (href: string) => () => {
+    if (docked) {
+      if (pathname === href) return;
+      if (router.canDismiss()) router.dismissAll();
+    }
     router.push(href as Href);
     drawer?.close();
   };
+  const isHere = (name: string) => (docked ? area === name : pathname === `/${name}`);
 
-  const tabs = useTabs()
-    .filter(({ name }) => !ONLY_BELOW.has(name))
-    .map(({ name, label, icon, badge }): Entry => ({
-      icon,
-      label,
-      current: pathname === `/${name}`,
-      badge: badge ? { text: badge, spoken: `${badge} a tratar` } : undefined,
-      onPress: () => {
-        openHref(`/${name}` as Href);
-        drawer?.close();
-      },
-    }));
+  const tabs = useTabs();
+  const entryOf = ({ name, label, icon, badge }: Tab): Entry => ({
+    icon,
+    label,
+    current: isHere(name),
+    badge: badge ? { text: badge, spoken: `${badge} a tratar` } : undefined,
+    onPress: () => {
+      openHref(`/${name}` as Href);
+      drawer?.close();
+    },
+  });
+  const areaOf = (name: (typeof MENU_AREAS)[number], entry: Omit<Entry, 'onPress' | 'current'>): Entry => ({
+    ...entry,
+    current: isHere(name),
+    onPress: go(`/${name}`),
+  });
   const work: Entry[] = [
-    { icon: 'user', label: 'Contatos', onPress: go('/contatos') },
-    { icon: 'user-sound', label: 'Atendimentos', onPress: go('/atendimentos') },
-    { icon: 'file-alt', label: 'Documentos', onPress: go('/documentos') },
-    {
+    areaOf('contatos', { icon: 'user', label: 'Contatos' }),
+    areaOf('atendimentos', { icon: 'user-sound', label: 'Atendimentos' }),
+    areaOf('documentos', { icon: 'file-alt', label: 'Documentos' }),
+    areaOf('assinaturas', {
       icon: 'odsign',
       label: 'Assinatura digital',
-      onPress: go('/assinaturas'),
       hidden: !perms.feature('odsign'),
-    },
-    {
+    }),
+    areaOf('financeiro', {
       icon: 'dollar-sign',
       label: 'Financeiro',
-      onPress: go('/financeiro'),
       hidden: !financial && !perms.can('honoraries.access'),
-    },
-    { icon: 'hand-holding-usd', label: 'Cobranças', onPress: go('/cobrancas'), hidden: !financial },
+    }),
+    areaOf('cobrancas', { icon: 'hand-holding-usd', label: 'Cobranças', hidden: !financial }),
     {
       icon: 'briefcase',
       label: 'Trocar de escritório',
@@ -101,10 +127,24 @@ export function SideMenu() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.entries, { paddingBottom: bottom + size.touch + space.xxl }]}
       >
-        <Entries entries={[...tabs, ...work]} />
+        <Entries
+          entries={[
+            ...tabs.filter(({ name }) => (docked ? name !== 'perfil' : !ONLY_BELOW.has(name))).map(entryOf),
+            ...work,
+            ...tabs
+              .filter(({ name }) => docked && name === 'perfil')
+              .map((tab) => ({
+                ...entryOf(tab),
+                leading: (
+                  <Avatar name={me.user.name} photo={me.user.hasPhoto ? '/me/photo' : null} tone="soft" />
+                ),
+              })),
+          ]}
+        />
       </ScrollView>
       <MenuFooter
         bottom={bottom}
+        onSearch={docked ? go('/busca') : undefined}
         onSettings={perms.can('admin.access') ? go('/configuracoes') : undefined}
         onNotifications={go('/notificacoes')}
       />
@@ -119,15 +159,27 @@ export function SideMenu() {
  */
 function MenuFooter({
   bottom,
+  onSearch,
   onSettings,
   onNotifications,
 }: {
   bottom: number;
+  /** No menu fixo, a pesquisa abre ao lado dele, sem crescer. */
+  onSearch?: () => void;
   /** Só para quem administra. */
   onSettings?: () => void;
   onNotifications: () => void;
 }) {
   const unread = useUnreadCount();
+  const search = (
+    <Pressable accessibilityRole="search" accessibilityLabel="Pesquisar no escritório" onPress={onSearch}>
+      <Glass interactive style={styles.search}>
+        <Text variant="input" tone="muted" numberOfLines={1}>
+          Pesquisar
+        </Text>
+      </Glass>
+    </Pressable>
+  );
   return (
     <View style={[styles.footer, { paddingBottom: bottom, backgroundColor: useBackdrop() }]}>
       <Fade edge="top" height={space.xl} />
@@ -137,17 +189,13 @@ function MenuFooter({
         </Glass>
       )}
       <View style={styles.fill}>
-        <Link href={'/busca' as Href} asChild>
-          <Link.AppleZoom>
-            <Pressable accessibilityRole="search" accessibilityLabel="Pesquisar no escritório">
-              <Glass interactive style={styles.search}>
-                <Text variant="input" tone="muted" numberOfLines={1}>
-                  Pesquisar
-                </Text>
-              </Glass>
-            </Pressable>
-          </Link.AppleZoom>
-        </Link>
+        {onSearch ? (
+          search
+        ) : (
+          <Link href={'/busca' as Href} asChild>
+            <Link.AppleZoom>{search}</Link.AppleZoom>
+          </Link>
+        )}
       </View>
       <View>
         <Glass interactive style={styles.round}>
@@ -172,7 +220,7 @@ function MenuFooter({
 function Entries({ entries }: { entries: Entry[] }) {
   return entries
     .filter((entry) => !entry.hidden)
-    .map(({ icon, label, onPress, badge, current }) => (
+    .map(({ icon, leading, label, onPress, badge, current }) => (
       <PressScale
         key={label}
         to={0.98}
@@ -183,13 +231,23 @@ function Entries({ entries }: { entries: Entry[] }) {
         style={[styles.entry, current && styles.current]}
         pressedStyle={{ backgroundColor: colors.neutral }}
       >
-        <Icon name={icon} size="button" />
+        {leading ?? <Icon name={icon} size="button" />}
         <Text variant="input" numberOfLines={1} style={[styles.fill, current && fonts.semibold]}>
           {label}
         </Text>
         {badge && <Counter value={badge.text} tone="danger" />}
       </PressScale>
     ));
+}
+
+const AREAS = new Set<string>([...MENU_AREAS, 'agenda', 'processos', 'publicacoes', 'assistente', 'perfil']);
+
+/** Área à vista. Uma tela que não é de nenhuma, como uma atividade, continua na área de onde ela foi aberta. */
+function useArea() {
+  const first = usePathname().split('/')[1];
+  const [area, setArea] = useState(first);
+  if (first !== area && AREAS.has(first)) setArea(first);
+  return area;
 }
 
 function useOfficeSwitch() {

@@ -10,6 +10,7 @@ import { chooseFromMenus, openedMenus } from '../menu';
 import {
   act,
   fireEvent,
+  onTablet,
   openScreen,
   person,
   Refusal,
@@ -17,6 +18,7 @@ import {
   server,
   testRouter,
   waitFor,
+  within,
   type ServerRequest,
 } from '../telas';
 
@@ -144,6 +146,51 @@ test('o toque longo num horário vazio cria o evento naquela hora', async () => 
   expect(screen).toHavePathname('/atividades/nova');
   expect(testRouter.canGoBack()).toBe(true);
   expect(screen).toHaveSearchParams({ tipo: 'EVENT', data: '2026-12-22', hora: '14:15' });
+});
+
+describe('no iPad', () => {
+  beforeEach(() => onTablet());
+
+  test('a semana mostra os sete dias lado a lado, e o gesto troca de semana', async () => {
+    await openWeek();
+    expect(await button(/^Prazo: Contestação, terça-feira/)).toBeTruthy();
+    expect(await button('Evento: Treinamento, quarta-feira, 09:00')).toBeTruthy();
+    await swipe('day-swipe', -120);
+    expect(await screen.findByText('27/12 – 02/01/2027')).toBeTruthy();
+  });
+
+  test('o toque longo cria no dia da coluna', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons = []) => {
+      buttons.find(({ text }) => text === 'Evento')?.onPress?.();
+    });
+    await openWeek();
+    await button(/^Prazo: Contestação/);
+    await fireEvent(screen.getByTestId('day-lanes'), 'layout', { nativeEvent: { layout: { width: 700 } } });
+    // Depois da faixa das horas, a quinta coluna, a da quinta-feira.
+    await fireEvent(screen.getByTestId('day-grid'), 'longPress', {
+      nativeEvent: { locationX: 52 + 450, locationY: 10 * 60 },
+    });
+    expect(screen).toHaveSearchParams({ tipo: 'EVENT', data: '2026-12-24', hora: '10:00' });
+  });
+
+  test('o que não cabe na coluna aparece só como número e leva à lista do dia', async () => {
+    const many = Array.from({ length: 6 }, (_, index) =>
+      activity({ id: `p${index}`, title: `Prazo ${index}`, dueDate: '2026-12-24' }),
+    );
+    await openWeek({ 'GET /activities': inRange(many) });
+    expect(await screen.findByText('+2')).toBeTruthy();
+    await fireEvent.press(await button('Ver mais 2 atividades'));
+    expect(queries().at(-1)).toMatchObject({ from: '2026-12-24', to: '2026-12-24' });
+  });
+
+  test('no mês, o calendário fica ao lado da lista do dia, e não dentro dela', async () => {
+    await open();
+    await fireEvent.press(await tab('Mês'));
+    await fireEvent.press(await screen.findByTestId('day-2026-12-23'));
+    const list = within(screen.getByTestId('agenda-mes'));
+    expect(await list.findByText('Treinamento')).toBeTruthy();
+    expect(list.queryByTestId('day-2026-12-23')).toBeNull();
+  });
 });
 
 test('o que não cabe no dia leva à lista só daquele dia', async () => {

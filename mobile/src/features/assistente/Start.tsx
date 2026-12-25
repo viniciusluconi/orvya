@@ -5,7 +5,7 @@ import { Button } from '@/components/Button';
 import { AssistantSymbol } from '@/components/Logo';
 import { Text } from '@/components/Text';
 import { useMe } from '@/lib/auth';
-import { size, space } from '@/theme';
+import { column, space } from '@/theme';
 import { Caution } from './Caution';
 import { SuggestionList } from './SuggestionList';
 import { SHOWN, type Suggestion } from './suggestions';
@@ -77,9 +77,7 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     gap: space.md,
-    width: '100%',
-    maxWidth: size.content,
-    alignSelf: 'center',
+    ...column,
     paddingHorizontal: space.lg,
   },
   hello: {

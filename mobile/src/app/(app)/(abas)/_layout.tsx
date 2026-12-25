@@ -5,7 +5,7 @@ import { TabBar, TabBarSpace } from '@/components/TabBar';
 import { SideMenu } from '@/features/menu/SideMenu';
 import { useTabs } from '@/features/menu/useTabs';
 import { haptics } from '@/lib/haptics';
-import { colors } from '@/theme';
+import { colors, useLayout } from '@/theme';
 
 /** O app abre na Agenda; sem isto, o roteador escolheria a primeira aba pela própria ordem. */
 export const unstable_settings = { anchor: 'agenda' };
@@ -22,8 +22,12 @@ const SCREENS = {
 const GROUPED = new Set(['publicacoes', 'perfil']);
 const backdropOf = (name: string) => (GROUPED.has(name) ? colors.grouped : colors.background);
 
-/** Abas numa barra de vidro, com os ícones do web, e o menu lateral, com as outras áreas. */
+/**
+ * Abas numa barra de vidro, com os ícones do web, e o menu lateral, com as outras áreas. No iPad deitado, o menu está fixo ao
+ * lado da tela, com as abas dentro dele, e a barra não aparece.
+ */
 export default function TabsLayout() {
+  const { docked } = useLayout();
   const tabs = useTabs();
   const items = tabs.map((tab, index) => ({
     ...tab,
@@ -34,9 +38,9 @@ export default function TabsLayout() {
       .join(', '),
   }));
   return (
-    <SideDrawer menu={<SideMenu />}>
+    <SideDrawer menu={<SideMenu />} docked={docked}>
       <CloseOnLeave />
-      <TabBarSpace>
+      <TabBarSpace hidden={docked}>
         <Tabs
           backBehavior="initialRoute"
           screenListeners={{ tabPress: () => haptics.selection() }}
@@ -44,7 +48,7 @@ export default function TabsLayout() {
             headerShown: false,
             sceneStyle: { backgroundColor: backdropOf(route.name) },
           })}
-          tabBar={(props) => <TabBar {...props} items={items} />}
+          tabBar={(props) => (docked ? null : <TabBar {...props} items={items} />)}
         >
           {Object.entries(SCREENS).map(([name, title]) => (
             <Tabs.Screen

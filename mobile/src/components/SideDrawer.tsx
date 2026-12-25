@@ -4,7 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '@/lib/haptics';
-import { colors, glassShadow, radius } from '@/theme';
+import { colors, glassShadow, radius, size } from '@/theme';
 import { motion } from '@/theme/motion';
 import { OnSidebar } from './Surface';
 
@@ -21,16 +21,27 @@ export const useSideDrawer = () => use(DrawerContext);
 
 /** Faixa da esquerda em que o arrasto puxa o menu: as linhas com ações ao arrastar a deixam livre. */
 const EDGE = 24;
-const WIDTH = { share: 0.82, max: 340 };
+const SHARE = 0.82;
 
 /**
  * Menu que entra pela esquerda e empurra a tela para a direita, como no ChatGPT do iPhone. Abre pelo botão ou puxando da
- * borda; fecha tocando na parte da tela que continua à vista ou arrastando de volta.
+ * borda; fecha tocando na parte da tela que continua à vista ou arrastando de volta. Com `docked`, o menu já está fixo ao lado
+ * da tela (`DockedMenu`), e aqui não resta nada para abrir.
  */
-export function SideDrawer({ menu, children }: { menu: ReactNode; children: ReactNode }) {
+export function SideDrawer({
+  menu,
+  docked,
+  children,
+}: {
+  menu: ReactNode;
+  docked?: boolean;
+  children: ReactNode;
+}) {
   const window = useWindowDimensions();
-  const width = Math.min(window.width * WIDTH.share, WIDTH.max);
+  const width = Math.min(window.width * SHARE, size.sidebar);
   const [opened, setOpened] = useState(false);
+  // O iPad girou com o menu aberto.
+  if (docked && opened) setOpened(false);
   /** O menu é montado logo depois da tela, para a abertura já encontrá-lo pronto. */
   const [mounted, setMounted] = useState(false);
   const progress = useSharedValue(0);
@@ -63,6 +74,7 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
 
   const pan = Gesture.Pan()
     .withTestId('menu-lateral')
+    .enabled(!docked)
     .activeOffsetX(opened ? [-10, 1000] : [-1000, 10])
     .failOffsetY([-14, 14])
     .onStart(() => {
@@ -92,7 +104,7 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
   const dim = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
   return (
-    <DrawerContext value={control}>
+    <DrawerContext value={docked ? null : control}>
       <GestureDetector gesture={pan}>
         <View style={styles.host} onAccessibilityEscape={opened ? close : undefined}>
           <Animated.View
@@ -100,7 +112,7 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
             importantForAccessibility={opened ? 'auto' : 'no-hide-descendants'}
             style={[styles.menu, { width }, drawer]}
           >
-            {mounted && <OnSidebar>{menu}</OnSidebar>}
+            {mounted && !docked && <OnSidebar>{menu}</OnSidebar>}
           </Animated.View>
           <Animated.View style={[styles.screen, screen]}>
             <View
@@ -128,11 +140,21 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
   );
 }
 
+/** O menu fixo ao lado da tela, numa janela larga. */
+export const DockedMenu = ({ children }: { children: ReactNode }) => (
+  <OnSidebar>
+    <View testID="menu-fixo" style={styles.docked}>
+      {children}
+    </View>
+  </OnSidebar>
+);
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   // O fundo do menu aparece também nos cantos da tela empurrada.
   host: { flex: 1, overflow: 'hidden', backgroundColor: colors.sidebar },
   menu: { position: 'absolute', top: 0, bottom: 0, left: 0 },
+  docked: { width: size.sidebar, backgroundColor: colors.sidebar },
   screen: {
     flex: 1,
     overflow: 'hidden',
