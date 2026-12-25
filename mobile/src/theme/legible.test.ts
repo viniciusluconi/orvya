@@ -41,9 +41,18 @@ test('o fundo branco de um texto colado some no escuro', () => {
   }
 });
 
-test('cor com transparência ou fora do formato passa como veio', () => {
-  expect(paintOf({ color: 'rgba(1, 2, 3, 0.5)', background: 'rgba(1, 2, 3, 0.5)' }, PAPER)).toEqual({
-    color: 'rgba(1, 2, 3, 0.5)',
-    background: 'rgba(1, 2, 3, 0.5)',
-  });
+test('a cor com transparência segue as mesmas regras, em qualquer formato', () => {
+  for (const color of ['rgba(0, 0, 0, 0.87)', '#000000ff', '#000f', '#000000dd'])
+    expect(both(paintOf({ color }, PAPER).color)).toEqual({ light: color, dark: shadesOf(colors.text).dark });
+  for (const background of ['rgba(255, 255, 255, 1)', '#ffffffcc', '#fffc'])
+    expect(both(paintOf({ background }, PAPER).background).dark).toMatch(/, 0\)$/);
+  // Um amarelo quase transparente mal clareia o bloco: por cima, o texto continua claro.
+  const faint = paintOf({ background: 'rgba(255, 255, 0, 0.1)' }, PAPER);
+  expect(both(faint.color).dark).toBe(shadesOf(colors.text).dark);
+  expect(both(paintOf({ background: 'rgba(255, 255, 0, 0.9)' }, PAPER).color).dark).toBe('#333333');
+});
+
+test('o que é transparente ou fora do formato passa como veio', () => {
+  for (const color of ['transparent', 'rgba(1, 2, 3, 0)', '#12345'])
+    expect(paintOf({ color, background: color }, PAPER)).toEqual({ color, background: color });
 });

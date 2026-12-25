@@ -1,5 +1,5 @@
 import { router, Tabs } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
 import { State, type Gesture } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { storage } from '@/lib/storage';
@@ -146,6 +146,28 @@ test('o toque longo num horário vazio cria o evento naquela hora', async () => 
   expect(screen).toHavePathname('/atividades/nova');
   expect(testRouter.canGoBack()).toBe(true);
   expect(screen).toHaveSearchParams({ tipo: 'EVENT', data: '2026-12-22', hora: '14:15' });
+});
+
+test('num dia só com compromisso à tarde, a grade abre nele', async () => {
+  const scrolled = jest
+    .spyOn(ScrollView.prototype as never, 'scrollTo' as never)
+    .mockImplementation((() => undefined) as never);
+  await openWeek({
+    'GET /activities': inRange([
+      event({
+        id: 'tarde',
+        title: 'Sessão',
+        startAt: '2026-12-24T20:00:00.000Z',
+        endAt: null,
+        dueDate: '2026-12-24',
+      }),
+    ]),
+  });
+  await fireEvent.press(await button('quinta-feira, 24 de dezembro, 1 atividade'));
+  await fireEvent(screen.getByTestId('day-hours'), 'layout', {
+    nativeEvent: { layout: { width: 400, height: 400 } },
+  });
+  expect(scrolled).toHaveBeenCalledWith({ y: 17 * 60 - 200, animated: false });
 });
 
 describe('no iPad', () => {

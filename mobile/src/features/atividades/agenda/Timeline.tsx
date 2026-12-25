@@ -72,7 +72,8 @@ export function Timeline({
   const [hours, minutes] = splitDateTime(new Date(minute).toISOString()).time.split(':').map(Number);
   const now = hours * HOUR + minutes;
   const starts = columns.flatMap(({ slots }) => slots.map(({ start }) => start));
-  const focus = days.some(({ day }) => day === today) ? now : Math.min(...starts, 9 * HOUR);
+  const first = starts.length ? Math.min(...starts) : 9 * HOUR;
+  const focus = days.some(({ day }) => day === today) ? now : first;
   const common = { onOpen, menuOf };
   return (
     <View style={styles.fill}>
