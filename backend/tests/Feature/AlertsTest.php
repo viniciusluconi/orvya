@@ -6,12 +6,14 @@ use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Context\RequestCtx;
 use App\Core\Database\Db;
+use App\Core\Services\MailService;
 use App\Models\Activity;
 use App\Models\Alert;
 use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\LawsuitMonitor;
 use App\Models\OutboundMessage;
+use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Alerts\AlertContextService;
 use App\Modules\Alerts\AlertsService;
@@ -19,6 +21,7 @@ use Tests\TestCase;
 
 class AlertsTest extends TestCase
 {
+    use AcessoFixtures;
     use ActivitiesHelpers;
 
     private function svc(): AlertsService
@@ -90,6 +93,34 @@ class AlertsTest extends TestCase
         UserPreference::admin()->where('userId', $user->id)->update(['notificationPrefs' => json_encode(['email' => ['movements' => true]])]);
         $svc->notify($user->id, ['title' => 'Com opção ligada'] + $input);
         $this->assertSame(1, $mails());
+    }
+
+    /** Quem entra pelo convite só ganha a linha de preferências ao abrir o perfil: até lá valem os padrões. */
+    public function test_quem_aceitou_o_convite_recebe_os_emails_sem_abrir_o_perfil(): void
+    {
+        ['agent' => $owner, 'tenant' => $tenant] = $this->escritorio();
+        $email = 'convidada-'.self::uid().'@teste.local';
+        $owner->post('/office/members', ['name' => 'Ana Convidada', 'email' => $email, 'profile' => 'SUPERVISED_LAWYER'])->assertStatus(201);
+        AcessoAgent::guest($this)->post('/auth/accept-invite', ['token' => $this->tokenDeConvite($email), 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!'])->assertOk();
+        $user = User::admin()->where('email', $email)->firstOrFail();
+        $this->assertNull(UserPreference::admin()->find($user->id));
+        $svc = $this->svc();
+        $input = ['tenantId' => $tenant->id, 'category' => 'TASK', 'email' => true];
+        $mails = static fn () => OutboundMessage::admin()->where('to', $email)->where('template', 'alert.task')->orderBy('createdAt')->get();
+
+        $this->assertSame(1, $svc->notify($user->id, ['title' => 'Tarefa atribuída a você', 'prefKey' => 'tasks'] + $input));
+        $mail = $mails()->sole();
+        $this->assertSame('Tarefa atribuída a você — Orvya', $mail->subject);
+        // Sem a linha de preferências, o envio também aceita o destinatário.
+        OutboundMessage::admin()->where('id', $mail->id)->update(['status' => 'QUEUED', 'attempts' => 0]);
+        app(MailService::class)->deliver(['outboundId' => $mail->id]);
+        $this->assertSame('SENT', $mail->refresh()->status);
+
+        // O e-mail que só sai para quem escolhe continua sem sair, e a conta desativada não recebe nada.
+        $svc->notify($user->id, ['title' => 'Tarefas atrasadas', 'prefKey' => 'overdueTasks'] + $input);
+        $user->update(['isActive' => false]);
+        $svc->notify($user->id, ['title' => 'Outra tarefa', 'prefKey' => 'tasks'] + $input);
+        $this->assertCount(1, $mails());
     }
 
     public function test_preferencia_inapp_desligada_e_alerta_de_outro_usuario_responde_404(): void
