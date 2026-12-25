@@ -100,7 +100,8 @@ class Lote03CapturaTest extends TestCase
     public function test_um_aviso_por_pessoa_com_o_total_da_rodada_e_o_email_com_o_texto(): void
     {
         ['user' => $a, 'tenant' => $tenant, 'email' => $email] = $this->createTenantWithOwner();
-        ['user' => $b] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        // Sem a linha de preferências (entrou pelo convite e não abriu o perfil): valem os padrões, e o e-mail sai.
+        ['user' => $b, 'email' => $invited] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
         ['user' => $c] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
         UserPreference::admin()->create(['userId' => $a->id, 'notificationPrefs' => [], 'widgetsConfig' => [], 'icalToken' => self::uid().self::uid()]);
         UserPreference::admin()->create(['userId' => $c->id, 'notificationPrefs' => ['email' => ['publications' => false]], 'widgetsConfig' => [], 'icalToken' => self::uid().self::uid()]);
@@ -113,9 +114,9 @@ class Lote03CapturaTest extends TestCase
         $alert = Alert::admin()->where('userId', $b->id)->firstOrFail();
         $this->assertSame(['PUBLICATION', '/app/publications'], [$alert->category, $alert->link]);
         // E-mail pela preferência "Publicações", com o texto do que chegou.
-        $mails = OutboundMessage::admin()->where('tenantId', $tenant->id)->where('template', 'alert.publication')->get();
-        $this->assertSame([$email], $mails->pluck('to')->all());
-        $this->assertStringContainsString($first->content, $mails[0]->payload['html']);
+        $mails = OutboundMessage::admin()->where('tenantId', $tenant->id)->where('template', 'alert.publication')->get()->keyBy('to');
+        $this->assertEqualsCanonicalizing([$email, $invited], $mails->keys()->all());
+        $this->assertStringContainsString($first->content, $mails[$email]->payload['html']);
     }
 
     public function test_quem_segue_o_processo_e_avisado_da_publicacao_que_chega_nele(): void

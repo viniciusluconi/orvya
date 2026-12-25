@@ -112,6 +112,7 @@ class AlertsService
             $identity = ! empty($input['movement']) && $connection !== null ? $connection : 'admin';
             $members = Membership::on($identity)->where('tenantId', $tenantId)->whereIn('userId', $ids)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
                 ->whereHas('user', static fn ($u) => $u->where('isActive', true))
+                ->with('user:id,email,name')
                 ->get(['userId', 'profile', 'isAdmin', 'canAccessFinancial', 'canAccessHonoraries']);
             $ids = $members->pluck('userId')->all();
             $db = $connection ?? 'pgsql';
@@ -156,14 +157,15 @@ class AlertsService
             if ($ids === []) {
                 return 0;
             }
-            $prefBy = UserPreference::on($identity)->whereIn('userId', $ids)->with('user:id,email,name,isActive')->get()->keyBy('userId');
+            // Quem entrou pelo convite e ainda não abriu o perfil não tem a linha de preferências: valem os padrões. Por isso
+            // o e-mail e o nome vêm do vínculo, nunca daqui.
+            $prefBy = UserPreference::on($identity)->whereIn('userId', $ids)->get()->keyBy('userId');
             $created = 0;
             $prefKey = $input['prefKey'] ?? null;
             // O que o e-mail reproduz é lido uma vez, no primeiro destinatário que o recebe.
             $content = null;
             foreach ($ids as $userId) {
-                $p = $prefBy[$userId] ?? null;
-                $np = $p?->notificationPrefs;
+                $np = ($prefBy[$userId] ?? null)?->notificationPrefs;
                 $np = is_array($np) ? $np : [];
                 $inApp = ! Js::truthy($prefKey) || ($np['inApp'][$prefKey] ?? null) !== false;
                 if ($inApp) {
@@ -224,9 +226,11 @@ class AlertsService
                         }
                     }
                 }
-                if (! empty($input['email']) && $p?->user?->isActive && Js::truthy($p->user->email) && (! Js::truthy($prefKey) || NotificationPrefs::emailPrefEnabled($np['email'] ?? null, $prefKey))) {
-                    $mail = $this->alertEmail($input, $content, $members->firstWhere('userId', $userId), (string) $p->user->name, $tenantId, $db);
-                    $this->queueEmail($input, $mail, $userId, $p->user->email, $tenantId, $prefKey, $connection, $afterCommit);
+                $member = $members->firstWhere('userId', $userId);
+                $user = $member?->user;
+                if (! empty($input['email']) && Js::truthy($user?->email) && (! Js::truthy($prefKey) || NotificationPrefs::emailPrefEnabled($np['email'] ?? null, $prefKey))) {
+                    $mail = $this->alertEmail($input, $content, $member, (string) $user->name, $tenantId, $db);
+                    $this->queueEmail($input, $mail, $userId, $user->email, $tenantId, $prefKey, $connection, $afterCommit);
                 }
             }
 

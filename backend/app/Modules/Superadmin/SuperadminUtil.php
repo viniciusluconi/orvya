@@ -8,46 +8,9 @@ use App\Models\User;
 use App\Modules\Subscription\BillingUtil;
 use Illuminate\Support\Carbon;
 
-/** superadmin.util.ts: rótulos de auditoria, CSV e ZIP. */
+/** superadmin.util.ts: linhas da auditoria, CSV e ZIP. Os nomes das ações ficam em AuditLabels. */
 final class SuperadminUtil
 {
-    /** Rótulos das ações de auditoria (ação sem rótulo aparece pela própria chave). */
-    public const ACTION_LABEL = [
-        'install.complete' => 'Instalação concluída', 'coupon.create' => 'Cupom criado', 'coupon.update' => 'Cupom editado', 'coupon.delete' => 'Cupom excluído',
-        'auth.login' => 'Login', 'auth.logout' => 'Logout', 'auth.login.failed' => 'Falha de login',
-        'tenant.create' => 'Escritório criado', 'tenant.update' => 'Escritório editado', 'tenant.suspend' => 'Escritório suspenso', 'tenant.reactivate' => 'Escritório reativado',
-        'tenant.status.change' => 'Status do escritório alterado', 'tenant.trial.extend' => 'Avaliação prorrogada', 'tenant.trial.expired' => 'Avaliação encerrada',
-        'tenant.limits.update' => 'Exceções de capacidade', 'tenant.limits.expire' => 'Exceções de capacidade expirados', 'tenant.plan.change' => 'Plano alterado (Super Admin)',
-        'tenant.owner.transfer' => 'Titularidade transferida', 'tenant.sessions.revoke' => 'Sessões revogadas', 'tenant.delete' => 'Escritório excluído', 'tenant.restore' => 'Escritório restaurado',
-        'tenant.purge' => 'Escritório purgado', 'tenant.impersonate.start' => 'Atendimento iniciado', 'tenant.impersonate.stop' => 'Atendimento encerrado',
-        'tenant.member.add' => 'Usuário adicionado ao escritório', 'tenant.member.update' => 'Vínculo alterado',
-        'export.request' => 'Exportação solicitada', 'export.done' => 'Exportação concluída', 'export.download' => 'Exportação baixada',
-        'user.update' => 'Usuário editado', 'user.deactivate' => 'Usuário desativado', 'user.reactivate' => 'Usuário reativado', 'user.unlock' => 'Usuário desbloqueado',
-        'user.sessions.revoke' => 'Sessões do usuário revogadas', 'user.password_reset.send' => 'Redefinição de senha enviada', 'user.password_reset.link' => 'Link de redefinição gerado',
-        'user.devices.test' => 'Notificação de teste enviada aos aparelhos', 'user.device.remove' => 'Aparelho removido do push',
-        'superadmin.grant' => 'Papel de plataforma concedido', 'superadmin.update' => 'Papel de plataforma alterado', 'superadmin.revoke' => 'Papel de plataforma removido',
-        'superadmin.cli.grant' => 'CLI do servidor ligada', 'superadmin.cli.revoke' => 'CLI do servidor desligada',
-        'cli.opened' => 'Entrada como root na CLI', 'cli.denied' => 'Senha do root errada na CLI', 'cli.blocked' => 'CLI fechada por 15 minutos (senha do root errada demais)',
-        'cli.closed' => 'Terminais da CLI encerrados', 'cli.expired' => 'Terminais da CLI encerrados pelo servidor',
-        'plan.create' => 'Plano criado', 'plan.update' => 'Plano editado', 'plan.delete' => 'Plano excluído', 'plan.archive' => 'Plano arquivado', 'plan.reorder' => 'Planos reordenados',
-        'subscription.checkout' => 'Assinatura contratada', 'subscription.plan.change' => 'Plano alterado', 'subscription.cancel' => 'Assinatura cancelada', 'subscription.cancel.undo' => 'Cancelamento desfeito',
-        'billing.invoice.paid' => 'Fatura paga', 'billing.invoice.overdue' => 'Fatura vencida', 'billing.invoice.cancel' => 'Fatura cancelada', 'billing.invoice.refund' => 'Fatura estornada', 'billing.invoice.charge_replaced' => 'Fatura paga por outra cobrança',
-        'billing.invoice.receive_in_cash' => 'Fatura recebida em dinheiro', 'billing.invoice.simulate' => 'Pagamento simulado', 'billing.dunning.stage' => 'Etapa da cobrança automática', 'billing.dunning.pause' => 'Cobrança automática pausada',
-        'setting.update' => 'Configuração alterada', 'notice.create' => 'Aviso criado', 'notice.update' => 'Aviso alterado', 'notice.delete' => 'Aviso excluído', 'integration.update' => 'Integração alterada',
-        'news.create' => 'Notícia criada', 'news.update' => 'Notícia alterada', 'news.delete' => 'Notícia excluída',
-        'featureflag.create' => 'Feature flag criada', 'featureflag.update' => 'Feature flag alterada', 'featureflag.override' => 'Override de feature flag', 'featureflag.delete' => 'Feature flag excluída',
-        'system.job.run' => 'Tarefa executada manualmente', 'system.mail.retry' => 'E-mail reenviado',
-        'database.connection.create' => 'Conexão de banco cadastrada', 'database.connection.update' => 'Conexão de banco atualizada', 'database.connection.delete' => 'Cadastro de conexão removido',
-        'database.credentials.remove' => 'Credenciais de banco removidas do cadastro', 'database.connection.test' => 'Conexão de banco testada', 'database.transfer.request' => 'Transferência de banco solicitada',
-        'database.transfer.activate' => 'Nova conexão de banco aprovada', 'database.transfer.complete' => 'Troca de banco concluída', 'database.transfer.failed' => 'Transferência de banco não concluída',
-        'database.transfer.recover' => 'Transferência de banco interrompida com origem preservada', 'database.sessions.reset' => 'Sessões renovadas após a transferência de banco',
-    ];
-
-    public static function actionLabel(string $action): string
-    {
-        return self::ACTION_LABEL[$action] ?? $action;
-    }
-
     /** @param iterable<AuditLog> $rows @return list<array<string, mixed>> */
     public static function auditItems(iterable $rows): array
     {
@@ -72,7 +35,7 @@ final class SuperadminUtil
                 'actorRole' => $r->actorRole,
                 'impersonator' => $r->impersonatorId ? ['id' => $r->impersonatorId, 'name' => $imp->name ?? '—'] : null,
                 'action' => $r->action,
-                'actionLabel' => self::actionLabel($r->action),
+                'actionLabel' => AuditLabels::of($r->action),
                 'summary' => self::summary($r, $r->actorId ? ($actor->name ?? 'Operador') : 'Sistema', $t?->name),
                 'entity' => $r->entity,
                 'entityId' => $r->entityId,
@@ -99,7 +62,7 @@ final class SuperadminUtil
             'setting.update' => 'atualizou a configuração', 'billing.invoice.create' => 'solicitou a emissão de cobrança', 'billing.invoice.resend' => 'colocou o envio da cobrança na fila de e-mail',
         ];
 
-        return isset($verbs[$r->action]) ? "$actor {$verbs[$r->action]}." : self::actionLabel($r->action);
+        return isset($verbs[$r->action]) ? "$actor {$verbs[$r->action]}." : AuditLabels::of($r->action);
     }
 
     // ---------------- CSV (exportados por invoices-admin.service no original)

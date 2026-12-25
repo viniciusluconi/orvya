@@ -355,6 +355,11 @@ class SuperadminTest extends TestCase
         $this->assertContains('user.password_reset.link', array_column($a->json('data'), 'action'));
         $this->assertSame(200, $sa['client']->get('/superadmin/audit-logs/'.$a->json('data.0.id'))->status());
         $this->assertSame(422, $sa['client']->get('/superadmin/audit-logs?from=2020-01-01&to=2026-01-01')->status());
+        // Atividades mostra o nome da ação também nas que vêm dos escritórios e da conta da pessoa.
+        $t = $this->createTenantWithOwner();
+        $t['client']->put('/me/preferences', ['timezone' => 'America/Manaus'])->assertOk();
+        $row = $sa['client']->get("/superadmin/audit-logs?action=user.preferences.&actorId={$t['user']->id}")->json('data.0');
+        $this->assertSame(['user.preferences.update', 'Preferências do perfil alteradas', 'Preferências do perfil alteradas'], [$row['action'], $row['actionLabel'], $row['summary']]);
     }
 
     /** auth-revocation: desativar a pessoa pelo painel derruba as sessões abertas e barra sessões novas até reativar. */
