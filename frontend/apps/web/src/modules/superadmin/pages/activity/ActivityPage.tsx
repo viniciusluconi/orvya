@@ -27,24 +27,8 @@ import { CsvButton, ErrorCard, type AdminPage } from '../../ui';
 import { AuditDetailModal, type AuditItem } from '../../components/shared';
 import { loadTenants, loadUsers } from '../../components/lookups';
 import { FilterSectionLayout, useListParams } from '../../kit';
+import { AREAS } from './areas';
 
-const AREAS = [
-  { value: 'tenant.', label: 'Escritórios' },
-  { value: 'user.', label: 'Usuários' },
-  { value: 'superadmin.', label: 'Equipe Superadmin' },
-  { value: 'plan.', label: 'Planos' },
-  { value: 'coupon.', label: 'Cupons' },
-  { value: 'subscription.', label: 'Assinaturas' },
-  { value: 'invoice.', label: 'Cobranças' },
-  { value: 'billing.', label: 'Cobrança automática e notificações' },
-  { value: 'setting.', label: 'Configurações' },
-  { value: 'notice.', label: 'Avisos' },
-  { value: 'integration.', label: 'Integrações' },
-  { value: 'featureflag.', label: 'Funcionalidades' },
-  { value: 'git.', label: 'Operações de Git' },
-  { value: 'export.', label: 'Exportações' },
-  { value: 'auth.', label: 'Login e acessos' },
-];
 const PERIODS: { value: string; label: string; days: number }[] = [
   { value: 'today', label: 'Hoje', days: 0 },
   { value: '7d', label: 'Últimos 7 dias', days: 7 },
@@ -141,6 +125,8 @@ export default function ActivityPage() {
       pageSize: String(list.pageSize),
     };
     if (f.action) out.action = f.action;
+    const except = AREAS.find((area) => area.value === f.action)?.except;
+    if (except) out.actionExcept = except;
     if (f.actorId) out.actorId = f.actorId;
     if (f.tenantId) out.tenantId = f.tenantId;
     if (f.origin === 'platform') out.platformOnly = '1';

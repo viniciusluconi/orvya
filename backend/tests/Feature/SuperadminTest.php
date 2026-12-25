@@ -362,6 +362,31 @@ class SuperadminTest extends TestCase
         $this->assertSame(['user.preferences.update', 'Preferências do perfil alteradas', 'Preferências do perfil alteradas'], [$row['action'], $row['actionLabel'], $row['summary']]);
     }
 
+    /** Atividades: as faturas da plataforma ficam em Cobranças, e a cobrança automática não as repete. */
+    public function test_atividades_separam_faturas_da_cobranca_automatica(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $t = $this->createTenantWithOwner()['tenant']->id;
+        foreach (['billing.invoice.paid', 'billing.invoice.cancel', 'billing.dunning.pause', 'billing.webhook.reprocess'] as $action) {
+            AuditLog::admin()->create(['tenantId' => $t, 'action' => $action, 'entity' => 'PlatformInvoice']);
+        }
+        $actions = static function (string $filter) use ($sa, $t): array {
+            $r = $sa['client']->get("/superadmin/audit-logs?tenantId=$t&$filter")->assertOk();
+            $found = array_column($r->json('data'), 'action');
+            sort($found);
+            self::assertSame(count($found), $r->json('total'));
+
+            return $found;
+        };
+        $this->assertSame(['billing.invoice.cancel', 'billing.invoice.paid'], $actions('action=billing.invoice.'));
+        $this->assertSame(['billing.dunning.pause', 'billing.webhook.reprocess'], $actions('action=billing.&actionExcept=billing.invoice.'));
+        // Sem o parâmetro novo, o filtro por prefixo segue como era.
+        $this->assertCount(4, $actions('action=billing.'));
+        $csv = $sa['client']->get("/superadmin/audit-logs/export.csv?tenantId=$t&action=billing.&actionExcept=billing.invoice.")->assertOk()->baseResponse->getContent();
+        $this->assertStringContainsString('billing.dunning.pause', $csv);
+        $this->assertStringNotContainsString('billing.invoice.', $csv);
+    }
+
     /** auth-revocation: desativar a pessoa pelo painel derruba as sessões abertas e barra sessões novas até reativar. */
     public function test_desativar_usuario_revoga_as_sessoes_e_reativar_libera(): void
     {

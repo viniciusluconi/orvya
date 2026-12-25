@@ -328,6 +328,10 @@ class OverviewService
         if (Js::truthy($q['action'] ?? null)) {
             $w->where('action', 'like', Db::likeEscape($q['action']).'%');
         }
+        // Área que não inclui parte do próprio prefixo (`billing.` sem `billing.invoice.`, que é outra área).
+        if (Js::truthy($q['actionExcept'] ?? null)) {
+            $w->where('action', 'not like', Db::likeEscape($q['actionExcept']).'%');
+        }
         if (($q['platformOnly'] ?? null) === '1') {
             $w->whereNull('tenantId');
         } elseif (Js::truthy($q['tenantId'] ?? null)) {
