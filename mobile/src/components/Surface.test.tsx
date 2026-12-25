@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, layers, shadesOf, type Color } from '@/theme';
+import { TextField } from './Field';
 import { Block, OnSheet, OnSidebar, Page, RaisedScreen, useBackdrop, useFill, useGrouped } from './Surface';
 
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
@@ -23,7 +24,7 @@ const at = (id: string) => {
   };
 };
 
-test('no claro, branco e cinza se alternam; no escuro, cada camada é um degrau mais clara', async () => {
+test('no claro, o bloco é branco, e o que fica dentro dele alterna com o cinza; no escuro, cada camada é um degrau mais clara', async () => {
   await render(
     <Page grouped>
       <Probe id="tela" />
@@ -52,6 +53,24 @@ test('no claro, branco e cinza se alternam; no escuro, cada camada é um degrau 
   });
 });
 
+test('na página em blocos, o bloco e o campo têm a sombra que os separa do branco; dentro de um bloco, não', async () => {
+  await render(
+    <Page grouped>
+      <Block testID="bloco">
+        <Block testID="dentro" />
+        <TextField label="Dentro" value="" onChangeText={jest.fn()} />
+      </Block>
+      <TextField label="Fora" value="" onChangeText={jest.fn()} />
+    </Page>,
+  );
+  const lifted = (node: { props: { style?: StyleProp<ViewStyle> } } | null) =>
+    !!StyleSheet.flatten(node?.props.style)?.boxShadow;
+  expect(lifted(screen.getByTestId('bloco'))).toBe(true);
+  expect(lifted(screen.getByTestId('dentro'))).toBe(false);
+  expect(lifted(screen.getByLabelText('Fora').parent)).toBe(true);
+  expect(lifted(screen.getByLabelText('Dentro').parent)).toBe(false);
+});
+
 test('a folha do iPhone começa um degrau à frente da tela', async () => {
   await render(
     <RaisedScreen>
@@ -66,7 +85,7 @@ test('a folha do iPhone começa um degrau à frente da tela', async () => {
   });
 });
 
-test('no vidro, o fundo é o dele; no menu lateral, o cinza que fica em volta da tela', async () => {
+test('no vidro, o fundo é o dele; no menu lateral, o branco dele, um degrau mais claro no escuro', async () => {
   await render(
     <>
       <OnSheet>

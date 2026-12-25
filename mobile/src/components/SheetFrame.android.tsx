@@ -32,7 +32,7 @@ export function SheetFrame({ options, children }: SheetFrameProps) {
   const drag = useSharedValue(0);
   const locked = options.gestureEnabled === false;
   const top = insets.top + space.md;
-  // A cor da tela de dentro: numa tela em blocos, o alto da folha também é o cinza dela.
+  // A cor da tela de dentro, também no alto da folha.
   const { backgroundColor } = (options.headerStyle ?? {}) as { backgroundColor?: Color };
 
   useEffect(() => {

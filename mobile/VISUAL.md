@@ -5,24 +5,25 @@ As regras que mantêm as telas com a mesma cara. Os valores estão em `src/theme
 
 ## Fundo e blocos
 
-| Tela                                                                                       | No claro                 | No escuro            |
-| ------------------------------------------------------------------------------------------ | ------------------------ | -------------------- |
-| Listas, formulários, entrada e conversa do Assistente                                      | Branco                   | Preto                |
-| Em blocos: o registro aberto, Publicações, Financeiro, Cobranças, Painéis, Perfil, Ajustes | Quase branco (`grouped`) | Preto                |
-| Menu lateral                                                                               | Quase branco             | Um degrau mais claro |
-| Folhas (`Sheet`)                                                                           | Vidro branco             | Vidro grafite        |
+| Tela                                                                                                  | No claro           | No escuro            |
+| ----------------------------------------------------------------------------------------------------- | ------------------ | -------------------- |
+| Listas, formulários, entrada e conversa do Assistente                                                 | Branco             | Preto                |
+| Em blocos: Processos, o registro aberto, Publicações, Financeiro, Cobranças, Painéis, Perfil, Ajustes | Branco (`grouped`) | Preto                |
+| Menu lateral                                                                                          | Branco             | Um degrau mais claro |
+| Folhas (`Sheet`)                                                                                      | Vidro branco       | Vidro grafite        |
 
-O centro é sempre branco, e o que está em volta dele, um cinza quase branco. Não escureça esses cinzas: o tema claro é claro de
-verdade.
+No claro, toda página é branca, e o menu lateral também. Quem separa um bloco da página é uma sombra leve (`blockLift`). Com o
+menu aberto, a página atrás dele escurece (`dim`); fixo ao lado da tela, o que separa os dois é uma linha fina.
 
 - A tela em blocos usa `ScrollScreen grouped` ou, com abas e listas dentro, `<Page grouped>` em volta de tudo. As duas também
   pintam a barra do iPhone.
-- Bloco é `Block`, `Card` (com título) ou `MenuGroup` (linhas). Não tem contorno nem sombra: é branco no cinza e cinza no
-  branco, sozinho, e dentro de outro bloco se inverte. No escuro, cada camada é um degrau mais clara que a de trás.
+- Bloco é `Block`, `Card` (com título) ou `MenuGroup` (linhas). Não tem contorno: é branco com sombra na página em blocos
+  e cinza sozinho numa tela sem blocos, e dentro de outro bloco se inverte. No escuro, cada camada é um degrau mais clara que a de trás.
 - Quem sabe a camada são `Page`, `Block` e `Sheet`: `useBackdrop()` dá a cor do que está atrás, para uma barra ou linha se
   confundir com ela, e `useFill()`, a de um campo. Não pinte um fundo com `colors.background` fora do começo de uma tela.
 - Financeiro e Cobranças vão direto à lista, sem cartões de valores no alto.
-- As listas (`PagedList`, `GroupedList`) viram um bloco só dentro de uma tela em blocos. Se cada item já é um bloco, `blocks`.
+- As listas (`PagedList`, `GroupedList`) fazem de cada item um bloco numa tela em blocos, com um espaço entre eles. Se o
+  próprio item já é um `Block`, use `blocks`.
 - Entre itens, uma linha fina, bem clara e recuada (`colors.border`, e nenhuma outra cor). `Row` e `MenuRow` já têm a delas; em
   outras linhas, `RowLine` ou `Divider`. O último item não tem linha.
 - O nome que abre um registro, numa lista, é azul (`RowTitle`). Nas listas de valores ele é preto: ali a cor diz se o dinheiro
@@ -63,9 +64,6 @@ verdade.
 
 O mesmo arranjo, as mesmas cores, ícones, pílulas e cantos. O que segue a plataforma:
 
-- **Fundo:** no claro, as páginas e o menu lateral são brancos, sem o cinza (`src/theme/look.android.ts`). Quem separa um bloco
-  da página é uma sombra leve (`blockLift`), e cada item de uma lista em blocos é um bloco, também os processos. Com o menu
-  aberto, a página atrás dele escurece.
 - **Letra:** a Inter, a fonte do web. É a que mais se parece com a do iPhone, e a do sistema muda de um fabricante para outro.
 - **Vidro:** superfície cheia, sem desfoque, com o tom e a sombra da marca.
 - **Barra:** o título fica à esquerda, ao lado do botão de voltar. Ela é do app (`ScreenHeader`), com os botões em pílulas.

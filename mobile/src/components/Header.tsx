@@ -25,7 +25,7 @@ const Back = ({ canGoBack }: { canGoBack?: boolean }) =>
 
 /**
  * Barra de navegação das telas em pilha e das folhas: na cor da tela, sem linha, com os botões em pílulas de vidro e a seta
- * de voltar no traço dos outros ícones. Nas telas em blocos, `Page` a deixa no cinza delas.
+ * de voltar no traço dos outros ícones. `Page` a deixa na cor da tela.
  */
 export const stackHeaderOptions = {
   ...barOf(colors.background),

@@ -2,13 +2,11 @@ import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { tokenValues as token } from '@orvya/tokens';
 import type { ActivityType } from '@orvya/shared';
 import { illustrationDay } from './illustrationDay.generated';
-import { DIM, PAGE, WHITE_PAGES } from './look';
 import { fade, mix, shadesOf, themed, type Color, type Scheme } from './themed';
 
 export { gradient } from './gradient';
 export { SchemeProvider, useScheme, useShade } from './scheme';
 export { useLayout, useWindowControls } from './useLayout';
-export { WHITE_PAGES } from './look';
 export { alpha, eachShade, shadesOf, type Color } from './themed';
 
 /**
@@ -24,18 +22,18 @@ const navy = token['identity-navy'];
 const mist = token['identity-mist'];
 const deep = token['identity-primary'];
 
-/** O cinza dos campos dentro do branco, um pouco mais marcado que o fundo atrás dos blocos (look.ts). */
+/** O cinza dos campos dentro do branco. */
 const FILL = '#F5F5F7';
 /** As camadas do escuro, as do iPhone: a tela, o bloco, o que fica dentro dele e mais um degrau. */
 const NIGHT = ['#000000', '#1C1C1E', '#2C2C2E', '#3A3A3C'] as const;
 
 /**
- * Fundos, da tela para a frente. No claro, o centro é sempre branco, e o que está em volta dele, cinza bem claro. No
- * escuro, cada camada é um degrau mais clara que a de trás.
+ * Fundos, da tela para a frente. No claro, a tela, a página em blocos e o menu lateral são brancos, e só o que
+ * fica dentro deles é cinza. No escuro, cada camada é um degrau mais clara que a de trás.
  */
 export const layers = {
   white: NIGHT.map((night) => themed(white, night)),
-  page: NIGHT.map((night) => themed(PAGE, night)),
+  page: NIGHT.map((night) => themed(white, night)),
   fill: NIGHT.map((night) => themed(FILL, night)),
 } as const;
 
@@ -50,7 +48,7 @@ const soft = (color: string) => mix(color, 0.24, NIGHT[1]);
 export const colors = {
   /** Fundo do app: listas, formulários, conversa, barras e folhas. */
   background: layers.white[0],
-  /** Atrás dos blocos brancos, que por isso dispensam o contorno. */
+  /** Atrás dos blocos, que uma sombra leve destaca (`blockLift`). */
   grouped: layers.page[0],
   /** Menu lateral: o fundo de que a tela se destaca. */
   sidebar: layers.page[1],
@@ -96,7 +94,7 @@ export const colors = {
   /** Escurece a tela atrás de uma folha: pouco no claro, para o vidro dela continuar branco. */
   overlay: themed(fade(black, 0.08), fade(black, 0.5)),
   /** Cobre a tela ao lado do menu aberto. */
-  dim: themed(fade(black, DIM[0]), fade(black, DIM[1])),
+  dim: themed(fade(black, 0.36), fade(black, 0.6)),
 
   /** Tom dos vidros: branco no claro e grafite no escuro, sem tirar a transparência. */
   glass: themed(fade(white, 0.7), fade(NIGHT[2], 0.6)),
@@ -275,10 +273,11 @@ export const glassShadow = { boxShadow: [shadow(6, 20, 0.05), shadow(1, 3, 0.03)
 /** Sombra curta dos botões de vidro, que ficam no meio do conteúdo. */
 export const pillShadow = { boxShadow: [shadow(2, 8, 0.05), shadow(1, 2, 0.03)] };
 
-/** Destaca um bloco branco de uma página também branca. Onde a página é cinza, nada. */
-export const blockLift: ViewStyle = WHITE_PAGES
-  ? { backgroundColor: layers.white[1], boxShadow: [shadow(3, 12, 0.07), shadow(0, 2, 0.08)] }
-  : {};
+/** Destaca um bloco branco de uma página também branca. */
+export const blockLift: ViewStyle = {
+  backgroundColor: layers.white[1],
+  boxShadow: [shadow(3, 12, 0.07), shadow(0, 2, 0.08)],
+};
 
 /** Única sombra do web, das superfícies que flutuam: folhas, avisos e menus. */
 export const floatingShadow = { boxShadow: [shadow(4, 12, 0.08), shadow(1, 3, 0.05)] };

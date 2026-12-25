@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { DRAWER_EDGE } from '@/lib/device';
 import { haptics } from '@/lib/haptics';
 import { useBackClose } from '@/lib/useBackClose';
-import { colors, glassShadow, hairline, radius, size, WHITE_PAGES } from '@/theme';
+import { colors, glassShadow, hairline, radius, size } from '@/theme';
 import { motion } from '@/theme/motion';
 import { OnSidebar } from './Surface';
 
@@ -159,7 +159,8 @@ const styles = StyleSheet.create({
     width: size.sidebar,
     backgroundColor: colors.sidebar,
     // Branco ao lado de branco: a linha fina diz onde o menu acaba.
-    ...(WHITE_PAGES && { borderRightWidth: hairline, borderRightColor: colors.border }),
+    borderRightWidth: hairline,
+    borderRightColor: colors.border,
   },
   screen: {
     flex: 1,
