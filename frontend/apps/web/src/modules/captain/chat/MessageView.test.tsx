@@ -83,3 +83,73 @@ it('cada tipo de alteração tem o ícone do assunto', () => {
   const icons = ['salvar_documento', 'criar_envelope', 'criar_cobranca', 'criar_atividade'].map(icon);
   expect(new Set(icons).size).toBe(4);
 });
+
+/** Três alterações pedidas juntas. */
+function batch(patch: (n: number) => Partial<ChatApproval> = () => ({})) {
+  const onDecide = vi.fn();
+  const message: ChatMessage = {
+    id: 'm1',
+    role: 'ASSISTANT',
+    content: '',
+    parts: [1, 2, 3].map((n) => ({
+      type: 'tool',
+      name: 'editar_atividade',
+      label: 'Preparando a alteração',
+      summary: null,
+      approval: {
+        state: 'requested',
+        runId: 'r1',
+        callId: `c1#${n}`,
+        group: 'r1:1',
+        title: 'Editar tarefa',
+        item: `Tarefa ${n}`,
+        changes: [{ label: 'Responsável', before: 'Ana', after: 'Bruno' }],
+        ...patch(n),
+      },
+    })),
+    mentions: [],
+    skill: null,
+    proposals: [],
+    status: 'OK',
+    error: null,
+    createdAt: '2026-12-25T12:00:00.000Z',
+  };
+  render(
+    <MemoryRouter>
+      <FeedbackProvider>
+        <AssistantMessage message={message} last onDecide={onDecide} />
+      </FeedbackProvider>
+    </MemoryRouter>,
+  );
+  return onDecide;
+}
+
+it('várias alterações viram um bloco só, autorizado com um clique', () => {
+  const onDecide = batch();
+  expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+  fireEvent.click(screen.getByRole('button', { name: 'Autorizar tudo (3)' }));
+  expect(onDecide).toHaveBeenCalledTimes(1);
+  expect(onDecide).toHaveBeenCalledWith([1, 2, 3].map((n) => ({ callId: `c1#${n}`, approved: true })));
+});
+
+it('o item desmarcado vai como recusado, e dá para recusar todos', () => {
+  const onDecide = batch();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Fazer: Editar tarefa, Tarefa 2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Autorizar 2 de 3' }));
+  expect(onDecide).toHaveBeenCalledWith([1, 2, 3].map((n) => ({ callId: `c1#${n}`, approved: n !== 2 })));
+  cleanup();
+  const refuse = batch();
+  fireEvent.click(screen.getByRole('button', { name: 'Não fazer nenhuma' }));
+  expect(refuse).toHaveBeenCalledWith([1, 2, 3].map((n) => ({ callId: `c1#${n}`, approved: false })));
+});
+
+it('o bloco de exclusões avisa uma vez, e o terminado mostra o que falhou', () => {
+  batch(() => ({ danger: true, title: 'Excluir tarefa', warning: 'Vai para a lixeira.' }));
+  expect(screen.getAllByText('Vai para a lixeira.')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Excluir tudo (3)' })).toBeTruthy();
+  cleanup();
+  batch((n) => (n === 3 ? { state: 'failed', error: 'Sem acesso.' } : { state: 'done' }));
+  expect(screen.getByText('2 de 3 feitas · 1 com erro')).toBeTruthy();
+  expect(screen.getByText('Sem acesso.')).toBeTruthy();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+});

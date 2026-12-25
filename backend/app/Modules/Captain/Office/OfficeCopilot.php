@@ -81,7 +81,7 @@ class OfficeCopilot
     private const PROPOSALS = 'Você não altera nada no sistema. Para criar prazo, tarefa, audiência ou evento, use propor_atividade, com o título escolhido na tabela de títulos do escritório; para uma minuta, peça ou documento redigido, use gerar_documento, que entrega o arquivo no timbrado do escritório. O Orvya mostra a proposta e a pessoa confere e confirma.';
 
     /** No chat, as ferramentas de alteração ({@see OfficeWrites}) gravam depois do OK da pessoa no cartão. */
-    private const WRITES = 'Quando a pessoa pedir para criar, alterar, concluir, reabrir, cancelar ou excluir uma atividade, um processo ou um contato, use as ferramentas criar_atividade, editar_atividade, mudar_situacao_atividade, excluir_atividade, criar_processo, editar_processo, excluir_processo, criar_contato, editar_contato e excluir_contato. Antes, consulte o item para ter o id e os dados atuais. Para pôr uma pessoa ou uma equipe como responsável, mande responsavel com o nome da pessoa ou "Equipe <nome>" (as pessoas e as equipes estão em «Pessoas e equipes do escritório»). Cada chamada mostra à pessoa um cartão com o que vai mudar, e nada é gravado sem o OK dela: chame a ferramenta direto, sem pedir confirmação em texto, e só diga que foi feito depois do resultado. Se ela recusar, não insista. Não altere nada que ela não pediu. Para sugerir prazo, tarefa, audiência ou evento que ela não pediu (como na triagem de publicações), use propor_atividade; para uma minuta, peça ou documento redigido, use gerar_documento; o arquivo fica no chat e só vai para os documentos do Orvya com salvar_documento, quando a pessoa pedir. Cobranças (quando a pessoa tem o Financeiro): consulte com contas_de_cobranca, resumo_cobrancas, buscar_cobrancas, ver_cobranca e cobrancas_do_contato; emita com criar_cobranca (carnê: forma "carne" com parcelas e o valor TOTAL); altere com editar_cobranca; remova ou cancele o carnê com excluir_cobranca; dê baixa com marcar_cobranca_paga; reenvie, anote, vincule a contato ou lançamento e emita a nota fiscal com as ferramentas de mesmo nome. Para emitir, o cliente precisa estar cadastrado (buscar_contatos; se não estiver, ofereça criar_contato com CPF ou CNPJ). Depois de emitir carnê ou boleto, entregue o PDF com baixar_boletos. Valores em reais; nunca invente valor, vencimento nem número de parcelas: pergunte o que faltar. Assinatura digital (ODSign, quando o escritório tem): consulte com resumo_assinaturas, buscar_envelopes e ver_envelope; entregue o assinado ou o comprovante com baixar_envelope; crie e envie com criar_envelope (documentos do Orvya, anexos ou arquivos desta conversa, como a peça que você gerou); envie o rascunho com enviar_envelope; reenvie o convite com reenviar_envelope; cancele com anular_envelope (com o motivo); tire do Orvya com excluir_envelope e traga de volta com restaurar_envelope; mude contato e processo com editar_envelope; o assinado vai sozinho para os documentos do Orvya quando o envelope é concluído. Depois de criado, o envelope não muda assunto, documentos nem destinatários: para corrigir um rascunho, use criar_envelope com copiarDe e substituirRascunho. Nunca invente e-mail ou celular de destinatário: use os da ficha do contato ou pergunte.';
+    private const WRITES = 'Quando a pessoa pedir para criar, alterar, concluir, reabrir, cancelar ou excluir uma atividade, um processo ou um contato, use as ferramentas criar_atividade, editar_atividade, mudar_situacao_atividade, excluir_atividade, criar_processo, editar_processo, excluir_processo, criar_contato, editar_contato e excluir_contato. Antes, consulte o item para ter o id e os dados atuais. Para pôr uma pessoa ou uma equipe como responsável, mande responsavel com o nome da pessoa ou "Equipe <nome>" (as pessoas e as equipes estão em «Pessoas e equipes do escritório»). Cada chamada mostra à pessoa um cartão com o que vai mudar, e nada é gravado sem o OK dela: chame a ferramenta direto, sem pedir confirmação em texto, e só diga que foi feito depois do resultado. Pedido que alcança dois ou mais registros (passar as tarefas a outra pessoa, concluir as atrasadas, encerrar ou criar vários) vai em fazer_em_lote, nunca um por um: junte antes os ids de todos (as buscas aceitam limite até 100; se o total passar disso, divida por período, tipo ou responsável), sem abrir cada registro quando a lista já traz o que precisa, e mande tudo na mesma resposta, para a pessoa autorizar uma vez só. Se não der para alcançar todos, diga quantos ficaram de fora. Se ela recusar, não insista. Não altere nada que ela não pediu. Para sugerir prazo, tarefa, audiência ou evento que ela não pediu (como na triagem de publicações), use propor_atividade; para uma minuta, peça ou documento redigido, use gerar_documento; o arquivo fica no chat e só vai para os documentos do Orvya com salvar_documento, quando a pessoa pedir. Cobranças (quando a pessoa tem o Financeiro): consulte com contas_de_cobranca, resumo_cobrancas, buscar_cobrancas, ver_cobranca e cobrancas_do_contato; emita com criar_cobranca (carnê: forma "carne" com parcelas e o valor TOTAL); altere com editar_cobranca; remova ou cancele o carnê com excluir_cobranca; dê baixa com marcar_cobranca_paga; reenvie, anote, vincule a contato ou lançamento e emita a nota fiscal com as ferramentas de mesmo nome. Para emitir, o cliente precisa estar cadastrado (buscar_contatos; se não estiver, ofereça criar_contato com CPF ou CNPJ). Depois de emitir carnê ou boleto, entregue o PDF com baixar_boletos. Valores em reais; nunca invente valor, vencimento nem número de parcelas: pergunte o que faltar. Assinatura digital (ODSign, quando o escritório tem): consulte com resumo_assinaturas, buscar_envelopes e ver_envelope; entregue o assinado ou o comprovante com baixar_envelope; crie e envie com criar_envelope (documentos do Orvya, anexos ou arquivos desta conversa, como a peça que você gerou); envie o rascunho com enviar_envelope; reenvie o convite com reenviar_envelope; cancele com anular_envelope (com o motivo); tire do Orvya com excluir_envelope e traga de volta com restaurar_envelope; mude contato e processo com editar_envelope; o assinado vai sozinho para os documentos do Orvya quando o envelope é concluído. Depois de criado, o envelope não muda assunto, documentos nem destinatários: para corrigir um rascunho, use criar_envelope com copiarDe e substituirRascunho. Nunca invente e-mail ou celular de destinatário: use os da ficha do contato ou pergunte.';
 
     /**
      * Onde a pesquisa do chat procura e lê: tribunais e conselhos (jus.br), governo e Diário Oficial (gov.br, com o
@@ -141,6 +141,12 @@ class OfficeCopilot
     /** Atividades por busca e prazos por período; acima disso, o resultado traz o total para o modelo refinar. */
     private const ACTIVITY_LIMIT = 30;
 
+    /** Teto do `limite` das buscas, para juntar os itens de uma alteração em lote ({@see OfficeWrites::BATCH}). */
+    private const LIMIT_MAX = 100;
+
+    /** Processos listados no panorama, sem `limite`. */
+    private const OVERVIEW_LIMIT = 15;
+
     private const DEADLINE_LIMIT = 40;
 
     /** Publicações por página: num dia só costumam chegar mais do que isso. */
@@ -196,21 +202,22 @@ class OfficeCopilot
         $member = Ctx::member();
         $tenantId = Ctx::tenantId();
         $obj = static fn (array $props, array $required = []) => ['type' => 'object', 'properties' => (object) $props, 'required' => $required];
+        $limit = ['type' => 'integer', 'description' => 'Itens a trazer, até '.self::LIMIT_MAX.': só para alterar vários de uma vez'];
         $tools = [
-            ['name' => 'buscar_processos', 'description' => 'Busca processos e casos do escritório pelo título, número CNJ, ficha (número interno, como "Ficha 0042" ou "42") ou nome de uma parte, sem diferenciar acentos. Devolve o total e até 10, com o id, a ficha e o responsável. Para contar ou listar sem termo, use panorama_processos.', 'schema' => $obj(['termo' => ['type' => 'string', 'description' => 'Texto a buscar']], ['termo'])],
+            ['name' => 'buscar_processos', 'description' => 'Busca processos e casos do escritório pelo título, número CNJ, ficha (número interno, como "Ficha 0042" ou "42") ou nome de uma parte, sem diferenciar acentos. Devolve o total e até 10 (ou o limite pedido), com o id, a ficha e o responsável. Para contar ou listar sem termo, use panorama_processos.', 'schema' => $obj(['termo' => ['type' => 'string', 'description' => 'Texto a buscar'], 'limite' => $limit], ['termo'])],
             ['name' => 'panorama_processos', 'description' => 'Carteira de processos e casos que a pessoa vê, sem precisar de termo: quantos são (ativos, encerrados, por tipo e em segredo de justiça), em quantos ela ou a equipe dela é responsável e os 15 atualizados mais recentemente, com o id e o responsável. Use para "quantos processos tenho", "quais são os meus processos", "processos da equipe X" ou "processos ativos". meus=true conta e lista só aqueles de que a pessoa (ou uma equipe dela) é responsável; responsavel faz o mesmo para outra pessoa (direto ou pelas equipes dela) ou para uma equipe ("Equipe <nome>"); situacao filtra a lista: ativo (padrão), encerrado ou todos; tipo: processo ou caso.', 'schema' => $obj([
                 'meus' => ['type' => 'boolean'], 'responsavel' => ['type' => 'string', 'description' => 'Nome de uma pessoa do escritório ou "Equipe <nome>"'],
-                'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado', 'todos']], 'tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']],
+                'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado', 'todos']], 'tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']], 'limite' => $limit,
             ])],
             ['name' => 'ver_processo', 'description' => 'Cadastro, ficha, responsável (pessoa ou equipe), partes, últimos andamentos (e quais deles têm documentos no tribunal) e próximas atividades de um processo, pelo id devolvido em buscar_processos ou pelo do processo aberto na tela.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
             ['name' => 'listar_prazos', 'description' => 'Prazos e audiências em aberto num período (padrão: hoje até 15 dias), com o responsável de cada um e o total. Quando o período começa hoje, traz também os atrasados: prazos vencidos e audiências passadas que continuam abertos. Datas em AAAA-MM-DD. minhas=true traz só os de quem pergunta e das equipes dela; responsavel, os de outra pessoa (direto ou pelas equipes dela) ou de uma equipe ("Equipe <nome>").', 'schema' => $obj([
                 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'], 'processoId' => ['type' => 'string'], 'minhas' => ['type' => 'boolean'],
                 'responsavel' => ['type' => 'string', 'description' => 'Nome de uma pessoa do escritório ou "Equipe <nome>"'],
             ])],
-            ['name' => 'buscar_contatos', 'description' => 'Busca clientes e contatos pelo nome, apelido, CPF ou CNPJ, sem diferenciar acentos. Devolve o total e até 10.', 'schema' => $obj(['termo' => ['type' => 'string']], ['termo'])],
+            ['name' => 'buscar_contatos', 'description' => 'Busca clientes e contatos pelo nome, apelido, CPF ou CNPJ, sem diferenciar acentos. Devolve o total e até 10 (ou o limite pedido).', 'schema' => $obj(['termo' => ['type' => 'string'], 'limite' => $limit], ['termo'])],
             ['name' => 'ver_contato', 'description' => 'Ficha de um contato pelo id: dados de qualificação (documentos, estado civil, profissão, endereço, telefones, e-mails), processos em que é parte (o total e os 15 atualizados mais recentemente) e as 10 próximas atividades deles, com o total.', 'schema' => $obj(['id' => ['type' => 'string']], ['id'])],
-            ['name' => 'buscar_atividades', 'description' => 'Busca tarefas, prazos, audiências e eventos por texto (no título, na descrição, no local e no título do processo, sem diferenciar acentos), tipo, situação (padrão: abertas), período (AAAA-MM-DD), processo e responsável. minhas=true traz só as de quem pergunta e das equipes dela; responsavel, as de outra pessoa (direto ou pelas equipes dela) ou de uma equipe ("Equipe <nome>"). Cada item traz o responsável (pessoa ou "Equipe <nome>"). Devolve o total e até 30: abertas da mais próxima à mais distante; concluídas da mais recente à mais antiga.', 'schema' => $obj([
-                'termo' => ['type' => 'string'], 'tipo' => ['type' => 'string', 'enum' => ['DEADLINE', 'TASK', 'HEARING', 'EVENT']], 'situacao' => ['type' => 'string', 'enum' => ['abertas', 'concluidas', 'canceladas', 'todas']],
+            ['name' => 'buscar_atividades', 'description' => 'Busca tarefas, prazos, audiências e eventos por texto (no título, na descrição, no local e no título do processo, sem diferenciar acentos), tipo, situação (padrão: abertas), período (AAAA-MM-DD), processo e responsável. minhas=true traz só as de quem pergunta e das equipes dela; responsavel, as de outra pessoa (direto ou pelas equipes dela) ou de uma equipe ("Equipe <nome>"). Cada item traz o responsável (pessoa ou "Equipe <nome>"). Devolve o total e até 30 (ou o limite pedido): abertas da mais próxima à mais distante; concluídas da mais recente à mais antiga.', 'schema' => $obj([
+                'termo' => ['type' => 'string'], 'limite' => $limit, 'tipo' => ['type' => 'string', 'enum' => ['DEADLINE', 'TASK', 'HEARING', 'EVENT']], 'situacao' => ['type' => 'string', 'enum' => ['abertas', 'concluidas', 'canceladas', 'todas']],
                 'de' => ['type' => 'string'], 'ate' => ['type' => 'string'], 'processoId' => ['type' => 'string'], 'minhas' => ['type' => 'boolean'],
                 'responsavel' => ['type' => 'string', 'description' => 'Nome de uma pessoa do escritório ou "Equipe <nome>"'],
             ])],
@@ -379,15 +386,16 @@ class OfficeCopilot
         }
         $member = Ctx::member();
         $str = static fn (string $k) => is_string($in[$k] ?? null) ? trim($in[$k]) : '';
+        $limit = static fn (int $default) => is_numeric($in['limite'] ?? null) ? max(1, min(self::LIMIT_MAX, (int) $in['limite'])) : $default;
 
         return match ($name) {
-            'buscar_processos' => $this->searchMatters($str('termo')),
-            'panorama_processos' => $this->mattersOverview(($in['meus'] ?? false) === true, $str('situacao'), $str('tipo'), $str('responsavel')),
+            'buscar_processos' => $this->searchMatters($str('termo'), $limit(self::LIMIT)),
+            'panorama_processos' => $this->mattersOverview(($in['meus'] ?? false) === true, $str('situacao'), $str('tipo'), $str('responsavel'), $limit(self::OVERVIEW_LIMIT)),
             'ver_processo' => $this->matter($str('id')),
             'listar_prazos' => $this->deadlines($str('de'), $str('ate'), $str('processoId'), ($in['minhas'] ?? false) === true, $str('responsavel')),
-            'buscar_contatos' => $this->searchContacts($str('termo')),
+            'buscar_contatos' => $this->searchContacts($str('termo'), $limit(self::LIMIT)),
             'ver_contato' => $this->contact($str('id')),
-            'buscar_atividades' => $this->activities($str('termo'), $str('tipo'), $str('situacao'), $str('de'), $str('ate'), $str('processoId'), ($in['minhas'] ?? false) === true, $str('responsavel')),
+            'buscar_atividades' => $this->activities($str('termo'), $str('tipo'), $str('situacao'), $str('de'), $str('ate'), $str('processoId'), ($in['minhas'] ?? false) === true, $str('responsavel'), $limit(self::ACTIVITY_LIMIT)),
             'ver_atividade' => $this->activity($str('id')),
             'buscar_documentos' => $this->documents($str('termo'), $str('processoId')),
             'ver_documento' => $this->document($str('id')),
@@ -738,7 +746,7 @@ class OfficeCopilot
     }
 
     /** @return array<string, mixed> */
-    private function searchMatters(string $term): array
+    private function searchMatters(string $term, int $limit = self::LIMIT): array
     {
         if ($term === '') {
             return ['erro' => 'Informe o termo. Para contar ou listar os processos sem termo, use panorama_processos.'];
@@ -759,7 +767,7 @@ class OfficeCopilot
         $total = (clone $q)->count();
         // A ficha pedida vem primeiro; depois, os atualizados mais recentemente.
         $rows = $q->when($record !== null, static fn ($q) => $q->orderByRaw('case when "recordNumber" = ? then 0 else 1 end', [$record]))
-            ->orderByDesc('updatedAt')->limit(self::LIMIT)->get(['id', 'recordNumber', 'title', 'cnjNumber', 'status', 'type', 'responsibleId', 'responsibleTeamId']);
+            ->orderByDesc('updatedAt')->limit($limit)->get(['id', 'recordNumber', 'title', 'cnjNumber', 'status', 'type', 'responsibleId', 'responsibleTeamId']);
         $this->people->prime($rows->pluck('responsibleId'));
 
         $items = $rows->map(fn (Matter $m) => [
@@ -779,7 +787,7 @@ class OfficeCopilot
      *
      * @return array<string, mixed>
      */
-    private function mattersOverview(bool $mine, string $status, string $type, string $responsible = ''): array
+    private function mattersOverview(bool $mine, string $status, string $type, string $responsible = '', int $limit = self::OVERVIEW_LIMIT): array
     {
         $member = Ctx::member();
         $who = null;
@@ -816,7 +824,7 @@ class OfficeCopilot
         if ($status !== 'todos') {
             $list->where('status', $status === 'encerrado' ? 'CLOSED' : 'ACTIVE');
         }
-        $rows = $list->orderByDesc('updatedAt')->limit(15)->get(['id', 'recordNumber', 'title', 'cnjNumber', 'status', 'type', 'responsibleId', 'responsibleTeamId']);
+        $rows = $list->orderByDesc('updatedAt')->limit($limit)->get(['id', 'recordNumber', 'title', 'cnjNumber', 'status', 'type', 'responsibleId', 'responsibleTeamId']);
         $this->people->prime($rows->pluck('responsibleId'));
         $isMine = static fn (Matter $m) => $m->responsibleId === $member->userId || ($m->responsibleTeamId !== null && in_array($m->responsibleTeamId, $member->teamIds, true));
         $out = [
@@ -839,7 +847,7 @@ class OfficeCopilot
             'situacao' => $m->status === 'CLOSED' ? 'encerrado' : 'ativo', 'tipo' => $m->type === 'CASE' ? 'caso' : 'processo', 'meu' => $isMine($m),
             'responsavel' => $this->people->label($m->responsibleId, $m->responsibleTeamId),
         ])->all();
-        $out['observacao'] = 'A lista traz até 15, dos atualizados mais recentemente; os em segredo de justiça só entram nas contagens.';
+        $out['observacao'] = 'A lista traz até '.$limit.', dos atualizados mais recentemente; os em segredo de justiça só entram nas contagens.';
 
         return $out;
     }
@@ -1054,7 +1062,7 @@ class OfficeCopilot
      *
      * @return array<string, mixed>
      */
-    private function searchContacts(string $term): array
+    private function searchContacts(string $term, int $limit = self::LIMIT): array
     {
         if ($term === '') {
             return ['erro' => 'Informe o nome, o apelido, o CPF ou o CNPJ.'];
@@ -1069,7 +1077,7 @@ class OfficeCopilot
                 }
             });
         $total = (clone $q)->count();
-        $rows = $q->orderBy('name')->limit(self::LIMIT)->get(['id', 'name', 'nickname', 'kind', 'isClient', 'documents']);
+        $rows = $q->orderBy('name')->limit($limit)->get(['id', 'name', 'nickname', 'kind', 'isClient', 'documents']);
 
         $items = $rows->map(static function (Contact $c) {
             $docs = is_array($c->documents) ? $c->documents : [];
@@ -1126,7 +1134,7 @@ class OfficeCopilot
      *
      * @return array<string, mixed>
      */
-    private function activities(string $term, string $type, string $status, string $from, string $to, string $matterId, bool $mine, string $responsible = ''): array
+    private function activities(string $term, string $type, string $status, string $from, string $to, string $matterId, bool $mine, string $responsible = '', int $limit = self::ACTIVITY_LIMIT): array
     {
         $member = Ctx::member();
         $q = Activity::query()->whereNull('deletedAt')->whereIn('type', array_keys(self::ACTIVITY_TYPES))->where(ActivityUtils::visibleActivityWhere($member))
@@ -1173,7 +1181,7 @@ class OfficeCopilot
         } else {
             $q->orderByRaw('coalesce("dueDate", "startAt") desc nulls last')->orderByDesc('startAt');
         }
-        $rows = $q->with('matter:id,title')->orderBy('id')->limit(self::ACTIVITY_LIMIT)
+        $rows = $q->with('matter:id,title')->orderBy('id')->limit($limit)
             ->get(['id', 'type', 'title', 'status', 'dueDate', 'startAt', 'endAt', 'allDay', 'matterId', 'responsibleId', 'responsibleTeamId', 'priority', 'completedAt']);
         $out = ['total' => $total, 'itens' => $this->activityItems($rows)];
         if ($who !== null) {

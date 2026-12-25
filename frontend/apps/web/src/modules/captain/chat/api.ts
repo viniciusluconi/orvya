@@ -46,6 +46,8 @@ export interface ChatApproval {
   state: ApprovalState;
   runId?: string;
   callId?: string;
+  /** Alterações pedidas juntas têm o mesmo grupo: a tela as mostra num bloco só, com uma autorização para todas. */
+  group?: string;
   /** "Criar prazo", "Editar contato", "Excluir processo". */
   title: string;
   /** O item alterado (título da atividade, nome do contato, título do processo). */

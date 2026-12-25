@@ -49,9 +49,23 @@ use Throwable;
  * pode ter mudado enquanto a pessoa decidia: atividades e processos conferem a versão; contatos, a última alteração.
  * Processo em segredo de justiça fica de fora, como no resto do Assistente. O responsável é uma pessoa do escritório ou uma
  * equipe ({@see OfficePeople}), como no formulário.
+ *
+ * O pedido repetido em vários registros vem numa chamada só ({@see self::BATCH}): `batch` prepara cada item pela
+ * ferramenta de sempre, e a pessoa autoriza todos de uma vez. Cada item continua gravado, conferido e auditado sozinho.
  */
 class OfficeWrites
 {
+    /** A mesma alteração em vários registros, com uma autorização só. */
+    public const BATCH = 'fazer_em_lote';
+
+    /** Itens por lote; nas cobranças e nos envelopes, menos: cada um é um pedido ao provedor. */
+    private const BATCH_MAX = 100;
+
+    private const BATCH_MAX_EXTERNAL = 20;
+
+    /** Já recebem vários itens na própria chamada. */
+    private const NOT_IN_BATCH = ['salvar_documento', 'excluir_cobranca'];
+
     public const TOOLS = [
         'criar_atividade', 'editar_atividade', 'mudar_situacao_atividade', 'excluir_atividade',
         'criar_processo', 'editar_processo', 'excluir_processo',
@@ -125,7 +139,7 @@ class OfficeWrites
     /** Rótulo da etapa: atividades, processos e contatos daqui; cobranças de {@see OfficeCharges}; envelopes de {@see OfficeSignatures}. */
     public static function label(string $name): ?string
     {
-        return self::LABELS[$name] ?? OfficeCharges::WRITE_LABELS[$name] ?? OfficeSignatures::WRITE_LABELS[$name] ?? null;
+        return $name === self::BATCH ? 'Preparando as alterações' : self::LABELS[$name] ?? OfficeCharges::WRITE_LABELS[$name] ?? OfficeSignatures::WRITE_LABELS[$name] ?? null;
     }
 
     /** @return list<array{name: string, description: string, schema: array<string, mixed>}> */
@@ -173,7 +187,7 @@ class OfficeWrites
             'observacoes' => $s('Texto inteiro das observações (substitui o atual)'),
         ];
 
-        return [
+        $tools = [
             ['name' => 'criar_atividade', 'description' => 'Cria um prazo, tarefa, audiência ou evento quando a pessoa pede. Audiência exige processoId e hora; evento sem hora fica como dia inteiro. O que for específico do caso vai na descrição.'.$confirm, 'schema' => $obj(['tipo' => ['type' => 'string', 'enum' => array_keys(OfficeCopilot::ACTIVITY_TYPES)], ...$activity], ['tipo', 'titulo', 'data'])],
             ['name' => 'editar_atividade', 'description' => 'Altera uma atividade pelo id (buscar_atividades, ver_atividade): mande só o que muda, tudo da mesma atividade numa chamada só. O tipo não muda. Numa série, só esta ocorrência muda. Para mudar o horário de audiência ou evento, mande hora (e horaFim, se mudar). Para passar a atividade a outra pessoa ou a uma equipe, mande responsavel.'.$confirm, 'schema' => $obj(['id' => $s(), ...$activity], ['id'])],
             ['name' => 'mudar_situacao_atividade', 'description' => 'Conclui, reabre ou cancela uma atividade pelo id. resultado: o que foi feito, ou o motivo do cancelamento.'.$confirm, 'schema' => $obj(['id' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['concluida', 'aberta', 'cancelada']], 'resultado' => $s()], ['id', 'situacao'])],
@@ -188,6 +202,72 @@ class OfficeWrites
             ...$this->charges->writeTools(),
             ...$this->signatures->writeTools(),
         ];
+        $args = ['type' => 'object', 'additionalProperties' => true];
+        $tools[] = [
+            'name' => self::BATCH,
+            'description' => 'Faz a mesma alteração em vários registros com uma autorização só: a pessoa vê a lista inteira num bloco e aprova tudo de uma vez. Use sempre que o pedido alcançar dois ou mais registros, em vez de chamar a ferramenta um por um. '
+                .'ferramenta: qual repetir. ids: os registros, quando a mudança é igual em todos; dados: os argumentos dela que valem para todos (ex.: {"responsavel": "Equipe Cível"} ou {"situacao": "concluida"}). itens: quando cada registro muda de um jeito, ou para criar vários, um objeto por item com os argumentos da ferramenta (com o id, se ela pede), que se somam a dados e valem sobre eles. '
+                .'Até '.self::BATCH_MAX.' itens por chamada ('.self::BATCH_MAX_EXTERNAL.' nas cobranças e nos envelopes); passando disso, ou com alterações de tipos diferentes, faça várias chamadas na mesma resposta: elas entram no mesmo bloco.'.$confirm,
+            'schema' => $obj([
+                'ferramenta' => ['type' => 'string', 'enum' => array_values(array_diff(array_column($tools, 'name'), self::NOT_IN_BATCH))],
+                'ids' => $list, 'dados' => $args, 'itens' => ['type' => 'array', 'items' => $args],
+            ], ['ferramenta']),
+        ];
+
+        return $tools;
+    }
+
+    /**
+     * Prepara cada item de um lote, sem gravar nada. O que não dá para fazer fica de fora, com o motivo.
+     *
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed> `cartoes` (a ferramenta, o cartão e o `input` de cada item) e `fora` (o item e o motivo),
+     *                              ou `erro` quando nenhum item serve
+     */
+    public function batch(array $in): array
+    {
+        $name = self::str($in, 'ferramenta');
+        if (! self::handles($name) || in_array($name, self::NOT_IN_BATCH, true)) {
+            return ['erro' => 'Ferramenta inválida para o lote. Use uma das listadas em ferramenta.'];
+        }
+        $common = is_array($in['dados'] ?? null) ? $in['dados'] : [];
+        $list = array_map(static fn ($id) => ['id' => $id], array_filter((array) ($in['ids'] ?? []), static fn ($id) => is_string($id) && trim($id) !== ''));
+        $items = [];
+        foreach ([...$list, ...array_filter((array) ($in['itens'] ?? []), 'is_array')] as $item) {
+            $item += $common;
+            // O mesmo registro com a mesma mudança entra uma vez só; criar dois iguais pode ser o pedido.
+            if (! isset($item['id']) || ! in_array($item, $items, true)) {
+                $items[] = $item;
+            }
+        }
+        if ($items === []) {
+            return ['erro' => 'Informe os registros em ids ou em itens.'];
+        }
+        $max = in_array($name, self::TOOLS, true) ? self::BATCH_MAX : self::BATCH_MAX_EXTERNAL;
+        if (count($items) > $max) {
+            return ['erro' => 'São '.count($items)." itens, e cada chamada aceita até $max. Divida em várias chamadas na mesma resposta."];
+        }
+        $cards = [];
+        $out = [];
+        $titles = null;
+        foreach ($items as $item) {
+            $prepared = $this->prepare($name, $item);
+            if (isset($prepared['card'])) {
+                $cards[] = ['tool' => $name, 'card' => $prepared['card'], 'input' => $prepared['input']];
+
+                continue;
+            }
+            $titles ??= $prepared['titulos'] ?? null;
+            $label = array_values(array_filter(array_map(static fn (string $k) => self::str($item, $k), ['id', 'titulo', 'nome'])))[0] ?? 'item';
+            $out[] = ['item' => mb_substr($label, 0, 120), 'motivo' => (string) ($prepared['erro'] ?? 'Não foi possível preparar.')];
+        }
+        if ($cards === []) {
+            $reasons = array_values(array_unique(array_column($out, 'motivo')));
+
+            return ['erro' => count($reasons) === 1 ? $reasons[0] : 'Nenhum item pôde ser preparado.', 'fora' => $out, ...($titles !== null ? ['titulos' => $titles] : [])];
+        }
+
+        return ['cartoes' => $cards, 'fora' => $out];
     }
 
     /**

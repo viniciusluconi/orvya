@@ -185,6 +185,62 @@ class CaptainEscritasTest extends TestCase
         $this->assertSame('Da colega', $a->fresh()->description);
     }
 
+    /** @return list<Activity> */
+    private static function tasks(array $t, int $n): array
+    {
+        return array_map(static fn (int $i) => Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'TASK', 'title' => "Tarefa $i", 'dueDate' => '2027-02-11', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]), range(1, $n));
+    }
+
+    public function test_lote_tem_um_cartao_por_item_e_uma_autorizacao_so(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $bruno = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        // Mais que os 20 que a decisão aceitava antes do lote.
+        $ids = array_map(static fn (Activity $a) => $a->id, self::tasks($t, 25));
+        $p = $this->propose($t['client'], [['fazer_em_lote', ['ferramenta' => 'editar_atividade', 'ids' => [...$ids, $ids[0], 'nao-existe'], 'dados' => ['responsavel' => $bruno['user']->name]]]]);
+        $this->assertCount(25, $p['cards']);
+        $this->assertCount(1, array_unique(array_column($p['cards'], 'group')));
+        $this->assertCount(25, array_unique(array_column($p['cards'], 'callId')));
+
+        $this->assertSame(['done'], array_values(array_unique(array_column($this->answer($t['client'], $p), 'state'))));
+        $this->assertSame(25, Activity::admin()->whereIn('id', $ids)->where('responsibleId', $bruno['user']->id)->count());
+
+        // O modelo fez um pedido só e recebe um resultado só, com o que ficou de fora.
+        $messages = end($this->llm->calls)['messages'];
+        $results = array_values(array_filter(end($messages)['content'], static fn ($b) => $b['type'] === 'tool_result'));
+        $this->assertCount(1, $results);
+        $this->assertStringNotContainsString('#', $results[0]['tool_use_id']);
+        $this->assertStringContainsString('Feitas: 25.', $results[0]['content']);
+        $this->assertStringContainsString('nao-existe', $results[0]['content']);
+    }
+
+    public function test_lote_grava_so_o_que_a_pessoa_deixou_marcado(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$a, $b, $c] = self::tasks($t, 3);
+        $p = $this->propose($t['client'], [
+            ['fazer_em_lote', ['ferramenta' => 'mudar_situacao_atividade', 'ids' => [$a->id, $b->id], 'dados' => ['situacao' => 'concluida']]],
+            ['fazer_em_lote', ['ferramenta' => 'editar_atividade', 'dados' => ['prioridade' => 1], 'itens' => [['id' => $c->id, 'prioridade' => 3]]]],
+        ]);
+        // Os dois lotes da mesma resposta são autorizados juntos.
+        $this->assertCount(1, array_unique(array_column($p['cards'], 'group')));
+        $this->llm->script = [['text' => 'Pronto.']];
+        $decisions = array_map(static fn ($card) => ['callId' => $card['callId'], 'approved' => $card['item'] !== 'Tarefa 2'], $p['cards']);
+        $t['client']->post("/captain/chat/messages/{$p['messageId']}/decide", ['decisions' => $decisions])->assertOk()->streamedContent();
+        $this->assertSame(['DONE', 'OPEN'], [$a->fresh()->status, $b->fresh()->status]);
+        // O argumento do item vale sobre o que é comum a todos.
+        $this->assertSame(3, (int) $c->fresh()->priority);
+    }
+
+    public function test_lote_sem_nenhum_item_possivel_volta_ao_assistente_sem_cartao(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$a] = self::tasks($t, 1);
+        $this->assertStringContainsString('já está aberta', $this->refusal($t['client'], 'fazer_em_lote', ['ferramenta' => 'mudar_situacao_atividade', 'ids' => [$a->id], 'dados' => ['situacao' => 'aberta']]));
+        $this->assertStringContainsString('inválida', $this->refusal($t['client'], 'fazer_em_lote', ['ferramenta' => 'fazer_em_lote', 'ids' => [$a->id]]));
+        $this->assertStringContainsString('até 100', $this->refusal($t['client'], 'fazer_em_lote', ['ferramenta' => 'criar_atividade', 'itens' => array_map(static fn ($i) => ['titulo' => "T $i"], range(1, 101))]));
+    }
+
     public function test_todas_as_partes_do_pedido_entram_no_processo(): void
     {
         $t = $this->createTenantWithOwner();

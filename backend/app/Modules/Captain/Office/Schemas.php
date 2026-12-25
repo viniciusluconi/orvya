@@ -91,7 +91,7 @@ final class Schemas
             'decisions' => Z::array(Z::object([
                 'callId' => Z::string()->trim()->min(1)->max(120),
                 'approved' => Z::boolean(),
-            ]))->min(1, 'Informe a decisão de cada alteração.')->max(20),
+            ]))->min(1, 'Informe a decisão de cada alteração.')->max(OfficeChat::MAX_PENDING),
         ]);
     }
 
