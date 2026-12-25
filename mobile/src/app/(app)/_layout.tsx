@@ -3,6 +3,7 @@ import { useNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { HeaderButton, modalOptions, stackHeaderOptions } from '@/components/Header';
+import { RaisedScreen } from '@/components/Surface';
 import { AppBackground } from '@/features/notificacoes/AppBackground';
 import { useMe } from '@/lib/auth';
 import { goBack } from '@/lib/navigation';
@@ -41,7 +42,7 @@ export default function AppLayout() {
           isSheet(route.name) ? (
             // A folha não tem botão de fechar: quem usa o VoiceOver sai com o gesto dele, os dois dedos em Z.
             <View testID="folha" style={styles.fill} onAccessibilityEscape={goBack}>
-              {children}
+              <RaisedScreen>{children}</RaisedScreen>
             </View>
           ) : (
             <>

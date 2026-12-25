@@ -72,8 +72,6 @@
     </array>
     <key>RCTMetroPort</key>
     <string>$(RCT_METRO_PORT)</string>
-    <key>RCTRootViewBackgroundColor</key>
-    <integer>4294967295</integer>
     <key>UIApplicationSceneManifest</key>
     <dict>
       <key>UIApplicationSupportsMultipleScenes</key>
@@ -113,7 +111,7 @@
       <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>UIUserInterfaceStyle</key>
-    <string>Light</string>
+    <string>Automatic</string>
     <key>UIViewControllerBasedStatusBarAppearance</key>
     <true/>
   </dict>

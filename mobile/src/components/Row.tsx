@@ -154,7 +154,7 @@ export function RowMeta({
   children: string;
   tone?: 'muted' | 'danger' | 'default';
 }) {
-  const color = { muted: colors.muted, danger: colors.danger, default: colors.text }[tone];
+  const color = { muted: colors.muted, danger: colors.alert, default: colors.text }[tone];
   return (
     <View style={styles.meta}>
       {icon && <Icon name={icon} size="small" color={color} />}
@@ -234,7 +234,7 @@ export function MenuRow({
   };
   const content = (
     <>
-      {icon && <Icon name={icon} color={danger ? colors.danger : colors.action} />}
+      {icon && <Icon name={icon} color={danger ? colors.alert : colors.action} />}
       <View style={styles.menuText}>
         <Text variant="input" tone={danger ? 'danger' : 'default'} numberOfLines={2}>
           {label}

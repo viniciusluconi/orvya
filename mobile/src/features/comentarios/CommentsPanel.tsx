@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     padding: space.sm,
     borderRadius: radius.pill,
-    backgroundColor: colors.background,
+    backgroundColor: colors.raised,
     ...floatingShadow,
   },
 });

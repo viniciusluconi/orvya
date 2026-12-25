@@ -1,7 +1,7 @@
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { ICON_PATHS } from '@orvya/ui/icon-paths';
-import { colors, iconSize, iconStroke, type IconRole } from '@/theme';
+import { colors, iconSize, iconStroke, useShade, type Color, type IconRole } from '@/theme';
 
 /** Desenhos que só existem no app, na grade de 24 e com o traço do catálogo do web. */
 const APP_ICONS = {
@@ -30,7 +30,7 @@ const BRAND = 20 / GRID;
 
 interface GlyphProps {
   name: IconName;
-  color?: string;
+  color?: Color;
   style?: StyleProp<ViewStyle>;
   /** Só quando o ícone é a única informação; ao lado de um texto, fica fora da leitura. */
   label?: string;
@@ -49,6 +49,7 @@ export function Glyph({
   /** Espessura do traço em pontos, a mesma em qualquer tamanho de desenho. */
   stroke?: number;
 }) {
+  const paint = useShade()(color);
   const icon: Drawing =
     name in APP_ICONS
       ? APP_ICONS[name as keyof typeof APP_ICONS]
@@ -67,8 +68,8 @@ export function Glyph({
       <Svg width={side} height={side} viewBox={brand ? icon.viewBox : `0 0 ${GRID} ${GRID}`}>
         <Path
           d={icon.d}
-          fill={brand ? color : 'none'}
-          stroke={brand ? undefined : color}
+          fill={brand ? paint : 'none'}
+          stroke={brand ? undefined : paint}
           strokeWidth={brand ? undefined : (stroke * GRID) / size}
           strokeLinecap="round"
           strokeLinejoin="round"

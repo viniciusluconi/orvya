@@ -12,7 +12,7 @@ import { Page } from '@/components/Surface';
 import { WRITING_BOX_HEIGHT } from '@/components/WritingBox';
 import { useToast } from '@/components/Toast';
 import { usePerms } from '@/lib/auth';
-import { alpha, colors, size, space } from '@/theme';
+import { alpha, colors, gradient, size, space } from '@/theme';
 import { useChatConfig } from './api';
 import { useChatActions } from './chatActions';
 import { Composer } from './Composer';
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   // A conversa some aos poucos atrás da caixa, e não passa por baixo dela até o fim da tela.
   fade: {
     ...StyleSheet.absoluteFill,
-    backgroundImage: `linear-gradient(${alpha(colors.background, 0)}, ${colors.background} 70%)`,
+    ...gradient('to bottom', alpha(colors.background, 0), [colors.background, '70%']),
   },
   box: { width: '100%', maxWidth: size.content, alignSelf: 'center', paddingHorizontal: space.lg },
   skeleton: { flex: 1, gap: 36, padding: space.lg },

@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+import { illustrationColors, useScheme } from '@/theme';
 import { ILLUSTRATIONS, type IllustrationName } from './illustrations.generated';
 
 export type { IllustrationName };
@@ -17,9 +18,11 @@ export interface IllustrationProps {
 
 /** Cena dos estados vazios e dos avisos, igual à do web. Decorativa: o texto ao lado já diz tudo a quem usa o VoiceOver. */
 export function Illustration({ name, size = 'full' }: IllustrationProps) {
+  const palette: Record<string, string> = illustrationColors[useScheme()];
+  const xml = ILLUSTRATIONS[name].replace(/\$([\w-]+)/g, (_, role: string) => palette[role]);
   return (
     <View style={SIZES[size]} aria-hidden pointerEvents="none">
-      <SvgXml xml={ILLUSTRATIONS[name]} {...SIZES[size]} />
+      <SvgXml xml={xml} {...SIZES[size]} />
     </View>
   );
 }

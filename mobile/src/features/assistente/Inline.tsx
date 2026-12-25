@@ -1,6 +1,6 @@
 import type { TextStyle } from 'react-native';
 import { Text } from '@/components/Text';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, type Color } from '@/theme';
 import { openAnswerLink } from './links';
 import { parseInline, type Inline } from './markdown';
 
@@ -8,11 +8,11 @@ import { parseInline, type Inline } from './markdown';
 export interface Base {
   fontSize: number;
   lineHeight: number;
-  color?: string;
+  color?: Color;
   bold?: boolean;
   italic?: boolean;
   /** Cor do negrito: nos cartões de registro, o principal de cada linha sai em azul. */
-  accent?: string;
+  accent?: Color;
 }
 
 interface Run extends Base {
@@ -40,9 +40,9 @@ function runsOf(nodes: Inline[], base: Omit<Run, 'text'>): Run[] {
       case 'del':
         return runsOf(node.c, { ...base, strike: true });
       case 'danger':
-        return runsOf(node.c, { ...base, bold: true, color: colors.danger });
+        return runsOf(node.c, { ...base, bold: true, color: colors.alert });
       case 'success':
-        return runsOf(node.c, { ...base, bold: true, color: colors.success });
+        return runsOf(node.c, { ...base, bold: true, color: colors.done });
     }
   });
 }
@@ -54,7 +54,7 @@ function styleOf(run: Run): TextStyle {
     fontStyle: run.italic ? 'italic' : 'normal',
     fontSize: run.fontSize,
     lineHeight: run.lineHeight,
-    color: run.href ? colors.primary : (run.color ?? colors.text),
+    color: run.href ? colors.link : (run.color ?? colors.text),
     ...(run.code && { backgroundColor: colors.neutral }),
     ...(lines && { textDecorationLine: lines as TextStyle['textDecorationLine'] }),
   };

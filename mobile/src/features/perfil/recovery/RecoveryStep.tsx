@@ -49,6 +49,6 @@ const styles = StyleSheet.create({
   progress: { gap: space.sm },
   segments: { flexDirection: 'row', gap: space.xs + 2 },
   segment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.neutral },
-  reached: { backgroundColor: colors.primary },
+  reached: { backgroundColor: colors.link },
   heading: { gap: space.sm },
 });

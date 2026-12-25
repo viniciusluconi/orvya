@@ -205,7 +205,7 @@ function FileRow({
       onRemove={state === 'idle' ? onRemove : undefined}
       trailing={
         state === 'sent' && (
-          <Icon name="check-circle" color={colors.success} label="Enviado" style={styles.sent} />
+          <Icon name="check-circle" color={colors.done} label="Enviado" style={styles.sent} />
         )
       }
       style={[styles.file, { backgroundColor: fill }]}

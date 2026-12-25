@@ -22,7 +22,7 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { useAuth } from '@/lib/auth';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, type Color } from '@/theme';
 import { Button, IconButton } from './Button';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
@@ -45,11 +45,11 @@ interface ToastItem extends ToastOptions {
   title: string;
 }
 
-const LOOK: Record<Exclude<Tone, 'loading'>, { icon: IconName; color: string; duration: number }> = {
-  success: { icon: 'check-circle', color: colors.success, duration: 4000 },
-  info: { icon: 'info-circle', color: colors.primary, duration: 5000 },
-  warning: { icon: 'exclamation-triangle', color: colors.warning, duration: 7000 },
-  error: { icon: 'times-circle', color: colors.danger, duration: 8000 },
+const LOOK: Record<Exclude<Tone, 'loading'>, { icon: IconName; color: Color; duration: number }> = {
+  success: { icon: 'check-circle', color: colors.done, duration: 4000 },
+  info: { icon: 'info-circle', color: colors.link, duration: 5000 },
+  warning: { icon: 'exclamation-triangle', color: colors.attention, duration: 7000 },
+  error: { icon: 'times-circle', color: colors.alert, duration: 8000 },
 };
 
 export interface Toasts {

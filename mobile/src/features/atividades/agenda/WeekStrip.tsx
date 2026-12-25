@@ -61,12 +61,12 @@ export function WeekStrip({
                 style={[
                   styles.circle,
                   // Hoje continua preto quando escolhido, como na grade do mês.
-                  (isToday || selected) && { backgroundColor: isToday ? colors.navy : colors.primary },
+                  (isToday || selected) && { backgroundColor: isToday ? colors.strong : colors.primary },
                 ]}
               >
                 <Text
                   variant="input"
-                  tone={isToday || selected ? 'inverse' : 'default'}
+                  tone={isToday ? 'onStrong' : selected ? 'inverse' : 'default'}
                   maxFontSizeMultiplier={1.2}
                 >
                   {Number(iso.slice(8))}

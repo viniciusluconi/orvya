@@ -9,7 +9,7 @@ import { LabeledRow, labelWidth } from './LabeledRow';
 import { openAnswerLink } from './links';
 import { parseInline, plainText, type Inline } from './markdown';
 
-const VALUE: Base = { ...measureOf(typography.small), accent: colors.primary };
+const VALUE: Base = { ...measureOf(typography.small), accent: colors.link };
 const NOTE: Base = { ...VALUE, color: colors.muted };
 
 /** Registros do Orvya dentro da resposta: o tipo e o nome, que abre o registro, e as linhas do que importa nele. */

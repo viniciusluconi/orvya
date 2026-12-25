@@ -244,7 +244,7 @@ export function Composer({
                 onSend(draft);
               }}
             >
-              <Icon name="arrow-up" size="button" color={ready ? colors.inverse : colors.subtle} />
+              <Icon name="arrow-up" size="button" color={ready ? colors.onStrong : colors.subtle} />
             </RoundAction>
           )
         }
@@ -267,6 +267,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingTop: space.md,
   },
-  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.inverse },
+  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.onStrong },
   offline: { paddingTop: space.sm },
 });

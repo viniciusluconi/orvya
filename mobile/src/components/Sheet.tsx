@@ -17,7 +17,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { colors, radius, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { GlassBackdrop } from './Glass';
-import { SurfaceOf } from './Surface';
+import { OnSheet } from './Surface';
 import { Text } from './Text';
 
 export interface SheetProps {
@@ -202,7 +202,7 @@ function SheetSurface({
           <View style={styles.grabber} />
         </Pressable>
       </GestureDetector>
-      <SurfaceOf value="glass">{children}</SurfaceOf>
+      <OnSheet>{children}</OnSheet>
     </Animated.View>
   );
 }

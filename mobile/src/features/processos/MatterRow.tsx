@@ -113,7 +113,7 @@ export function MatterRow({
             {lawsuit && <MonitorIcon matter={matter} />}
           </View>
           {matter.isImportant && (
-            <Icon name="exclamation" size="small" color={colors.danger} label="Importante" />
+            <Icon name="exclamation" size="small" color={colors.alert} label="Importante" />
           )}
           {closed && <Badge>Encerrado</Badge>}
         </View>

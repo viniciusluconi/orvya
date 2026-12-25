@@ -2,7 +2,7 @@ import type { ActivityType } from '@orvya/shared';
 import { StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { TYPE_ICON } from '@/features/atividades/rules';
-import { activityColors, alpha } from '@/theme';
+import { activityColors, wash } from '@/theme';
 
 /** Lado do círculo. */
 export const BADGE = 28;
@@ -11,7 +11,7 @@ export const BADGE = 28;
 export function ActivityTypeBadge({ type }: { type: ActivityType }) {
   const color = activityColors[type];
   return (
-    <View style={[styles.badge, { backgroundColor: alpha(color, 0.12) }]}>
+    <View style={[styles.badge, { backgroundColor: wash(color) }]}>
       <Icon name={TYPE_ICON[type]} size="small" color={color} />
     </View>
   );

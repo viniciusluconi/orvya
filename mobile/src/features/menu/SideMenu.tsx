@@ -11,6 +11,7 @@ import { PressScale } from '@/components/PressScale';
 import { Fade } from '@/components/Screen';
 import { OptionSheet } from '@/components/Select';
 import { useSideDrawer } from '@/components/SideDrawer';
+import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useUnreadCount } from '@/features/notificacoes/useUnreadCount';
@@ -128,7 +129,7 @@ function MenuFooter({
 }) {
   const unread = useUnreadCount();
   return (
-    <View style={[styles.footer, { paddingBottom: bottom }]}>
+    <View style={[styles.footer, { paddingBottom: bottom, backgroundColor: useBackdrop() }]}>
       <Fade edge="top" height={space.xl} />
       {onSettings && (
         <Glass interactive style={styles.round}>
@@ -243,7 +244,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.md,
-    backgroundColor: colors.background,
   },
   round: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   search: {

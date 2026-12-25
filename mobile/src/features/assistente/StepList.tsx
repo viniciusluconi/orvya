@@ -38,7 +38,7 @@ export function RunningStep({ label, since = 0 }: { label: string; since?: numbe
   const seconds = since + useSeconds();
   return (
     <Line
-      icon={<ActivityIndicator size="small" color={colors.primary} style={styles.spinner} />}
+      icon={<ActivityIndicator size="small" color={colors.link} style={styles.spinner} />}
       note={seconds >= SHOW_TIME_FROM ? elapsed(seconds) : null}
     >
       {label}

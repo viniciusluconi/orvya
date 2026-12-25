@@ -134,7 +134,7 @@ export function RichTextField({
           accessibilityLabel={label}
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
-          selectionColor={colors.primary}
+          selectionColor={colors.link}
           maxFontSizeMultiplier={1.4}
           multiline
           textAlignVertical="top"

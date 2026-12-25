@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { goBack } from '@/lib/navigation';
-import { colors, size, space, typography } from '@/theme';
+import { colors, layers, size, space, typography } from '@/theme';
 import { IconButton, type IconButtonProps } from './Button';
 import { Glass, LIQUID_GLASS, SystemGlass, useOnGlass } from './Glass';
+import { barOf } from './Surface';
 import { Text } from './Text';
 
 /**
@@ -22,11 +23,11 @@ const Back = ({ canGoBack }: { canGoBack?: boolean }) =>
   canGoBack ? headerIcons([{ icon: 'back', label: 'Voltar', onPress: goBack }]) : null;
 
 /**
- * Barra de navegação das telas em pilha e das folhas: branca, sem linha, com os botões em pílulas de vidro e a seta de voltar
- * no traço dos outros ícones. Nas telas em blocos, `Page` a deixa cinza.
+ * Barra de navegação das telas em pilha e das folhas: na cor da tela, sem linha, com os botões em pílulas de vidro e a seta
+ * de voltar no traço dos outros ícones. Nas telas em blocos, `Page` a deixa no cinza delas.
  */
 export const stackHeaderOptions = {
-  headerStyle: { backgroundColor: colors.background },
+  ...barOf(colors.background),
   headerTintColor: colors.action,
   headerTitleStyle: {
     fontWeight: typography.heading.fontWeight,
@@ -37,11 +38,14 @@ export const stackHeaderOptions = {
   headerBackButtonDisplayMode: 'minimal',
   headerLeft: LIQUID_GLASS ? undefined : Back,
   headerShadowVisible: false,
-  contentStyle: { backgroundColor: colors.background },
 } as const;
 
 /** Formulário longo: folha nativa do iPhone, que fecha arrastando para baixo, sem botão na barra. */
-export const modalOptions = { presentation: 'modal', headerLeft: () => null } as const;
+export const modalOptions = {
+  ...barOf(layers.white[1]),
+  presentation: 'modal',
+  headerLeft: () => null,
+} as const;
 
 /** Botão de texto da barra ("Fechar", "Todas"), em preto como os de ícone. */
 export function HeaderButton({

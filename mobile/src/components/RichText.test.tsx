@@ -1,9 +1,9 @@
 /* eslint-disable no-restricted-syntax -- as cores aqui são dados dos textos lidos, não do visual do app */
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, shadesOf } from '@/theme';
 import { RichTextView } from './RichText';
 
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(async () => ({ type: 'opened' })) }));
@@ -35,10 +35,15 @@ test('aplica negrito, itálico, sublinhado, riscado, cores, código e marca-text
   expect(screen.getByText('itálico')).toHaveStyle({ ...fonts.regular, fontStyle: 'italic' });
   expect(screen.getByText('ambos')).toHaveStyle({ ...fonts.semibold, fontStyle: 'italic' });
   expect(screen.getByText('riscado')).toHaveStyle({ textDecorationLine: 'underline line-through' });
-  expect(screen.getByText('cor')).toHaveStyle({ color: '#ff0000' });
+  // No escuro, a mesma cor clareia até ser lida.
+  expect(shadesOf(StyleSheet.flatten(screen.getByText('cor').props.style).color)).toEqual({
+    light: '#ff0000',
+    dark: '#ff6666',
+  });
   expect(screen.getByText('código')).toHaveStyle({ backgroundColor: colors.neutral, fontSize: 13 });
   expect(screen.getByText('marca')).toHaveStyle({ backgroundColor: colors.warningSoft });
   expect(screen.getByText('verde')).toHaveStyle({ backgroundColor: '#00ff00' });
+  expect(shadesOf(StyleSheet.flatten(screen.getByText('verde').props.style).color).dark).toBe('#333333');
 });
 
 test('títulos, alinhamento, citação e listas', async () => {

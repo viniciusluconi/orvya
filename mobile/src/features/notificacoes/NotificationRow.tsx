@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import type { MenuAction } from '@/components/Menu';
 import { LastRow, Row } from '@/components/Row';
-import { RowLine } from '@/components/Surface';
+import { RowLine, useBackdrop } from '@/components/Surface';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
@@ -44,6 +44,7 @@ export function NotificationRow({
   onSelect: () => void;
 }) {
   const closing = use(LastRow);
+  const backgroundColor = useBackdrop();
   const unread = !alert.readAt;
   const title = alertText(alert.title);
   const context = alertContext(alert);
@@ -77,12 +78,19 @@ export function NotificationRow({
         {
           label: alert.important ? 'Remover' : 'Importante',
           icon: 'exclamation',
-          color: alert.important ? colors.muted : colors.danger,
+          color: alert.important ? colors.gray : colors.danger,
           onPress: onToggleImportant,
         },
       ]}
     >
-      <View style={[styles.item, unread && styles.unread, selection?.checked && styles.checked]}>
+      <View
+        style={[
+          styles.item,
+          { backgroundColor },
+          unread && styles.unread,
+          selection?.checked && styles.checked,
+        ]}
+      >
         <Row
           last
           style={[styles.row, !selection && styles.rowWithMarks]}
@@ -106,7 +114,7 @@ export function NotificationRow({
               {selection && (
                 <Icon
                   name={selection.checked ? 'check-square' : 'square'}
-                  color={selection.checked ? colors.primary : colors.muted}
+                  color={selection.checked ? colors.link : colors.muted}
                 />
               )}
               <Icon
@@ -139,7 +147,7 @@ export function NotificationRow({
               <View style={[styles.dot, unread ? styles.dotUnread : styles.dotRead]} />
             </Mark>
             <Mark label={important.label} onPress={onToggleImportant}>
-              <Icon name="exclamation" size="small" color={alert.important ? colors.danger : colors.subtle} />
+              <Icon name="exclamation" size="small" color={alert.important ? colors.alert : colors.subtle} />
             </Mark>
           </View>
         )}
@@ -188,7 +196,6 @@ const styles = StyleSheet.create({
   item: {
     // Uma notificação de duas linhas ainda comporta os dois botões da direita.
     minHeight: MARK_HEIGHT * 2 + space.xs,
-    backgroundColor: colors.background,
   },
   unread: { backgroundColor: colors.primarySoft },
   checked: { backgroundColor: colors.neutral },
@@ -204,7 +211,7 @@ const styles = StyleSheet.create({
   mark: { height: MARK_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.5 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  dotUnread: { backgroundColor: colors.primary },
+  dotUnread: { backgroundColor: colors.link },
   dotRead: { borderWidth: 1.5, borderColor: colors.subtle },
   suggestions: {
     paddingLeft: TEXT_START,

@@ -95,7 +95,7 @@ export function OptionRow({
           </Text>
         )}
       </View>
-      {selected && <Icon name="check" color={colors.primary} />}
+      {selected && <Icon name="check" color={colors.link} />}
       {!last && <RowLine />}
     </Pressable>
   );

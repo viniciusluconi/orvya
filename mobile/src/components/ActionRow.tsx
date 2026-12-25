@@ -14,7 +14,7 @@ export interface QuickAction {
   onPress: () => void;
 }
 
-const TONES = { neutral: colors.muted, primary: colors.primary, danger: colors.danger };
+const TONES = { neutral: colors.gray, primary: colors.primary, danger: colors.danger };
 
 /**
  * Linha de documento ou de envelope com as ações por perto: o "…" e o toque longo abrem o mesmo menu, e arrastar para a

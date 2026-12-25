@@ -7,7 +7,7 @@ import { Sheet } from '@/components/Sheet';
 import { EmptyState } from '@/components/States';
 import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { size, space } from '@/theme';
+import { size, space, type Color } from '@/theme';
 import { number, TYPES } from './rules';
 import type { TypeTotals } from './types';
 
@@ -137,7 +137,7 @@ export function Figure({
   label: string;
   value: number;
   /** Bolinha com a cor da série: é a legenda do gráfico. */
-  color?: string;
+  color?: Color;
   main?: boolean;
   /** Depois do número (ex.: a variação). */
   children?: ReactNode;

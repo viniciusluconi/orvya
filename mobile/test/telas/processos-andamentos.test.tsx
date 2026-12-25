@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { NetworkError } from '@/lib/errors';
 import { openFile } from '@/lib/files';
 import { todayIso } from '@/lib/format';
+import { colors } from '@/theme';
 import { answerAlert, courtMovement, movement, overview } from '../dados/processos';
 import { chooseFromMenus } from '../menu';
 import {
@@ -188,8 +189,8 @@ describe('andamentos', () => {
       'source=NOT_PUBLICATION',
     );
     expect(lists()[0].get('cursor')).toBe(offsetCursor(7));
-    expect(screen.getByTestId('andamento-sentenca')).toHaveStyle({ backgroundColor: '#EEF5FE' });
-    expect(screen.getByTestId('andamento-ligacao')).not.toHaveStyle({ backgroundColor: '#EEF5FE' });
+    expect(screen.getByTestId('andamento-sentenca')).toHaveStyle({ backgroundColor: colors.primarySoft });
+    expect(screen.getByTestId('andamento-ligacao')).not.toHaveStyle({ backgroundColor: colors.primarySoft });
 
     await fireEvent.press(screen.getByText('Ver 7 andamentos mais recentes'));
     expect(await screen.findByText('AUDIÊNCIA DE CONCILIAÇÃO DESIGNADA')).toBeTruthy();

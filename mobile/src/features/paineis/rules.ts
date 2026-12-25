@@ -1,6 +1,6 @@
 import { addMonths, clamp, endOfMonth, monthOf, startOfMonth } from '@/lib/calendar';
 import { addDaysIso } from '@/lib/format';
-import { activityColors } from '@/theme';
+import { activityColors, type Color } from '@/theme';
 import type { ChartType, TypeTotals } from './types';
 
 /** Regras e textos dos painéis, iguais aos do web. Nada aqui busca dados nem lê o relógio. */
@@ -8,7 +8,7 @@ import type { ChartType, TypeTotals } from './types';
 export const number = (value: number) => value.toLocaleString('pt-BR');
 
 /** Tipos na ordem e com as cores dos gráficos do web. */
-export const TYPES: { key: ChartType; one: string; many: string; color: string }[] = [
+export const TYPES: { key: ChartType; one: string; many: string; color: Color }[] = [
   { key: 'DEADLINE', one: 'prazo', many: 'Prazos', color: activityColors.DEADLINE },
   { key: 'HEARING', one: 'audiência', many: 'Audiências', color: activityColors.HEARING },
   { key: 'EVENT', one: 'evento', many: 'Eventos', color: activityColors.EVENT },

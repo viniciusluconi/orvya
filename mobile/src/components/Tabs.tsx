@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
-import { alpha, colors, pillShadow, radius, size, space } from '@/theme';
+import { alpha, colors, gradient, layers, pillShadow, radius, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { Glass } from './Glass';
 import { Fade } from './Screen';
@@ -130,7 +130,7 @@ export function Tabs<T extends string>({
   );
 }
 
-/** Escolha entre poucas opções numa pílula cinza, com a opção atual em branco. */
+/** Escolha entre poucas opções numa pílula cinza, com a opção atual em destaque. */
 export function Segmented<T extends string>({
   items,
   value,
@@ -204,6 +204,8 @@ export function Segmented<T extends string>({
 /** Respiro de cada lado de uma aba; o traço azul fica entre eles. */
 const TAB_INSET = 10;
 const EDGE = 18;
+/** Perto da cor do vidro nos dois temas. */
+const EDGE_COLOR = layers.white[1];
 
 const styles = StyleSheet.create({
   bar: { paddingHorizontal: space.lg, paddingVertical: space.sm },
@@ -243,16 +245,16 @@ const styles = StyleSheet.create({
     bottom: 4,
     height: 2.5,
     borderRadius: 2,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.link,
   },
   edge: { position: 'absolute', top: 0, bottom: 0, width: EDGE },
   start: {
     left: 0,
-    backgroundImage: `linear-gradient(to right, ${alpha(colors.background, 0.9)}, ${alpha(colors.background, 0)})`,
+    ...gradient('to right', alpha(EDGE_COLOR, 0.9), alpha(EDGE_COLOR, 0)),
   },
   end: {
     right: 0,
-    backgroundImage: `linear-gradient(to right, ${alpha(colors.background, 0)}, ${alpha(colors.background, 0.9)})`,
+    ...gradient('to right', alpha(EDGE_COLOR, 0), alpha(EDGE_COLOR, 0.9)),
   },
   segmented: {
     flexDirection: 'row',
@@ -267,7 +269,7 @@ const styles = StyleSheet.create({
     bottom: 3,
     left: 3,
     borderRadius: radius.pill,
-    backgroundColor: colors.background,
+    backgroundColor: colors.thumb,
     ...pillShadow,
   },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },

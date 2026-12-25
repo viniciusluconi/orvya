@@ -73,7 +73,7 @@ export function TreatmentFooter({
   return (
     <Footer style={styles.treated}>
       <View style={styles.message} accessible>
-        <Icon name="check-circle" color={colors.success} />
+        <Icon name="check-circle" color={colors.done} />
         <Text style={styles.fill}>{TREATED[status]}</Text>
       </View>
       <View style={styles.buttons}>

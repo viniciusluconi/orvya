@@ -236,7 +236,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.control,
     borderRadius: radius.badge,
-    backgroundColor: colors.background,
   },
   boxChecked: { borderColor: colors.primary, backgroundColor: colors.primary },
   message: { padding: space.xxl },

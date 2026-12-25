@@ -8,14 +8,14 @@ import { Icon } from '@/components/Icon';
 import { Menu, type MenuAction } from '@/components/Menu';
 import { RichTextView } from '@/components/RichText';
 import { LastRow } from '@/components/Row';
-import { RowLine } from '@/components/Surface';
+import { RowLine, useBackdrop } from '@/components/Surface';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { HearingSuggestions } from '@/features/notificacoes/HearingSuggestions';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
-import { activityColors, colors, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { CourtDocuments, type CourtDocumentList } from './CourtDocuments';
 import { openActivity } from './links';
 import { movementAuthor, movementKind, movementWhen, parseMovement } from './movements';
@@ -58,6 +58,7 @@ export function MovementRow({
   const perms = usePerms();
   const toast = useToast();
   const last = use(LastRow);
+  const backgroundColor = useBackdrop();
   const [open, setOpen] = useState(false);
   const [heights, setHeights] = useState({ visible: 0, whole: 0 });
   const parsed = parseMovement(movement.contentHtml);
@@ -119,14 +120,17 @@ export function MovementRow({
               {
                 label: 'Criar prazo',
                 icon: 'calendar-plus',
-                color: activityColors.DEADLINE,
+                color: colors.danger,
                 onPress: () => onCreate('DEADLINE'),
               },
             ]
           : []
       }
     >
-      <View style={[styles.row, highlighted && styles.highlighted]} testID={`andamento-${movement.id}`}>
+      <View
+        style={[styles.row, { backgroundColor }, highlighted && styles.highlighted]}
+        testID={`andamento-${movement.id}`}
+      >
         <View style={styles.main}>
           <Menu menu={{ actions }} trigger="hold" style={styles.text}>
             <Pressable
@@ -295,7 +299,6 @@ const styles = StyleSheet.create({
     gap: space.xs,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    backgroundColor: colors.background,
   },
   highlighted: { backgroundColor: colors.primarySoft },
   main: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },

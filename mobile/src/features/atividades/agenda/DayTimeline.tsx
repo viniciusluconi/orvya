@@ -9,7 +9,7 @@ import { useMinute } from '@/features/notificacoes/useMinute';
 import { plural, splitDateTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { useRefresh } from '@/lib/lists';
-import { activityColors, alpha, colors, fonts, hairline, radius, size, space } from '@/theme';
+import { activityColors, colors, fonts, hairline, radius, size, space, wash } from '@/theme';
 import { isTimed, timeLabel } from '../rules';
 import type { Activity } from '../types';
 import type { ActivityMenu } from '../useActivityActions';
@@ -185,7 +185,7 @@ function Slot({
       style={({ pressed }) => [
         styles.block,
         height === undefined && styles.single,
-        { backgroundColor: alpha(activityColors[item.type], pressed ? 0.26 : 0.15) },
+        { backgroundColor: wash(activityColors[item.type], pressed) },
       ]}
     >
       <Text

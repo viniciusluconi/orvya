@@ -6,6 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '@/lib/haptics';
 import { colors, glassShadow, radius } from '@/theme';
 import { motion } from '@/theme/motion';
+import { OnSidebar } from './Surface';
 
 interface DrawerControl {
   opened: boolean;
@@ -99,7 +100,7 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
             importantForAccessibility={opened ? 'auto' : 'no-hide-descendants'}
             style={[styles.menu, { width }, drawer]}
           >
-            {mounted && menu}
+            {mounted && <OnSidebar>{menu}</OnSidebar>}
           </Animated.View>
           <Animated.View style={[styles.screen, screen]}>
             <View
@@ -130,7 +131,7 @@ export function SideDrawer({ menu, children }: { menu: ReactNode; children: Reac
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   // O fundo do menu aparece também nos cantos da tela empurrada.
-  host: { flex: 1, overflow: 'hidden', backgroundColor: colors.background },
+  host: { flex: 1, overflow: 'hidden', backgroundColor: colors.sidebar },
   menu: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   screen: {
     flex: 1,

@@ -18,7 +18,7 @@ import {
   WEEKDAYS_SHORT,
 } from '@/lib/calendar';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, size as sizes, space } from '@/theme';
+import { colors, radius, size as sizes, space, type Color } from '@/theme';
 import { IconButton } from './Button';
 import { Chevron } from './Chevron';
 import { GlassPressable } from './Glass';
@@ -39,7 +39,7 @@ export const useToday = () => useSyncExternalStore(watchDay, todayIso, todayIso)
 
 /** Ponto do dia na cor do tipo da atividade. */
 export interface DayMark {
-  color: string;
+  color: Color;
   /** Mais claro: atividade concluída ou cancelada. */
   dim?: boolean;
 }
@@ -264,12 +264,12 @@ function Day({
               styles.circle,
               pressed && { backgroundColor: colors.pressed },
               selected && { backgroundColor: colors.primary },
-              today && { backgroundColor: colors.navy },
+              today && { backgroundColor: colors.strong },
             ]}
           >
             <Text
               variant="input"
-              tone={today || selected ? 'inverse' : outside ? 'subtle' : 'default'}
+              tone={today ? 'onStrong' : selected ? 'inverse' : outside ? 'subtle' : 'default'}
               maxFontSizeMultiplier={1.3}
             >
               {Number(iso.slice(8))}
@@ -518,7 +518,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
-    backgroundColor: colors.grouped,
+    backgroundColor: colors.avatar,
   },
   // Mais para fora, para não cobrir o número do dia.
   countWide: { right: -12 },

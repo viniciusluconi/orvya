@@ -87,7 +87,7 @@ const DOT = 10;
 const styles = StyleSheet.create({
   event: { flexDirection: 'row', gap: space.md },
   rail: { width: DOT, alignItems: 'center' },
-  dot: { width: DOT, height: DOT, marginTop: 5, borderRadius: DOT / 2, backgroundColor: colors.primary },
+  dot: { width: DOT, height: DOT, marginTop: 5, borderRadius: DOT / 2, backgroundColor: colors.link },
   line: { flex: 1, width: 1, marginTop: space.xs, backgroundColor: colors.border },
   text: { flex: 1, gap: 2 },
   spaced: { paddingBottom: space.xl },

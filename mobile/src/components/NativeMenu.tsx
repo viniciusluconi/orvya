@@ -38,7 +38,6 @@ export function NativeMenu({ title, actions, hold, slop, ...props }: NativeMenuP
       onStartShouldSetResponder={hold ? undefined : () => true}
       title={title}
       shouldOpenOnLongPress={hold}
-      themeVariant="light"
       hitSlop={{ top: slop, bottom: slop, left: slop, right: slop }}
       actions={
         groups.length > 1

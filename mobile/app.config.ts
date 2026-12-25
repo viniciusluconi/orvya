@@ -30,8 +30,7 @@ const config: ExpoConfig = {
   version: VERSION,
   scheme: 'orvya',
   orientation: 'portrait',
-  userInterfaceStyle: 'light',
-  backgroundColor: '#FFFFFF',
+  userInterfaceStyle: 'automatic',
   icon: './assets/imagens/icone.png',
   ios: {
     bundleIdentifier: 'net.orvya.ios',
@@ -65,6 +64,7 @@ const config: ExpoConfig = {
         imageWidth: 96,
         resizeMode: 'contain',
         backgroundColor: '#FFFFFF',
+        dark: { backgroundColor: '#000000' },
       },
     ],
     ['expo-build-properties', { ios: { deploymentTarget: '17.0' } }],

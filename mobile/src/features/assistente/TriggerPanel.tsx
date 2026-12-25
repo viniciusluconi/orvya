@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     borderRadius: radius.card,
     borderCurve: 'continuous',
-    backgroundColor: colors.background,
+    backgroundColor: colors.raised,
     overflow: 'hidden',
     ...glassShadow,
   },

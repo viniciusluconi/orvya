@@ -33,7 +33,7 @@ export function ActionRow({
         .map(({ label, short = label, icon, danger, onPress }) => ({
           label: short,
           icon,
-          color: danger ? colors.danger : colors.muted,
+          color: danger ? colors.danger : colors.gray,
           onPress,
         }))}
     >

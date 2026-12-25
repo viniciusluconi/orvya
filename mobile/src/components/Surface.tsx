@@ -1,54 +1,81 @@
 import { Stack } from 'expo-router';
 import { createContext, use, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { colors, hairline, radius, space } from '@/theme';
+import { colors, hairline, layers, radius, space, type Color } from '@/theme';
 
 /**
- * O que está atrás: `plain`, o branco do app; `grouped`, o cinza bem claro das telas em blocos; `glass`, o vidro das folhas. Um
- * bloco ou um campo é sempre o oposto do que tem atrás, e é isso que o separa: nenhum deles tem contorno.
+ * O que está atrás: `white`, o branco do app; `page`, o cinza bem claro das telas em blocos; `fill`, o cinza de um bloco dentro
+ * do branco; `glass`, o vidro das folhas. No claro, um bloco ou um campo é sempre o oposto do que tem atrás, e é isso que o
+ * separa: nenhum deles tem contorno. No escuro, em que não há oposto, ele é um degrau mais claro, e `depth` conta os degraus.
  */
-export type Surface = 'plain' | 'grouped' | 'glass';
+interface Surface {
+  tone: 'white' | 'page' | 'fill' | 'glass';
+  depth: number;
+}
 
-const BACKDROP: Record<Surface, string> = {
-  plain: colors.background,
-  grouped: colors.grouped,
-  /** O vidro aparece por trás das linhas. */
-  glass: 'transparent',
-};
-const FILL: Record<Surface, string> = {
-  plain: colors.grouped,
-  grouped: colors.background,
-  glass: colors.neutral,
-};
+const SurfaceContext = createContext<Surface>({ tone: 'white', depth: 0 });
+/** Camada em que as telas começam: a folha do iPhone fica um degrau à frente da tela. */
+const BaseContext = createContext(0);
 
-const SurfaceContext = createContext<Surface>('plain');
+const colorOf = ({ tone, depth }: Surface): Color => (tone === 'glass' ? 'transparent' : layers[tone][depth]);
 
-/** Muda o que está atrás para quem vem dentro: folhas, barras de vidro e blocos. */
-export const SurfaceOf = ({ value, children }: { value: Surface; children: ReactNode }) => (
-  <SurfaceContext value={value}>{children}</SurfaceContext>
-);
+/** O bloco colocado num fundo. No vidro, que já está à frente da tela, ele começa um degrau acima. */
+const blockOn = ({ tone, depth }: Surface): Surface =>
+  tone === 'glass'
+    ? { tone: 'fill', depth: 2 }
+    : { tone: tone === 'white' ? 'fill' : 'white', depth: Math.min(depth + 1, layers.white.length - 1) };
 
 /** Cor do que está atrás, para barras fixas e esmaecidos se confundirem com a tela. */
-export const useBackdrop = () => BACKDROP[use(SurfaceContext)];
+export const useBackdrop = () => colorOf(use(SurfaceContext));
 
 /** Cor de um bloco ou campo colocado aqui. */
-export const useFill = () => FILL[use(SurfaceContext)];
+export function useFill() {
+  const surface = use(SurfaceContext);
+  return surface.tone === 'glass' ? colors.neutral : colorOf(blockOn(surface));
+}
 
-export const useGrouped = () => use(SurfaceContext) === 'grouped';
+/** Num fundo cinza, em que as linhas formam blocos brancos. */
+export function useGrouped() {
+  const { tone } = use(SurfaceContext);
+  return tone === 'page' || tone === 'fill';
+}
 
 /** Dentro de um bloco: a divisória das linhas para antes da borda dele. Numa lista solta, ela vai até o fim da tela. */
 const BlockContext = createContext(false);
-export const InBlock = ({ children }: { children: ReactNode }) => (
-  <BlockContext value={true}>{children}</BlockContext>
-);
 export const useInBlock = () => use(BlockContext);
 
+/** Diz a quem vem dentro que o fundo passou a ser o de um bloco. */
+export const InBlock = ({ children }: { children: ReactNode }) => (
+  <SurfaceContext value={blockOn(use(SurfaceContext))}>
+    <BlockContext value={true}>{children}</BlockContext>
+  </SurfaceContext>
+);
+
+/** Dentro de uma folha de vidro. */
+export const OnSheet = ({ children }: { children: ReactNode }) => (
+  <SurfaceContext value={GLASS}>{children}</SurfaceContext>
+);
+const GLASS: Surface = { tone: 'glass', depth: 1 };
+
+/** No menu lateral, que fica em volta da tela. */
+export const OnSidebar = ({ children }: { children: ReactNode }) => (
+  <SurfaceContext value={SIDEBAR}>{children}</SurfaceContext>
+);
+const SIDEBAR: Surface = { tone: 'page', depth: 1 };
+
+/** Tela aberta em folha do iPhone, que no escuro é mais clara que a de trás. */
+export const RaisedScreen = ({ children }: { children: ReactNode }) => (
+  <BaseContext value={1}>
+    <SurfaceContext value={RAISED}>{children}</SurfaceContext>
+  </BaseContext>
+);
+const RAISED: Surface = { tone: 'white', depth: 1 };
+
 /** A barra do iPhone na cor da tela, também quando o mesmo endereço troca de uma para outra. */
-const barOf = (backgroundColor: string) => ({
+export const barOf = (backgroundColor: Color) => ({
   headerStyle: { backgroundColor },
   contentStyle: { backgroundColor },
 });
-const BARS = { plain: barOf(colors.background), grouped: barOf(colors.grouped) };
 
 /**
  * Fundo da tela. `grouped` nas que mostram blocos (o registro aberto, ajustes, perfil, painéis, financeiro): cinza bem claro, até
@@ -68,11 +95,12 @@ export function Page({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const surface = grouped ? 'grouped' : 'plain';
+  const surface: Surface = { tone: grouped ? 'page' : 'white', depth: use(BaseContext) };
+  const backgroundColor = colorOf(surface);
   return (
     <SurfaceContext value={surface}>
-      {!tab && <Stack.Screen options={BARS[surface]} />}
-      <View testID={testID} style={[styles.page, { backgroundColor: BACKDROP[surface] }, style]}>
+      {!tab && <Stack.Screen options={barOf(backgroundColor)} />}
+      <View testID={testID} style={[styles.page, { backgroundColor }, style]}>
         {children}
       </View>
     </SurfaceContext>
@@ -87,12 +115,10 @@ export interface BlockProps extends ViewProps {
 
 /** Bloco de conteúdo, no lugar dos cartões com contorno: branco no cinza e, dentro de outro bloco ou no branco, cinza. */
 export function Block({ children, padded, style, ...props }: BlockProps) {
-  const fill = useFill();
+  const backgroundColor = colorOf(blockOn(use(SurfaceContext)));
   return (
-    <View {...props} style={[styles.block, { backgroundColor: fill }, padded && styles.padded, style]}>
-      <SurfaceContext value={fill === colors.background ? 'plain' : 'grouped'}>
-        <InBlock>{children}</InBlock>
-      </SurfaceContext>
+    <View {...props} style={[styles.block, { backgroundColor }, padded && styles.padded, style]}>
+      <InBlock>{children}</InBlock>
     </View>
   );
 }

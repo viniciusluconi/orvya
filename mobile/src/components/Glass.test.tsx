@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { StyleSheet, type View as RNView } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { colors } from '@/theme';
+import { colors, SchemeProvider, shadesOf } from '@/theme';
 import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
 import { HeaderButton, headerIcons, stackHeaderOptions } from './Header';
@@ -25,14 +25,33 @@ test('cada botão tem o próprio vidro, na cor do papel dele, e responde ao toqu
       <IconButton icon="plus" label="Adicionar" onPress={press} />
     </>,
   );
+  const white = shadesOf(colors.glass).light;
   expect(screen.getAllByTestId('vidro').map(({ props }) => props.tintColor)).toEqual([
     colors.primary,
-    colors.glass,
-    colors.glass,
+    white,
+    white,
   ]);
   for (const name of ['Concluir', 'Dispensar', 'Adicionar'])
     await fireEvent.press(screen.getByRole('button', { name }));
   expect(press).toHaveBeenCalledTimes(3);
+});
+
+test('com o aparelho no escuro, o vidro é grafite, e o da ação principal continua azul', async () => {
+  const system = jest.requireActual<{ default: () => string }>(
+    'react-native/Libraries/Utilities/useColorScheme',
+  );
+  const scheme = jest.spyOn(system, 'default').mockReturnValue('dark');
+  await render(
+    <SchemeProvider>
+      <Button title="Concluir" onPress={jest.fn()} />
+      <Button title="Dispensar" variant="neutral" onPress={jest.fn()} />
+    </SchemeProvider>,
+  );
+  expect(screen.getAllByTestId('vidro').map(({ props }) => props.tintColor)).toEqual([
+    colors.primary,
+    shadesOf(colors.glass).dark,
+  ]);
+  scheme.mockRestore();
 });
 
 test('o vidro tem a altura do botão e não cresce além dela', async () => {

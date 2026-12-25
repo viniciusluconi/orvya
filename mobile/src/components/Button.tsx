@@ -1,6 +1,6 @@
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { haptics } from '@/lib/haptics';
-import { colors, radius, size as sizes, space } from '@/theme';
+import { colors, radius, size as sizes, space, type Color } from '@/theme';
 import { GlassPressable, useOnGlass, type GlassTone } from './Glass';
 import { Icon, type IconName } from './Icon';
 import type { MenuContent } from './Menu';
@@ -8,17 +8,18 @@ import { PressScale } from './PressScale';
 import { Text } from './Text';
 
 /**
- * Botões em pílula de vidro: azul na ação principal, vermelho nas que destroem e branco nas demais. No vidro branco, o ícone
- * e o texto são sempre pretos; no colorido, brancos. Só o que exclui ou encerra pode ter o texto vermelho no branco.
+ * Botões em pílula de vidro: azul na ação principal, vermelho nas que destroem e sem cor nas demais. No vidro sem cor, o
+ * ícone e o texto são sempre pretos, e brancos no tema escuro; no colorido, brancos. Só o que exclui ou encerra pode ter o
+ * texto vermelho no vidro sem cor.
  */
 export type ButtonVariant = 'primary' | 'neutral' | 'danger' | 'dangerSoft';
 
-const VARIANTS: Record<ButtonVariant, { tone: GlassTone; color: string }> = {
+const VARIANTS: Record<ButtonVariant, { tone: GlassTone; color: Color }> = {
   primary: { tone: 'primary', color: colors.inverse },
   neutral: { tone: 'plain', color: colors.action },
   danger: { tone: 'danger', color: colors.inverse },
   /** Vidro branco com o texto vermelho (ex.: "Não é do escritório"). */
-  dangerSoft: { tone: 'plain', color: colors.danger },
+  dangerSoft: { tone: 'plain', color: colors.alert },
 };
 
 export interface ButtonProps {
@@ -147,7 +148,7 @@ export function IconButton({
   style,
 }: IconButtonProps) {
   const onGlass = useOnGlass();
-  const color = done ? colors.success : colors.action;
+  const color = done ? colors.done : colors.action;
   const side = small ? sizes.small : onGlass && variant === 'glass' ? sizes.touch : sizes.control;
   const square = { width: side, height: side };
   const off = !!(disabled || loading);

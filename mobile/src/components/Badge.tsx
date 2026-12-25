@@ -1,5 +1,5 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, radius, size, space } from '@/theme';
+import { colors, radius, size, space, type Color } from '@/theme';
 import { GlassPressable } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -10,14 +10,32 @@ export type BadgeTone = 'success' | 'danger' | 'warning' | 'caution' | 'info' | 
 // No web em uso, atenção e cautela saem em cinza, como o neutro. O tom segue separado para a cor poder mudar aqui.
 const gray = { text: colors.text, background: colors.neutral };
 
-const TONES: Record<BadgeTone, { text: string; background: string; solid: string }> = {
-  success: { text: colors.successText, background: colors.successSoft, solid: colors.success },
-  danger: { text: colors.dangerText, background: colors.dangerSoft, solid: colors.danger },
-  info: { text: colors.primaryText, background: colors.primary100, solid: colors.primary },
-  primary: { text: colors.primaryText, background: colors.primary100, solid: colors.primary },
-  warning: { ...gray, solid: colors.warning },
-  caution: { ...gray, solid: colors.warning },
-  neutral: { ...gray, solid: colors.muted },
+const blue = {
+  text: colors.primaryText,
+  background: colors.primary100,
+  solid: colors.primary,
+  dot: colors.link,
+};
+const orange = { ...gray, solid: colors.warning, dot: colors.attention };
+
+const TONES: Record<BadgeTone, { text: Color; background: Color; solid: Color; dot: Color }> = {
+  success: {
+    text: colors.successText,
+    background: colors.successSoft,
+    solid: colors.success,
+    dot: colors.done,
+  },
+  danger: {
+    text: colors.dangerText,
+    background: colors.dangerSoft,
+    solid: colors.danger,
+    dot: colors.alert,
+  },
+  info: blue,
+  primary: blue,
+  warning: orange,
+  caution: orange,
+  neutral: { ...gray, solid: colors.gray, dot: colors.muted },
 };
 
 /** Etiqueta de situação: só o fundo claro na cor do tom, sem contorno, como o resto do app. */
@@ -117,7 +135,7 @@ export function Chip({
 /** Bolinha de situação, sempre ao lado do texto que a explica. */
 export function StatusDot({ tone }: { tone: BadgeTone | 'off' }) {
   return (
-    <View style={[styles.dot, { backgroundColor: tone === 'off' ? colors.inactive : TONES[tone].solid }]} />
+    <View style={[styles.dot, { backgroundColor: tone === 'off' ? colors.inactive : TONES[tone].dot }]} />
   );
 }
 

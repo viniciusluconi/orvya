@@ -93,7 +93,7 @@ export function SkeletonCards({ cards = 3 }: { cards?: number }) {
 export function Loading({ label = 'Carregando…' }: { label?: string }) {
   return (
     <View style={styles.center} accessible accessibilityLabel={label} accessibilityState={{ busy: true }}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <ActivityIndicator size="large" color={colors.link} />
       <Text tone="muted">{label}</Text>
     </View>
   );

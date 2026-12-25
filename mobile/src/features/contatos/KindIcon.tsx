@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { alpha, colors } from '@/theme';
+import { alpha, colors, useShade } from '@/theme';
 import type { ContactKind } from './types';
 
 /*! Material Symbols Rounded (Google), peso 600, preenchidos - https://fonts.google.com/icons - License: Apache 2.0 */
@@ -14,11 +14,12 @@ export const KIND_DRAWINGS: Record<ContactKind, string> = {
 
 /** Pessoa física ou jurídica, num círculo do tamanho das fotos das pessoas. Decorativo: o texto ao lado já diz qual é. */
 export function KindIcon({ kind, size = 36 }: { kind: ContactKind; size?: number }) {
+  const shade = useShade();
   const drawing = Math.round(size * 0.5);
   return (
     <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }]}>
       <Svg width={drawing} height={drawing} viewBox="40 -920 880 880">
-        <Path d={KIND_DRAWINGS[kind]} fill={alpha(colors.text, 0.75)} />
+        <Path d={KIND_DRAWINGS[kind]} fill={shade(alpha(colors.text, 0.75))} />
       </Svg>
     </View>
   );

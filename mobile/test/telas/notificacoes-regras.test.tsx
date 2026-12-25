@@ -2,7 +2,7 @@ import { destinationOf } from '@/features/notificacoes/access';
 import { emptyTitle, tabsOf, unreadOf } from '@/features/notificacoes/filters';
 import { needsCheck, suggestionLabel, suggestionPath, targetsOf } from '@/features/notificacoes/hearing';
 import { areasOf, payloadOf } from '@/features/notificacoes/liveUpdates';
-import { contrast, noticeColors } from '@/features/notificacoes/noticeColors';
+import { noticeColors } from '@/features/notificacoes/noticeColors';
 import {
   alertContext,
   alertDay,
@@ -26,6 +26,8 @@ import {
   pushPayload,
   suggestion,
 } from '../dados/notificacoes';
+import { shadesOf } from '@/theme';
+import { contrast } from '@/theme/legible';
 import { ME } from '../telas';
 
 describe('data e hora', () => {
@@ -305,7 +307,9 @@ describe('aviso da plataforma', () => {
       background: '#2563eb',
     });
     const unreadable = noticeColors({ textColor: '#ffffff', backgroundColor: '#ffff00' });
-    expect(contrast(unreadable.text, unreadable.background)).toBeGreaterThan(4.5);
+    const [text, background] = [shadesOf(unreadable.text), shadesOf(unreadable.background)];
+    for (const scheme of ['light', 'dark'] as const)
+      expect(contrast(text[scheme], background[scheme])).toBeGreaterThan(4.5);
     expect(noticeColors({ textColor: 'white', backgroundColor: 'red' })).toEqual(unreadable);
   });
 });

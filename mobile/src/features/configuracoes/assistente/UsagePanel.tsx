@@ -43,7 +43,7 @@ function Balance({ account }: { account: AssistantAccount }) {
         </Text>
         <ProgressBar
           value={total > 0 ? used / total : 1}
-          color={blocked ? colors.danger : low ? colors.warning : colors.success}
+          color={blocked ? colors.alert : low ? colors.attention : colors.done}
         />
       </View>
       <Text variant="small" tone="muted">

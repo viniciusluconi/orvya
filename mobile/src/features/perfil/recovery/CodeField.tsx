@@ -37,11 +37,11 @@ export function CodeField({
           keyboardType="number-pad"
           autoComplete="one-time-code"
           textContentType="oneTimeCode"
-          selectionColor={colors.primary}
+          selectionColor={colors.link}
           maxFontSizeMultiplier={1.4}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={[styles.input, !!error && { color: colors.danger }]}
+          style={[styles.input, !!error && { color: colors.alert }]}
         />
       </FieldFrame>
     </Field>

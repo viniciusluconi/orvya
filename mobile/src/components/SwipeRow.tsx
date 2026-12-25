@@ -6,7 +6,7 @@ import ReanimatedSwipeable, {
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
-import { colors, space } from '@/theme';
+import { colors, space, type Color } from '@/theme';
 import { gloss } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -14,8 +14,8 @@ import { Text } from './Text';
 export interface SwipeAction {
   label: string;
   icon: IconName;
-  /** Cor da pílula; o ícone fica em branco, e o nome, embaixo. */
-  color: string;
+  /** Preenchimento da pílula; o ícone fica em branco, e o nome, embaixo. */
+  color: Color;
   onPress: () => void;
 }
 

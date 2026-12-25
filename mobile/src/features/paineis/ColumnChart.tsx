@@ -3,13 +3,13 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
-import { colors, floatingShadow, radius, space } from '@/theme';
+import { colors, floatingShadow, radius, space, useShade, type Color } from '@/theme';
 import { axisTicks, labelStep, number, stackStarts } from './rules';
 
 export interface Series {
   key: string;
   label: string;
-  color: string;
+  color: Color;
 }
 
 export interface Column {
@@ -42,6 +42,7 @@ export function ColumnChart({
   /** Séries lado a lado, em vez de empilhadas. */
   grouped?: boolean;
 }) {
+  const shade = useShade();
   const fontScale = Math.max(1, useWindowDimensions().fontScale);
   const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -108,7 +109,13 @@ export function ColumnChart({
             <>
               <Svg width={width} height={TOP + HEIGHT + 1}>
                 {selected !== null && (
-                  <Rect x={slot * selected} y={TOP} width={slot} height={HEIGHT} fill={colors.neutral} />
+                  <Rect
+                    x={slot * selected}
+                    y={TOP}
+                    width={slot}
+                    height={HEIGHT}
+                    fill={shade(colors.neutral)}
+                  />
                 )}
                 {ticks.map((tick) => (
                   <Line
@@ -117,7 +124,7 @@ export function ColumnChart({
                     x2={width}
                     y1={y(tick)}
                     y2={y(tick)}
-                    stroke={colors.border}
+                    stroke={shade(colors.border)}
                     strokeDasharray="3 3"
                   />
                 ))}
@@ -208,6 +215,7 @@ function ColumnBars({
   slot: number;
   y: (value: number) => number;
 }) {
+  const shade = useShade();
   const count = grouped ? series.length : 1;
   const gap = grouped ? 2 : 0;
   const bar = Math.min(grouped ? 24 : 32, (slot * 0.8 - gap * (count - 1)) / count);
@@ -223,7 +231,7 @@ function ColumnBars({
     return (
       <Path
         key={key}
-        fill={color}
+        fill={shade(color)}
         d={barPath(x, y(bottom + value), bar, y(bottom) - y(bottom + value), rounded ? 4 : 0)}
       />
     );
@@ -293,7 +301,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     borderRadius: radius.control,
     borderCurve: 'continuous',
-    backgroundColor: colors.background,
+    backgroundColor: colors.raised,
     ...floatingShadow,
   },
   value: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },

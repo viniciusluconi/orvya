@@ -131,7 +131,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: PHOTO / 2,
-    backgroundColor: alpha(colors.navy, 0.55),
+    // Escuro nos dois temas: cobre a foto, e o que gira por cima é branco.
+    backgroundColor: alpha(colors.gray, 0.7),
   },
   camera: {
     position: 'absolute',
@@ -142,7 +143,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: size.small / 2,
-    backgroundColor: colors.background,
+    backgroundColor: colors.raised,
     ...pillShadow,
   },
 });

@@ -155,7 +155,7 @@ function Progress({ envelope }: { envelope: EnvelopeDetail }) {
             soon && envelope.expiresAt ? ` · expira em ${dateTime(envelope.expiresAt)}` : ''
           }`}
         </Text>
-        <ProgressBar value={envelope.progress / 100} color={soon ? colors.warning : undefined} />
+        <ProgressBar value={envelope.progress / 100} color={soon ? colors.attention : undefined} />
       </View>
     </Banner>
   );

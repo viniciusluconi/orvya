@@ -9,7 +9,7 @@ import { Divider, useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { activityColors, alpha, colors, radius, size, space } from '@/theme';
+import { activityColors, colors, radius, size, space, wash } from '@/theme';
 import { processNumber, publicationDate } from './rules';
 import type { HighlightKind, TextBlock } from './text';
 import type { PublicationDetail } from './types';
@@ -223,20 +223,20 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   deadlineSwatch: {
-    backgroundColor: alpha(DEADLINE, 0.14),
+    backgroundColor: wash(DEADLINE),
     borderBottomWidth: 1.5,
     borderBottomColor: DEADLINE,
   },
-  dateSwatch: { backgroundColor: alpha(DATE, 0.14) },
+  dateSwatch: { backgroundColor: wash(DATE) },
   line: { paddingHorizontal: space.lg },
   newLine: { marginTop: space.xs },
   newParagraph: { marginTop: space.lg },
   deadline: {
-    backgroundColor: alpha(DEADLINE, 0.14),
+    backgroundColor: wash(DEADLINE),
     textDecorationLine: 'underline',
     textDecorationColor: DEADLINE,
   },
-  date: { backgroundColor: alpha(DATE, 0.14) },
+  date: { backgroundColor: wash(DATE) },
   match: { backgroundColor: colors.neutral },
   bottom: {
     height: space.lg,

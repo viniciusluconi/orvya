@@ -132,7 +132,7 @@ function Access({ member }: { member: OfficeMember }) {
         <Text variant="input">{ACCESS_PROFILE_LABEL[member.profile]}</Text>
         {extras.map((label) => (
           <View key={label} style={styles.extra}>
-            <Icon name="check-circle" size="small" color={colors.success} />
+            <Icon name="check-circle" size="small" color={colors.done} />
             <Text style={styles.extraText}>{label}</Text>
           </View>
         ))}

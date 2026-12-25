@@ -65,7 +65,7 @@ export function WritingBox({
       {above}
       <TextInput
         placeholderTextColor={colors.muted}
-        selectionColor={colors.primary}
+        selectionColor={colors.link}
         maxFontSizeMultiplier={FONT_SCALE_MAX}
         {...input}
         ref={inputRef}
@@ -114,7 +114,7 @@ export function RoundAction({
   const slop = (size.touch - SIDE) / 2;
   const look = [styles.round, strong ? styles.strong : styles.quiet];
   const content = loading ? (
-    <ActivityIndicator size="small" color={strong ? colors.inverse : colors.action} />
+    <ActivityIndicator size="small" color={strong ? colors.onStrong : colors.action} />
   ) : (
     children
   );
@@ -180,6 +180,6 @@ const styles = StyleSheet.create({
     borderRadius: SIDE / 2,
   },
   quiet: { backgroundColor: colors.neutral },
-  strong: { backgroundColor: colors.action },
+  strong: { backgroundColor: colors.strong },
   disabled: { opacity: 0.5 },
 });

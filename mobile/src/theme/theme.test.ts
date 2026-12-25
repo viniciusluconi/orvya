@@ -5,22 +5,109 @@ import {
   fonts,
   iconSize,
   iconStroke,
+  layers,
   radius,
+  shadesOf,
   size,
   space,
+  tagColors,
   typography,
+  type Color,
 } from '.';
+import { contrast, READABLE } from './legible';
+import { mix, themed } from './themed';
+
+const light = (color: Color) => shadesOf(color).light;
+const dark = (color: Color) => shadesOf(color).dark;
+const SCHEMES = ['light', 'dark'] as const;
 
 // Valores que o web mostra hoje na largura de um celular, medidos na tela. Se um destes mudar em packages/tokens, confira
 // no web antes de aceitar aqui.
-test('cores da identidade em uso no web', () => {
-  expect(colors).toMatchObject({ background: '#FFFFFF', text: '#333333', primary: '#2781F6' });
-  expect(activityColors.TASK).toBe(colors.primary);
-  expect(activityColors.DEADLINE).toBe(colors.danger);
+test('no claro, as cores da identidade em uso no web', () => {
+  expect([colors.text, colors.link, colors.alert, colors.done].map(light)).toEqual([
+    '#333333',
+    '#2781F6',
+    '#BA3630',
+    '#067D4D',
+  ]);
+  expect(light(activityColors.TASK)).toBe(colors.primary);
+  expect(light(activityColors.DEADLINE)).toBe(colors.danger);
 });
 
-test('fundo branco, cinza do iPhone atrás dos blocos, botões pretos e divisórias bem claras', () => {
-  expect(colors).toMatchObject({ grouped: '#F2F2F7', action: '#000000', border: alpha(colors.text, 0.08) });
+test('no claro, o centro é branco, e o que está em volta, quase', () => {
+  expect(layers.white.map(light)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF']);
+  for (const gray of [colors.grouped, colors.sidebar, ...layers.fill]) {
+    expect(contrast(light(gray), '#FFFFFF')).toBeGreaterThan(1);
+    // O cinza dos Ajustes do iPhone, que era o fundo antes, tem 1,12.
+    expect(contrast(light(gray), '#FFFFFF')).toBeLessThan(1.1);
+  }
+  expect(light(colors.action)).toBe('#000000');
+  expect(light(colors.border)).toBe('rgba(51, 51, 51, 0.08)');
+});
+
+test('no escuro, a tela é preta, e cada camada é mais clara que a de trás', () => {
+  for (const family of [layers.white, layers.page, layers.fill]) {
+    const tones = family.map(dark);
+    expect(tones[0]).toBe('#000000');
+    for (const [index, tone] of tones.slice(1).entries())
+      expect(contrast(tone, '#000000')).toBeGreaterThan(contrast(tones[index], '#000000'));
+  }
+  expect(dark(colors.action)).toBe('#FFFFFF');
+});
+
+describe.each(SCHEMES)('leitura no tema %s', (scheme) => {
+  const shade = (color: Color) => shadesOf(color)[scheme];
+  // Até um campo dentro de um bloco de uma folha.
+  const grounds = [...layers.white.slice(0, 3), layers.page[0], layers.page[1], ...layers.fill.slice(1, 3)];
+
+  test.each(['text', 'muted', 'action', 'strong', 'attention', 'done', 'alert'] as const)(
+    '%s se lê em qualquer fundo',
+    (name) => {
+      for (const ground of grounds)
+        expect(contrast(shade(colors[name]), shade(ground))).toBeGreaterThan(
+          name === 'done' ? 4.4 : READABLE,
+        );
+    },
+  );
+
+  test('o texto sobre cada fundo colorido', () => {
+    const pairs: [Color, Color, number][] = [
+      [colors.primaryText, colors.primary100, READABLE],
+      [colors.text, colors.primarySoft, READABLE],
+      [colors.muted, colors.primarySoft, READABLE],
+      [colors.successText, colors.successSoft, READABLE],
+      [colors.warningText, colors.warningSoft, READABLE],
+      [colors.dangerText, colors.dangerSoft, READABLE],
+      [colors.avatarText, colors.avatar, READABLE],
+      [colors.onStrong, colors.strong, READABLE],
+      [colors.inverse, colors.danger, READABLE],
+      [colors.inverse, colors.success, READABLE],
+      [colors.inverse, colors.gray, READABLE],
+      // O azul da marca com texto branco, em letra maior e mais forte, igual ao do web.
+      [colors.inverse, colors.primary, 3.5],
+      [colors.link, layers.white[0], 3.5],
+      [colors.link, layers.white[1], 3.5],
+    ];
+    for (const [front, back, least] of pairs)
+      expect(contrast(shade(front), shade(back))).toBeGreaterThan(least);
+  });
+
+  test('cada etiqueta do escritório', () => {
+    for (const { background, text } of Object.values(tagColors))
+      expect(contrast(background, text)).toBeGreaterThan(READABLE);
+  });
+});
+
+test('a mesma cor é sempre o mesmo valor, e a transparência vale para as duas versões', () => {
+  expect(themed('#FFFFFF', '#000000')).toBe(colors.background);
+  expect(shadesOf(alpha(colors.background, 0.5))).toEqual({
+    light: 'rgba(255, 255, 255, 0.5)',
+    dark: 'rgba(0, 0, 0, 0.5)',
+  });
+  expect(shadesOf(alpha(alpha(colors.primary, 0.5), 0.5)).dark).toBe('rgba(39, 129, 246, 0.25)');
+  // Numa folha de vidro não há fundo para esmaecer.
+  expect(shadesOf(alpha('transparent', 0)).light).toBe('rgba(0, 0, 0, 0)');
+  expect(mix('#FFFFFF', 0.5, '#000000')).toBe('#808080');
 });
 
 test('botões de 40, toque de 44 e cantos redondos, como no iOS', () => {

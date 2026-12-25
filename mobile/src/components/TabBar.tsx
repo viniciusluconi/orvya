@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alpha, colors, fonts, radius, space } from '@/theme';
+import { alpha, colors, fonts, gradient, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { BottomSpace } from './BottomSpace';
 import { Glass } from './Glass';
@@ -56,7 +56,7 @@ export interface TabBarItem {
 }
 
 /**
- * Barra de abas de vidro, solta sobre o conteúdo. Os ícones são os do cabeçalho, no mesmo tamanho e sempre pretos: quem diz a
+ * Barra de abas de vidro, solta sobre o conteúdo. Os ícones são os do cabeçalho, no mesmo tamanho e na mesma cor: quem diz a
  * aba atual é a marca que desliza até ela e o nome mais forte.
  */
 export function TabBar({
@@ -102,10 +102,7 @@ export function TabBar({
       {/* O conteúdo clareia ao passar por trás da barra, para os nomes das abas continuarem legíveis. */}
       <View
         pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundImage: `linear-gradient(${alpha(backdrop, 0)}, ${alpha(backdrop, 0.92)})` },
-        ]}
+        style={[StyleSheet.absoluteFill, gradient('to bottom', alpha(backdrop, 0), alpha(backdrop, 0.92))]}
       />
       <Glass
         accessibilityRole="tablist"

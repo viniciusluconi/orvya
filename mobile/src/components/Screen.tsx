@@ -13,7 +13,7 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRefresh, type CursorList } from '@/lib/lists';
-import { alpha, colors, radius, size, space } from '@/theme';
+import { alpha, colors, gradient, radius, size, space } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
 import { DrawnGlass, Glass } from './Glass';
@@ -22,7 +22,7 @@ import { SkeletonRows } from './Loading';
 import { LastRow } from './Row';
 import { useSideDrawer } from './SideDrawer';
 import { ErrorState } from './States';
-import { Block, InBlock, Page, SurfaceOf, useBackdrop, useGrouped } from './Surface';
+import { Block, InBlock, Page, useBackdrop, useFill, useGrouped } from './Surface';
 import { Text } from './Text';
 
 /** Cabeçalho das telas de abertura das abas: o botão do menu lateral, o título e as ações, em botões de vidro. */
@@ -83,17 +83,13 @@ export function TabHeader({
  */
 export function Fade({ edge, height }: { edge: 'top' | 'bottom'; height: number }) {
   const backdrop = useBackdrop();
-  const [from, to] = [backdrop, alpha(backdrop, 0)];
   return (
     <View
       pointerEvents="none"
       style={[
         styles.fade,
-        {
-          height,
-          [edge]: -height,
-          backgroundImage: `linear-gradient(${edge === 'bottom' ? `${from}, ${to}` : `${to}, ${from}`})`,
-        },
+        { height, [edge]: -height },
+        gradient(edge === 'bottom' ? 'to bottom' : 'to top', backdrop, alpha(backdrop, 0)),
       ]}
     />
   );
@@ -199,12 +195,11 @@ function Cell({ first, last, children }: { first: boolean; last: boolean; childr
       <DrawnGlass>{children}</DrawnGlass>
     </LastRow>
   );
+  const backgroundColor = useFill();
   if (!useGrouped()) return row;
   return (
-    <View style={[styles.cell, first && styles.cellFirst, last && styles.cellLast]}>
-      <SurfaceOf value="plain">
-        <InBlock>{row}</InBlock>
-      </SurfaceOf>
+    <View style={[styles.cell, { backgroundColor }, first && styles.cellFirst, last && styles.cellLast]}>
+      <InBlock>{row}</InBlock>
     </View>
   );
 }
@@ -453,7 +448,6 @@ const styles = StyleSheet.create({
     marginHorizontal: space.lg,
     overflow: 'hidden',
     borderCurve: 'continuous',
-    backgroundColor: colors.background,
   },
   cellFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   cellLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },

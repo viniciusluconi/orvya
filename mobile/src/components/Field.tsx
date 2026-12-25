@@ -87,8 +87,8 @@ export function FieldFrame({
         styles.frame,
         useGrouped() && styles.block,
         { backgroundColor: useFill() },
-        invalid && { borderColor: colors.danger },
-        focused && { borderColor: invalid ? colors.danger : colors.primary },
+        invalid && { borderColor: colors.alert },
+        focused && { borderColor: invalid ? colors.alert : colors.link },
         disabled && styles.disabled,
         style,
       ]}
@@ -151,7 +151,7 @@ export function TextField({
           ref={inputRef}
           accessibilityLabel={label}
           placeholderTextColor={colors.muted}
-          selectionColor={colors.primary}
+          selectionColor={colors.link}
           maxFontSizeMultiplier={1.4}
           {...input}
           multiline={multiline}
@@ -166,7 +166,7 @@ export function TextField({
             setFocused(false);
             onBlur?.(event);
           }}
-          style={[styles.input, multiline && styles.areaInput, !!error && { color: colors.danger }]}
+          style={[styles.input, multiline && styles.areaInput, !!error && { color: colors.alert }]}
         />
         {trailing}
       </FieldFrame>
@@ -363,7 +363,7 @@ export function SearchField({
         accessibilityRole="search"
         placeholder="Pesquisar"
         placeholderTextColor={colors.muted}
-        selectionColor={colors.primary}
+        selectionColor={colors.link}
         maxFontSizeMultiplier={1.3}
         returnKeyType="search"
         autoCorrect={false}
@@ -569,7 +569,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.control,
     borderRadius: radius.badge,
-    backgroundColor: colors.background,
   },
   checked: { borderColor: colors.primary, backgroundColor: colors.primary },
   radios: { gap: space.lg },
@@ -582,8 +581,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.control,
     borderRadius: MARK / 2,
-    backgroundColor: colors.background,
   },
   radioSelected: { borderColor: colors.primary, backgroundColor: colors.primary },
-  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.background },
+  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.inverse },
 });

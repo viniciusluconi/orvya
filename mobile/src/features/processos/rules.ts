@@ -2,7 +2,7 @@ import { formatCnj, INSTANCE_LABEL, matterPartyPole, Permissions, type MemberCtx
 import type { IconName } from '@/components/Icon';
 import { ApiError } from '@/lib/errors';
 import { date, dateTime } from '@/lib/format';
-import { colors } from '@/theme';
+import { colors, type Color } from '@/theme';
 import { movementClock } from './movements';
 import type { MatterDetail, MatterInstance, MatterListItem, MatterParty, NextActivity } from './types';
 
@@ -28,27 +28,27 @@ export const matterNumber = (matter: Pick<MatterListItem, 'cnjNumber' | 'recordN
 export function monitorLook({
   isMonitored,
   monitorStatus,
-}: Pick<MatterListItem, 'isMonitored' | 'monitorStatus'>): { icon: IconName; color: string; label: string } {
+}: Pick<MatterListItem, 'isMonitored' | 'monitorStatus'>): { icon: IconName; color: Color; label: string } {
   if (monitorStatus === 'SUSPENDED')
     return {
       icon: 'wifi-2',
-      color: colors.warning,
+      color: colors.attention,
       label: 'Acompanhamento pausado: limite de processos acompanhados atingido',
     };
   if (monitorStatus === 'PENDING')
     return {
       icon: isMonitored ? 'wifi' : 'wifi-slash',
-      color: isMonitored ? colors.success : colors.subtle,
+      color: isMonitored ? colors.done : colors.subtle,
       label: 'Aguardando a primeira atualização do tribunal',
     };
   if (!isMonitored) return { icon: 'wifi-slash', color: colors.subtle, label: 'Não vinculado ao tribunal' };
   if (monitorStatus === 'FAILED')
     return {
       icon: 'wifi-2',
-      color: colors.warning,
+      color: colors.attention,
       label: 'A última consulta ao tribunal falhou; nova tentativa automática',
     };
-  return { icon: 'wifi', color: colors.success, label: 'Vinculado ao tribunal (busca automática)' };
+  return { icon: 'wifi', color: colors.done, label: 'Vinculado ao tribunal (busca automática)' };
 }
 
 /** Dias corridos entre duas datas puras. */

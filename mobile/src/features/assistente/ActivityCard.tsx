@@ -102,7 +102,7 @@ export function ActivityCard({
       </View>
       {created ? (
         <View style={styles.created}>
-          <Icon name="check-circle" size="small" color={colors.success} />
+          <Icon name="check-circle" size="small" color={colors.done} />
           <Text variant="medium" tone="success">
             Criado
           </Text>

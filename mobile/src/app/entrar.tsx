@@ -30,7 +30,7 @@ import {
   signInWithPassword,
 } from '@/lib/sign-in';
 import { storage } from '@/lib/storage';
-import { colors, size, space } from '@/theme';
+import { colors, size, space, useScheme } from '@/theme';
 
 /** Se o Google estava ligado na última abertura desta tela. */
 const GOOGLE_ENABLED = 'entrada-com-google';
@@ -59,6 +59,7 @@ export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const state = useAuthState();
   const { signIn } = useAuth();
+  const scheme = useScheme();
   // Quem acabou de criar uma nova senha volta com o e-mail.
   const { email: arrived } = useLocalSearchParams<{ email?: string }>();
   const [handled, setHandled] = useState(arrived);
@@ -184,7 +185,11 @@ export default function SignInScreen() {
               {apple && (
                 <AppleAuthentication.AppleAuthenticationButton
                   buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                  // Os dois desenhos são da Apple: preto no claro, branco no escuro.
+                  key={scheme}
+                  buttonStyle={
+                    AppleAuthentication.AppleAuthenticationButtonStyle[scheme === 'dark' ? 'WHITE' : 'BLACK']
+                  }
                   cornerRadius={size.large / 2}
                   style={styles.apple}
                   onPress={() => void enter('apple', () => signInWithApple(keep))}

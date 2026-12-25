@@ -1,11 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 import type { ActivityType } from '@orvya/shared';
 import { SkeletonRows } from '@/components/Loading';
 import { EmptyState, QueryView } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { usePerms } from '@/lib/auth';
-import { colors } from '@/theme';
 import { ActivityForm } from './ActivityForm';
 import { useActivityDraft } from './openActivityForm';
 import { useActivity } from './queries';
@@ -71,11 +70,9 @@ const Blocked = ({ title, reason }: { title: string; reason: string }) => (
 /** Folha sem formulário: carregando, com falha ou sem acesso. */
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={styles.screen}>
+    <Page>
       <Stack.Screen options={{ title }} />
       {children}
-    </View>
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.background } });

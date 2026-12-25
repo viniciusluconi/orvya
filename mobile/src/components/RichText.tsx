@@ -11,7 +11,19 @@ import {
 import { openBrowserAsync } from 'expo-web-browser';
 import { htmlToBlocks, type HtmlBlock, type TableCell, type TextBlock, type TextRun } from '@/lib/html';
 import { openAppLink } from '@/lib/links';
-import { colors, fonts, hairline, measureOf, radius, space, typography } from '@/theme';
+import {
+  colors,
+  fonts,
+  hairline,
+  layers,
+  measureOf,
+  radius,
+  space,
+  shadesOf,
+  typography,
+  type Color,
+} from '@/theme';
+import { paintOf } from '@/theme/legible';
 import { Text } from './Text';
 
 const BODY = measureOf(typography.body);
@@ -32,10 +44,14 @@ interface Base {
   lineHeight: number;
   bold?: boolean;
   italic?: boolean;
-  color: string;
+  color: Color;
+  /** Fundo que o texto trouxe para o bloco inteiro. */
+  background?: string;
 }
 
 const BASE: Base = { ...BODY, color: colors.text };
+/** O texto pode estar num bloco dentro de outro: no escuro, vale o mais claro dos dois. */
+const PAPER = { text: colors.text, block: shadesOf(layers.white[2]).dark };
 
 interface Shared {
   selectable?: boolean;
@@ -62,14 +78,17 @@ function runStyle(run: TextRun, base: Base): TextStyle {
   const bold = run.bold || base.bold;
   const italic = run.italic || base.italic;
   const lines = [(run.underline || run.href) && 'underline', run.strike && 'line-through'].filter(Boolean);
+  const own = run.background ?? base.background;
+  const paint = paintOf({ color: run.color, background: own }, PAPER);
   const background =
-    run.background ?? (run.highlight ? colors.warningSoft : run.code ? colors.neutral : undefined);
+    (run.background && paint.background) ??
+    (run.highlight ? colors.warningSoft : run.code ? colors.neutral : undefined);
   return {
     ...(bold ? fonts.semibold : fonts.regular),
     fontStyle: italic ? 'italic' : 'normal',
     fontSize: run.code ? typography.small.fontSize : base.fontSize,
     lineHeight: base.lineHeight,
-    color: run.color ?? (run.href ? colors.primary : base.color),
+    color: paint.color ?? (run.href ? colors.link : base.color),
     ...(background && { backgroundColor: background }),
     ...(lines.length > 0 && { textDecorationLine: lines.join(' ') as TextStyle['textDecorationLine'] }),
   };
@@ -151,7 +170,12 @@ function Block({ block, base, top, ...shared }: Shared & { block: HtmlBlock; bas
   switch (block.kind) {
     case 'text': {
       const heading = block.tag in HEADINGS ? HEADINGS[block.tag as keyof typeof HEADINGS] : undefined;
-      const own: Base = heading ? { ...base, ...heading, bold: true } : base;
+      const { background } = block;
+      const own: Base = {
+        ...base,
+        ...(heading && { ...heading, bold: true }),
+        ...(background && { background }),
+      };
       const content = (
         <Text
           selectable={shared.selectable}
@@ -159,7 +183,7 @@ function Block({ block, base, top, ...shared }: Shared & { block: HtmlBlock; bas
           style={[
             measureOf(own),
             block.align && { textAlign: block.align },
-            block.background && { backgroundColor: block.background },
+            background && { backgroundColor: paintOf({ background }, PAPER).background },
             block.tag !== 'pre' && spacing,
           ]}
         >

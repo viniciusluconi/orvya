@@ -102,7 +102,7 @@ export function ListView({
               <Text variant="strong" tone={home ? 'danger' : 'default'}>
                 {section.title}
               </Text>
-              <Chevron open={pastOpen} color={home ? colors.danger : colors.action} />
+              <Chevron open={pastOpen} color={home ? colors.alert : colors.action} />
             </Pressable>
             {guided && <StartRunButton scope="overdue" />}
           </View>

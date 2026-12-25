@@ -77,7 +77,7 @@ export function NativeMenu({
                         </View>
                       )}
                       {action.icon && (
-                        <Icon name={action.icon} color={action.destructive ? colors.danger : colors.action} />
+                        <Icon name={action.icon} color={action.destructive ? colors.alert : colors.action} />
                       )}
                       <View style={styles.text}>
                         <Text variant="input" tone={action.destructive ? 'danger' : 'default'}>
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     overflow: 'scroll',
     paddingVertical: space.sm,
     borderRadius: 26,
-    backgroundColor: colors.background,
+    backgroundColor: colors.raised,
     borderWidth: hairline,
     borderColor: colors.glassEdge,
     ...floatingShadow,

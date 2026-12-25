@@ -179,7 +179,7 @@ function PickerRow({
           {detail}
         </Text>
       </View>
-      <View style={styles.check}>{checked && <Icon name="check" color={colors.primary} />}</View>
+      <View style={styles.check}>{checked && <Icon name="check" color={colors.link} />}</View>
       {!last && <RowLine inset={space.lg + DOCUMENT_ICON + space.md} />}
     </Pressable>
   );

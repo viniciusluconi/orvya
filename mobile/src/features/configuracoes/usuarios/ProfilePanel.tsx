@@ -35,7 +35,7 @@ function Rules({ title, items, allowed }: { title: string; items: string[]; allo
           <Icon
             name={allowed ? 'check' : 'times'}
             size="small"
-            color={allowed ? colors.primary : colors.danger}
+            color={allowed ? colors.link : colors.alert}
             style={styles.mark}
           />
           <Text style={styles.text}>{item}</Text>

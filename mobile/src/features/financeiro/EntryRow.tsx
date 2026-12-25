@@ -52,7 +52,7 @@ export function EntryRow({
       ? {
           icon: 'undo',
           label: 'Desfazer',
-          color: colors.muted,
+          color: colors.gray,
           onPress: () => void actions.unsettle(entry),
         }
       : undefined;

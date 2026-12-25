@@ -2,7 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError, errorMessage, isOffline } from '@/lib/errors';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, type Color } from '@/theme';
 import { Button, type ButtonVariant } from './Button';
 import { Icon, type IconName } from './Icon';
 import { Illustration, type IllustrationName } from './Illustration';
@@ -11,11 +11,11 @@ import { Text } from './Text';
 
 type BannerTone = 'info' | 'success' | 'warning' | 'danger' | 'gray';
 
-const BANNER: Record<BannerTone, { background: string; icon: IconName; color: string }> = {
-  info: { background: colors.primary100, icon: 'info-circle', color: colors.primary },
-  success: { background: colors.successSoft, icon: 'check-circle', color: colors.success },
-  warning: { background: colors.warningSoft, icon: 'exclamation-triangle', color: colors.warning },
-  danger: { background: colors.dangerSoft, icon: 'exclamation-circle', color: colors.danger },
+const BANNER: Record<BannerTone, { background: Color; icon: IconName; color: Color }> = {
+  info: { background: colors.primary100, icon: 'info-circle', color: colors.link },
+  success: { background: colors.successSoft, icon: 'check-circle', color: colors.done },
+  warning: { background: colors.warningSoft, icon: 'exclamation-triangle', color: colors.attention },
+  danger: { background: colors.dangerSoft, icon: 'exclamation-circle', color: colors.alert },
   gray: { background: colors.neutral, icon: 'info-circle', color: colors.muted },
 };
 

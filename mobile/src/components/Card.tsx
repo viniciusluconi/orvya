@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, size, space } from '@/theme';
+import { colors, size, space, type Color } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Block, Divider } from './Surface';
 import { Text } from './Text';
@@ -47,7 +47,7 @@ export function Card({
   );
 }
 
-export function ProgressBar({ value, color = colors.primary }: { value: number; color?: string }) {
+export function ProgressBar({ value, color = colors.link }: { value: number; color?: Color }) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <View

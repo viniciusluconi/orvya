@@ -126,7 +126,7 @@ export function CommentComposer({
               loading={sending}
               onPress={() => void send()}
             >
-              <Icon name="arrow-up" size="button" color={ready ? colors.inverse : colors.subtle} />
+              <Icon name="arrow-up" size="button" color={ready ? colors.onStrong : colors.subtle} />
             </RoundAction>
           }
         />

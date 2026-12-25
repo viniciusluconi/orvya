@@ -91,7 +91,7 @@ export function ApprovalCard({
         <Icon
           name={iconOf(tool)}
           size="small"
-          color={danger ? colors.danger : colors.muted}
+          color={danger ? colors.alert : colors.muted}
           style={styles.headIcon}
         />
         <Text accessibilityRole="header" style={styles.fill}>
@@ -109,7 +109,7 @@ export function ApprovalCard({
           <Icon
             name="exclamation-triangle"
             size="small"
-            color={danger ? colors.danger : colors.muted}
+            color={danger ? colors.alert : colors.muted}
             style={styles.noteIcon}
           />
           <Text variant="small" tone={danger ? 'danger' : 'muted'} style={styles.fill}>
@@ -165,7 +165,7 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
     const href = safeHref(result?.href);
     return (
       <View style={styles.done}>
-        <Icon name="check-circle" size="small" color={colors.success} style={styles.headIcon} />
+        <Icon name="check-circle" size="small" color={colors.done} style={styles.headIcon} />
         <Text variant="medium" tone="success">
           Feito
         </Text>
@@ -186,7 +186,7 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
   if (state === 'failed')
     return (
       <View style={styles.note}>
-        <Icon name="exclamation-circle" size="small" color={colors.danger} style={styles.noteIcon} />
+        <Icon name="exclamation-circle" size="small" color={colors.alert} style={styles.noteIcon} />
         <Text variant="small" tone="danger" style={styles.fill}>
           {!error || isTechnical(error)
             ? 'Não deu certo. Peça de novo ao Assistente.'

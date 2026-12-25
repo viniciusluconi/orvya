@@ -241,7 +241,7 @@ function CopyRow({ label, value, done }: { label: string; value: string; done: s
             {value}
           </Text>
         </View>
-        <Icon name={copied ? 'copy-check' : 'copy'} color={copied ? colors.success : colors.action} />
+        <Icon name={copied ? 'copy-check' : 'copy'} color={copied ? colors.done : colors.action} />
       </Pressable>
     </>
   );

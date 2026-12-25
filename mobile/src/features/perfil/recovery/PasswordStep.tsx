@@ -150,7 +150,7 @@ function PasswordTips({ value }: { value: string }) {
               accessibilityLabel={`${label} (${done ? 'atendido' : 'pendente'})`}
               style={[styles.tip, done && styles.tipDone]}
             >
-              <Icon name="check" size="small" color={done ? colors.success : colors.subtle} />
+              <Icon name="check" size="small" color={done ? colors.done : colors.subtle} />
               <Text variant="small" tone={done ? 'success' : 'default'}>
                 {label}
               </Text>

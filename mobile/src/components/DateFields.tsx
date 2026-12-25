@@ -22,7 +22,7 @@ import {
 } from '@/lib/calendar';
 import { addDaysIso, date as formatDate, splitDateTime, todayIso } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { colors, size as sizes, space, typography } from '@/theme';
+import { size as sizes, space, typography } from '@/theme';
 import { Button, ButtonRow, IconButton } from './Button';
 import { MonthCalendar, MonthPicker, useToday } from './Calendar';
 import { Field, FieldFrame, type FieldProps } from './Field';
@@ -298,8 +298,6 @@ export function TimeField({
             locale="pt-BR"
             timeZoneName={WHEEL_ZONE}
             minuteInterval={interval}
-            themeVariant="light"
-            textColor={colors.text}
             value={toWheel(draft)}
             onValueChange={(_event, next) => setDraft(fromWheel(next))}
           />

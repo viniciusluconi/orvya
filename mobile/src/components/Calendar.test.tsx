@@ -51,7 +51,7 @@ describe('MonthCalendar', () => {
     await setup({ value: '2026-12-22' });
     const today = button(/hoje$/);
     expect(today).toBeSelected();
-    expect(today.children[0]).toHaveStyle({ backgroundColor: colors.navy });
+    expect(today.children[0]).toHaveStyle({ backgroundColor: colors.strong });
   });
 
   it('escolhe um dia e acompanha o mês quando o dia é de outro', async () => {
