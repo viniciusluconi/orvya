@@ -686,7 +686,7 @@ final class AlertMail
      * HTML do tribunal ou de uma importação em texto, com as quebras de linha da tela. Publicações em texto puro ficam
      * como vieram, como na tela de Publicações.
      */
-    private static function plain(string $value, bool $html): string
+    public static function plain(string $value, bool $html): string
     {
         if ($html || preg_match('~</?(?:p|div|span|br|table|td|tr|ul|ol|li|h[1-6]|script|style)\b~i', $value)) {
             $value = (string) preg_replace('~<(script|style|template)\b[^>]*>[\s\S]*?</\1\s*>~i', '', $value);

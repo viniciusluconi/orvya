@@ -49,6 +49,8 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: 'net.orvya.ios',
     buildNumber: BUILD,
+    // Sempre claro, mesmo com o aparelho no escuro, a pedido do dono. O Android acompanha o tema do aparelho.
+    userInterfaceStyle: 'light',
     // O app publicado aceita iPad, e a App Store recusa uma atualização que deixe de aceitar.
     supportsTablet: true,
     icon: {

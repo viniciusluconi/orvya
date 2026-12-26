@@ -155,6 +155,33 @@ class AuditLabelsTest extends TestCase
         $this->assertSame([], array_values(array_diff(array_merge(...array_values(self::built())), array_keys(AuditLabels::LABELS))), 'Ação da auditoria sem nome: inclua em AuditLabels::LABELS.');
     }
 
+    /** Áreas do menu de Atividades (frontend): cada uma traz ação que o sistema grava, e nenhuma ação cai em duas. */
+    public function test_area_de_atividades_tem_acao_propria(): void
+    {
+        $file = dirname(__DIR__, 3).'/frontend/apps/web/src/modules/superadmin/pages/activity/areas.ts';
+        if (! is_file($file)) {
+            $this->markTestSkipped('Sem o frontend nesta cópia do repositório.');
+        }
+        $code = (string) file_get_contents($file);
+        preg_match_all("/\\{ value: '([^']+)', label: '[^']+'(?:, except: '([^']+)')? \\}/", $code, $areas, PREG_SET_ORDER);
+        $this->assertNotEmpty($areas);
+        $this->assertCount(substr_count($code, 'value: \''), $areas, 'Área escrita em outro formato: o teste não a leu.');
+        // Só o que o código grava: AuditLabels também dá nome a registro antigo de recurso que saiu do sistema.
+        $actions = array_unique([...array_keys(self::scan()['written']), ...array_merge(...array_values(self::built()))]);
+        $owner = [];
+        foreach ($areas as $area) {
+            $except = $area[2] ?? null;
+            $own = array_filter($actions, static fn (string $a): bool => str_starts_with($a, $area[1]) && ($except === null || ! str_starts_with($a, $except)));
+            $this->assertNotEmpty($own, "A área {$area[1]} não traz nenhuma ação gravada pelo sistema.");
+            foreach ($own as $action) {
+                $this->assertArrayNotHasKey($action, $owner, "$action aparece em duas áreas.");
+                $owner[$action] = $area[1];
+            }
+        }
+        $this->assertSame('billing.invoice.', $owner['billing.invoice.paid'] ?? null);
+        $this->assertSame('billing.', $owner['billing.dunning.pause'] ?? null);
+    }
+
     public function test_nome_e_texto_para_a_pessoa(): void
     {
         foreach (AuditLabels::LABELS as $action => $label) {

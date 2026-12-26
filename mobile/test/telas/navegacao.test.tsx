@@ -5,6 +5,7 @@ import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as AppRoot from '@/app/_layout';
 import OpeningScreen from '@/app/index';
+import WelcomeScreen from '@/app/boas-vindas';
 import SignInScreen from '@/app/entrar';
 import * as AppStack from '@/app/(app)/_layout';
 import * as AppTabs from '@/app/(app)/(abas)/_layout';
@@ -109,6 +110,7 @@ async function openTabs(received: number, me = ME, answers: Record<string, unkno
     {
       _layout: AppRoot as never,
       index: OpeningScreen,
+      'boas-vindas': WelcomeScreen,
       entrar: SignInScreen,
       'acesso-restrito': Blank,
       'recuperar-senha': Blank,

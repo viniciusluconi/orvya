@@ -46,6 +46,20 @@ final class AssistantView
         return strlen((string) json_encode($view, JSON_UNESCAPED_UNICODE)) <= self::MAX_BYTES;
     }
 
+    /**
+     * Um instante com a hora de Brasília. Quem sabe que o campo é um instante chama aqui: pelo texto, 21h de Brasília, que é
+     * meia-noite UTC, passaria por um dia sem hora.
+     */
+    public static function moment(?string $instant): ?string
+    {
+        return $instant === null ? null : self::date(Carbon::parse($instant)->timezone(self::ZONE), 'd/m/Y H:i');
+    }
+
+    private static function date(Carbon $date, string $format): string
+    {
+        return $date->format($format).' ('.self::WEEKDAYS[$date->dayOfWeek].')';
+    }
+
     private static function reduce(mixed $value, int $listSize): mixed
     {
         if (is_string($value)) {
@@ -78,9 +92,7 @@ final class AssistantView
             // Meia-noite UTC é como o app guarda um dia sem hora.
             $dayOnly = ! isset($m[4]) || preg_match('/^T00:00:00(\.0+)?(Z|\+00:00)$/', $m[4]);
 
-            $date = $dayOnly ? Carbon::parse("$m[1]-$m[2]-$m[3]") : Carbon::parse($value)->timezone(self::ZONE);
-
-            return $date->format($dayOnly ? 'd/m/Y' : 'd/m/Y H:i').' ('.self::WEEKDAYS[$date->dayOfWeek].')';
+            return $dayOnly ? self::date(Carbon::parse("$m[1]-$m[2]-$m[3]"), 'd/m/Y') : self::moment($value);
         }
         $plain = str_contains($value, '</') ? trim(html_entity_decode(strip_tags(str_replace('</p>', "\n", $value)))) : $value;
 

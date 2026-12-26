@@ -30,7 +30,7 @@ class RoutesCommand extends Command
     {
         $routes = [];
         foreach ($router->getRoutes() as $route) {
-            if (! str_starts_with($route->uri(), 'api/v1')) {
+            if (! str_starts_with($route->uri(), 'api/')) {
                 continue;
             }
             $meta = RouteMeta::of($route);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Abre o app no simulador com o servidor de mentira, percorre os roteiros nos temas claro e escuro e guarda as capturas.
+# Abre o app no simulador com o servidor de mentira, percorre os roteiros com o aparelho no claro e no escuro e guarda as capturas.
 #
 # Uso: simulador/rodar.sh <Orvya.app> [aparelho] [pasta das capturas]
 # O aparelho é um iPhone ou um iPad, que tem os próprios roteiros. O nome pode ser só o começo ("iPad Pro 11-inch"): o resto
@@ -78,7 +78,7 @@ flows() {
   step "O simulador perdeu o toque: de novo ${again[*]##*/}"
   run "$1-de-novo" "${again[@]}"
 }
-# Com o app aberto: as cores têm de trocar na hora, sem ele ser reaberto.
+# Com o aparelho no escuro, o app do iPhone e do iPad continua claro: as capturas daqui em diante têm de sair claras.
 darken() {
   step 'Passando para o tema escuro'
   xcrun simctl ui "$id" appearance dark

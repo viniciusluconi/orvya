@@ -108,7 +108,7 @@ return [
     // acesso, em hexadecimal. Em branco, o servidor não existe (404).
     'support_mcp_token_hash' => env('SUPPORT_MCP_TOKEN_HASH') ?: null,
 
-    // Ferramentas do assistente do atende.orvya.net (POST /api/v1/atende/ferramentas/{nome}), chamadas pelo Libredesk: SHA-256
+    // Ferramentas do assistente do atende.orvya.net (POST /api/atende/ferramentas/{nome}), chamadas pelo Libredesk: SHA-256
     // do token de acesso, em hexadecimal. Em branco, as rotas não existem (404).
     'atende_tools_token_hash' => env('ATENDE_TOOLS_TOKEN_HASH') ?: null,
 

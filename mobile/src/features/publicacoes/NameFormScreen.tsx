@@ -4,7 +4,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Field, MaskField, RadioGroup, TextField } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
-import { DrawnGlass, GlassPressable } from '@/components/Glass';
+import { GlassPressable } from '@/components/Glass';
 import { SelectField } from '@/components/Select';
 import { Segmented } from '@/components/Tabs';
 import { Text } from '@/components/Text';
@@ -257,7 +257,7 @@ function NameForm({ title, initial }: { title: string; initial?: PublicationSear
   );
 }
 
-/** Estados em botões, um ou vários: mais rápido que uma lista de 27 linhas. São muitos, e o vidro deles é só desenhado. */
+/** Estados em botões, um ou vários: mais rápido que uma lista de 27 linhas. */
 function StatesField({
   single,
   value,
@@ -272,31 +272,29 @@ function StatesField({
   return (
     <Field label={single ? 'Estado' : 'Estados'} required error={error}>
       <View style={styles.states} accessibilityRole={single ? 'radiogroup' : undefined}>
-        <DrawnGlass>
-          {UFS.map((uf) => {
-            const checked = value.includes(uf);
-            return (
-              <GlassPressable
-                key={uf}
-                tone={checked ? 'primary' : 'plain'}
-                height={size.control}
-                accessibilityRole={single ? 'radio' : 'checkbox'}
-                accessibilityLabel={uf}
-                accessibilityState={{ checked }}
-                onPress={() => {
-                  haptics.selection();
-                  if (single) onChange([uf]);
-                  else onChange(checked ? value.filter((other) => other !== uf) : [...value, uf]);
-                }}
-                style={styles.state}
-              >
-                <Text variant="medium" style={{ color: checked ? colors.inverse : colors.action }}>
-                  {uf}
-                </Text>
-              </GlassPressable>
-            );
-          })}
-        </DrawnGlass>
+        {UFS.map((uf) => {
+          const checked = value.includes(uf);
+          return (
+            <GlassPressable
+              key={uf}
+              tone={checked ? 'primary' : 'plain'}
+              height={size.control}
+              accessibilityRole={single ? 'radio' : 'checkbox'}
+              accessibilityLabel={uf}
+              accessibilityState={{ checked }}
+              onPress={() => {
+                haptics.selection();
+                if (single) onChange([uf]);
+                else onChange(checked ? value.filter((other) => other !== uf) : [...value, uf]);
+              }}
+              style={styles.state}
+            >
+              <Text variant="medium" style={{ color: checked ? colors.inverse : colors.action }}>
+                {uf}
+              </Text>
+            </GlassPressable>
+          );
+        })}
       </View>
     </Field>
   );

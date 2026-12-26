@@ -87,22 +87,26 @@ const HOME = {
 function RootNavigator() {
   const state = useAuthState();
   const view = viewOf(state);
+  // Quem teve a sessão encerrada vai direto à entrada, com o aviso; quem chega ou sai vê a apresentação.
+  const arriving = state.status === 'signedOut' && !state.expired;
+  const home = arriving ? 'boas-vindas' : HOME[view];
   const loading = state.status === 'loading';
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync();
   }, [loading]);
   return (
     <Stack screenOptions={{ ...stackHeaderOptions, headerShown: false, animation: 'fade' }}>
-      <Stack.Protected guard={view === 'opening'} redirectTo={HOME[view]}>
+      <Stack.Protected guard={view === 'opening'} redirectTo={home}>
         <Stack.Screen name="index" />
       </Stack.Protected>
-      <Stack.Protected guard={view === 'app'} redirectTo={HOME[view]}>
+      <Stack.Protected guard={view === 'app'} redirectTo={home}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
-      <Stack.Protected guard={view === 'signedOut'} redirectTo={HOME[view]}>
-        <Stack.Screen name="entrar" />
+      <Stack.Protected guard={view === 'signedOut'} redirectTo={home}>
+        <Stack.Screen name="boas-vindas" />
+        <Stack.Screen name="entrar" options={{ animation: 'default' }} />
       </Stack.Protected>
-      <Stack.Protected guard={view === 'restricted'} redirectTo={HOME[view]}>
+      <Stack.Protected guard={view === 'restricted'} redirectTo={home}>
         <Stack.Screen name="acesso-restrito" />
       </Stack.Protected>
       {/* Também para quem já entrou: definir a primeira senha e excluir a conta sem lembrar a senha passam por aqui. */}

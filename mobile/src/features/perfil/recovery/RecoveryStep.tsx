@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { LineArt, type LineArtName } from '@/components/LineArt';
 import { ScrollScreen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { colors, space } from '@/theme';
 
-const STEPS = [1, 2, 3];
+/** O desenho de cada etapa. */
+const STEPS: LineArtName[] = ['email', 'code', 'password'];
 
-/** Moldura das três telas: o andamento, o título e a explicação, na coluna estreita do web. */
+/** Moldura das três telas, no arranjo da apresentação: o andamento, o desenho, o título e a explicação, centralizados. */
 export function RecoveryStep({
   step,
   title,
@@ -23,16 +25,19 @@ export function RecoveryStep({
       <View accessible accessibilityLabel={`Etapa ${step} de ${STEPS.length}`} style={styles.progress}>
         <Text variant="small" tone="muted">{`Etapa ${step} de ${STEPS.length}`}</Text>
         <View style={styles.segments}>
-          {STEPS.map((item) => (
-            <View key={item} style={[styles.segment, item <= step && styles.reached]} />
+          {STEPS.map((item, index) => (
+            <View key={item} style={[styles.segment, index < step && styles.reached]} />
           ))}
         </View>
       </View>
       <View style={styles.heading}>
-        <Text variant="title" accessibilityRole="header">
+        <LineArt name={STEPS[step - 1]} size={ART} />
+        <Text variant="title" align="center" accessibilityRole="header">
           {title}
         </Text>
-        <Text tone="muted">{description}</Text>
+        <Text tone="muted" align="center">
+          {description}
+        </Text>
       </View>
       {children}
     </ScrollScreen>
@@ -44,11 +49,14 @@ export function Highlight({ children }: { children: string }) {
   return <Text variant="strong">{children}</Text>;
 }
 
+/** Pequeno, para o campo e o botão caberem acima do teclado. */
+const ART = 96;
+
 const styles = StyleSheet.create({
   content: { maxWidth: 440, padding: space.xl },
   progress: { gap: space.sm },
   segments: { flexDirection: 'row', gap: space.xs + 2 },
   segment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.neutral },
   reached: { backgroundColor: colors.link },
-  heading: { gap: space.sm },
+  heading: { alignItems: 'center', gap: space.sm },
 });
