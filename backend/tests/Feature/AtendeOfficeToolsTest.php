@@ -159,6 +159,12 @@ class AtendeOfficeToolsTest extends AtendeTestCase
         $row->refresh();
         $this->assertSame(['2030-04-11 12:00', '2030-04-11 13:00'], [$row->startAt->utc()->format('Y-m-d H:i'), $row->endAt->utc()->format('Y-m-d H:i')]);
         $this->assertSame('Reunião', $this->ok('orvya_agenda', ['ate' => '2030-12-31'], $talk)['compromissos'][0]['titulo']);
+        // 21h de Brasília é meia-noite UTC: a prévia e a agenda mostram o dia e a hora certos.
+        $late = ['acao' => 'corrigir', 'compromisso_id' => $event, 'inicio' => '2030-04-12 21:00'];
+        $this->assertSame(['de' => '11/04/2030 09:00 (quinta)', 'para' => '12/04/2030 21:00 (sexta)'], $this->ok('orvya_gerenciar_compromisso', $late, $talk)['previa']['mudancas']['inicio']);
+        $this->assertSame('12/04/2030 21:00 (sexta)', $this->ok('orvya_gerenciar_compromisso', ['acao' => 'criar', 'titulo' => 'Reunião', 'inicio' => '2030-04-12 21:00'], $talk)['previa']['inicio']);
+        $this->confirmed('orvya_gerenciar_compromisso', $late, $talk);
+        $this->assertSame('12/04/2030 21:00 (sexta)', $this->ok('orvya_agenda', ['ate' => '2030-12-31'], $talk)['compromissos'][0]['inicio']);
         $this->confirmed('orvya_gerenciar_compromisso', ['acao' => 'cancelar', 'compromisso_id' => $event], $talk);
         $this->assertSame('CANCELED', $row->refresh()->status);
         $this->assertStringContainsString('processo', $this->refused('orvya_gerenciar_compromisso', ['acao' => 'criar', 'tipo' => 'audiencia', 'titulo' => 'Audiência', 'inicio' => '2030-04-10 14:30'], $talk));
@@ -179,6 +185,11 @@ class AtendeOfficeToolsTest extends AtendeTestCase
         $this->assertSame([1200.0, 'OUT', $account], [(float) (string) $entry->value, $entry->direction, $entry->accountId]);
         $this->assertSame($id, $this->ok('orvya_financeiro', ['de' => '2030-02-01', 'ate' => '2030-02-28'], $talk)['lancamentos'][0]['id']);
         $this->confirmed('orvya_gerenciar_lancamento', ['acao' => 'corrigir', 'lancamento_id' => $id, 'valor' => '1300'], $talk);
+        // Outro contato com o mesmo nome é outro contato.
+        $namesake = Contact::admin()->create(['tenantId' => $owner['tenant']->id, 'kind' => 'PERSON', 'name' => $contact->name, 'createdById' => $owner['user']->id]);
+        $this->confirmed('orvya_gerenciar_lancamento', ['acao' => 'corrigir', 'lancamento_id' => $id, 'contato_id' => $namesake->id], $talk);
+        $this->assertSame($namesake->id, $entry->refresh()->counterpartId);
+        $this->assertStringContainsString('diferente do atual', $this->refused('orvya_gerenciar_lancamento', ['acao' => 'corrigir', 'lancamento_id' => $id, 'contato_id' => $namesake->id], $talk));
         $this->confirmed('orvya_gerenciar_lancamento', ['acao' => 'dar_baixa', 'lancamento_id' => $id, 'data_do_pagamento' => '2026-01-05'], $talk);
         $this->assertSame([1300.0, true], [(float) (string) $entry->refresh()->value, $entry->settled]);
         $this->confirmed('orvya_gerenciar_lancamento', ['acao' => 'excluir', 'lancamento_id' => $id], $talk);

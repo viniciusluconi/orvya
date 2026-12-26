@@ -58,7 +58,7 @@ class AtendeAgenda
 
         return [
             'id' => $a['id'], 'tipo' => Enums::ACTIVITY_TYPE_LABEL[$a['type']] ?? $a['type'], 'titulo' => $a['title'],
-            'data' => $a['dueDate'] ?? null, 'inicio' => $a['startAt'] ?? null, 'termino' => $a['endAt'] ?? null, 'dia_inteiro' => ($a['allDay'] ?? false) ?: null,
+            'data' => $a['dueDate'] ?? null, 'inicio' => AssistantView::moment($a['startAt'] ?? null), 'termino' => AssistantView::moment($a['endAt'] ?? null), 'dia_inteiro' => ($a['allDay'] ?? false) ?: null,
             'situacao' => Enums::ACTIVITY_STATUS_LABEL[$a['status']] ?? $a['status'], 'atrasado' => ($a['overdue'] ?? false) ?: null, 'local' => $a['location'] ?? null, 'link_da_reuniao' => $a['meetingUrl'] ?? null,
             'processo' => $matter ? AtendeMatters::label($matter) : null,
         ];
@@ -112,7 +112,7 @@ class AtendeAgenda
             }
             $end ??= Dates::iso(Carbon::parse($start)->addHour());
 
-            return $this->createStep($call, ['type' => $hearing ? 'HEARING' : 'EVENT', 'startAt' => $start, 'endAt' => $end] + $fields, ['inicio' => $start, 'termino' => $end, 'local' => $fields['location'] ?? null, 'link_da_reuniao' => $fields['meetingUrl'] ?? null]);
+            return $this->createStep($call, ['type' => $hearing ? 'HEARING' : 'EVENT', 'startAt' => $start, 'endAt' => $end] + $fields, ['inicio' => AssistantView::moment($start), 'termino' => AssistantView::moment($end), 'local' => $fields['location'] ?? null, 'link_da_reuniao' => $fields['meetingUrl'] ?? null]);
         }
         $a = $this->visible($call, 'compromisso_id', 'orvya_agenda', ['EVENT', 'HEARING']);
         if ($action === 'cancelar') {
@@ -163,7 +163,8 @@ class AtendeAgenda
             if ($value === $current) {
                 unset($fields[$column]);
             } else {
-                $changes[$names[$column]] = ['de' => $current ?? 'em branco', 'para' => $value];
+                $show = in_array($column, ['startAt', 'endAt'], true) ? AssistantView::moment(...) : static fn (?string $text) => $text;
+                $changes[$names[$column]] = ['de' => $show($current) ?? 'em branco', 'para' => $show($value)];
             }
         }
         if ($call->has('responsavel')) {

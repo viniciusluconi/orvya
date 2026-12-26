@@ -42,7 +42,7 @@ class AtendeToolsTest extends AtendeTestCase
     {
         $class = new ReflectionClass(AtendeTools::class);
         $handlers = array_keys($class->getConstant('HANDLERS'));
-        $this->assertEqualsCanonicalizing(array_diff(AtendeTools::names(), [...AtendeTools::IDENTITY, AtendeTools::PUBLIC, AtendeTools::CONFIRM]), $handlers);
+        $this->assertEqualsCanonicalizing(array_values(array_diff(AtendeTools::names(), [...AtendeTools::IDENTITY, AtendeTools::PUBLIC, AtendeTools::CONFIRM])), $handlers);
         $this->assertEmpty(array_diff($class->getConstant('IMMEDIATE'), $handlers));
     }
 

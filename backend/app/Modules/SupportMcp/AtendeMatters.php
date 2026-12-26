@@ -92,7 +92,7 @@ class AtendeMatters
             'monitoramento' => $this->monitoring($call, $m),
             'ultimos_andamentos' => array_map(static fn (array $x) => ['data' => $x['occurredAt'], 'texto' => $x['contentHtml']], $overview['movements']['items']),
             'total_de_andamentos' => $overview['movements']['total'], 'total_de_publicacoes' => $overview['publications']['total'],
-            'proximas_atividades' => array_map(static fn (array $a) => ['tipo' => Enums::ACTIVITY_TYPE_LABEL[$a['type']] ?? $a['type'], 'titulo' => $a['title'], 'data' => $a['startAt'] ?? $a['dueDate'], 'responsavel' => $a['responsibleName']], $overview['nextActivities']['items']),
+            'proximas_atividades' => array_map(static fn (array $a) => ['tipo' => Enums::ACTIVITY_TYPE_LABEL[$a['type']] ?? $a['type'], 'titulo' => $a['title'], 'data' => AssistantView::moment($a['startAt'] ?? null) ?? $a['dueDate'], 'responsavel' => $a['responsibleName']], $overview['nextActivities']['items']),
         ];
     }
 

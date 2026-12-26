@@ -103,8 +103,9 @@ class AtendeFinance
         $before = self::record($e);
         $body = [];
         $changes = [];
-        $change = static function (string $field, string $column, mixed $value, string $shown) use (&$body, &$changes, $before) {
-            if ($shown !== $before[$field]) {
+        $change = static function (string $field, string $column, mixed $value, string $shown) use (&$body, &$changes, $before, $e) {
+            // Dois contatos podem ter o mesmo nome: o vínculo se compara pelo id.
+            if (str_ends_with($column, 'Id') ? $value !== $e[$column] : $shown !== $before[$field]) {
                 $body[$column] = $value;
                 $changes[$field] = ['de' => $before[$field] ?? 'em branco', 'para' => $shown];
             }
