@@ -4,6 +4,7 @@ namespace App\Modules\SupportMcp;
 
 use App\Core\Shared\Money;
 use App\Models\FinancialEntry;
+use App\Modules\Subscription\BillingUtil;
 use Illuminate\Support\Carbon;
 
 /** Lançamentos do financeiro do escritório, só para quem tem acesso ao financeiro (as rotas do app conferem). */
@@ -29,10 +30,10 @@ class AtendeFinance
         }
         $page = $call->get('financial/entries', [
             'q' => $call->text('busca'), 'from' => $from, 'to' => $to, 'limit' => self::PAGE,
-            'direction' => $call->has('tipo') ? self::DIRECTIONS[$call->choice('tipo', array_keys(self::DIRECTIONS))] : null,
-            'status' => $call->has('situacao') ? self::SITUATIONS[$call->choice('situacao', array_keys(self::SITUATIONS))] : null,
+            'direction' => $call->has('tipo') ? $call->pick('tipo', self::DIRECTIONS) : null,
+            'status' => $call->has('situacao') ? $call->pick('situacao', self::SITUATIONS) : null,
         ]);
-        [$items, $hidden] = AtendeSecrecy::filter($call->person, FinancialEntry::class, AtendeSecrecy::entries(), $page['items']);
+        [$items, $hidden] = AtendeSecrecy::filter($call->person, FinancialEntry::class, $page['items']);
         $t = $page['totals'];
 
         return [
@@ -65,7 +66,7 @@ class AtendeFinance
             return $this->createStep($call);
         }
         $e = $call->get('financial/entries/'.$call->id('lancamento_id', 'orvya_financeiro'));
-        AtendeSecrecy::assertOpen($call->person, FinancialEntry::class, AtendeSecrecy::entries(), $e['id']);
+        AtendeSecrecy::assertOpen($call->person, FinancialEntry::class, $e['id']);
         if ($e['isTransfer']) {
             throw new SupportToolDenied('Este lançamento é de uma transferência entre contas, que a pessoa altera no app, em Financeiro.');
         }
@@ -73,11 +74,7 @@ class AtendeFinance
         return match ($action) {
             'corrigir' => $this->correctStep($call, $e),
             'dar_baixa' => $this->settle($call, $e),
-            default => new AtendeStep(['acao' => 'excluir o lançamento', 'lancamento' => self::record($e), 'efeito' => 'Ele sai do financeiro e dos totais. Se faz parte de uma repetição, só este é excluído.'], static function () use ($call, $e): array {
-                $call->send('DELETE', "financial/entries/{$e['id']}");
-
-                return ['feito' => true];
-            }, $e['updatedAt'] ?? null),
+            default => AtendeStep::send($call, ['acao' => 'excluir o lançamento', 'lancamento' => self::record($e), 'efeito' => 'Ele sai do financeiro e dos totais. Se faz parte de uma repetição, só este é excluído.'], 'DELETE', "financial/entries/{$e['id']}", state: $e['updatedAt'] ?? null),
         };
     }
 
@@ -87,10 +84,10 @@ class AtendeFinance
         $category = $this->category($call, $call->required('categoria', 'Pergunte a categoria do lançamento.'));
         $account = $this->account($call);
         $matter = $call->has('processo_id') ? AtendeMatters::visible($call) : null;
-        $settled = $call->choice('pago', ['sim', 'nao'], 'nao') === 'sim';
+        $settled = $call->yes('pago', 'nao');
         $due = $call->date('vencimento') ?? throw new SupportToolDenied('Informe o vencimento.');
         $body = [
-            'direction' => self::DIRECTIONS[$call->choice('tipo', array_keys(self::DIRECTIONS))], 'kind' => 'STANDALONE', 'description' => $call->required('descricao', 'Informe a descrição.'), 'value' => $this->value($call), 'dueDate' => $due,
+            'direction' => $call->pick('tipo', self::DIRECTIONS), 'kind' => 'STANDALONE', 'description' => $call->required('descricao', 'Informe a descrição.'), 'value' => $this->value($call), 'dueDate' => $due,
             'settled' => $settled, 'settledAt' => $settled ? ($call->date('data_do_pagamento') ?? $due) : null, 'counterpartId' => $contact['id'], 'categoryId' => $category['id'], 'accountId' => $account['id'], 'matterId' => $matter['id'] ?? null,
         ];
 
@@ -138,11 +135,7 @@ class AtendeFinance
             throw new SupportToolDenied('Informe ao menos um dado diferente do atual: descricao, valor, vencimento, contato_id, categoria ou conta.');
         }
 
-        return new AtendeStep(['acao' => 'corrigir o lançamento', 'lancamento' => $before, 'mudancas' => $changes], static function () use ($call, $e, $body): array {
-            $call->send('PUT', "financial/entries/{$e['id']}", $body);
-
-            return ['feito' => true];
-        }, $e['updatedAt'] ?? null);
+        return AtendeStep::send($call, ['acao' => 'corrigir o lançamento', 'lancamento' => $before, 'mudancas' => $changes], 'PUT', "financial/entries/{$e['id']}", $body, $e['updatedAt'] ?? null);
     }
 
     /** @param array<string, mixed> $e */
@@ -151,14 +144,10 @@ class AtendeFinance
         if ($e['settled']) {
             throw new SupportToolDenied('Este lançamento já está pago.');
         }
-        $date = $call->date('data_do_pagamento') ?? Carbon::now('America/Sao_Paulo')->format('Y-m-d');
+        $date = $call->date('data_do_pagamento') ?? BillingUtil::todaySP();
         $account = $call->has('conta') ? $this->account($call) : ['id' => null, 'name' => $e['account']['name'] ?? null];
 
-        return new AtendeStep(['acao' => 'dar baixa no lançamento', 'lancamento' => self::record($e), 'pago_em' => $date, 'conta' => $account['name'], 'efeito' => 'Só registra o pagamento no Orvya. Não movimenta dinheiro.'], static function () use ($call, $e, $date, $account): array {
-            $call->send('POST', "financial/entries/{$e['id']}/settle", ['date' => $date, 'accountId' => $account['id']]);
-
-            return ['feito' => true];
-        }, $e['updatedAt'] ?? null);
+        return AtendeStep::send($call, ['acao' => 'dar baixa no lançamento', 'lancamento' => self::record($e), 'pago_em' => $date, 'conta' => $account['name'], 'efeito' => 'Só registra o pagamento no Orvya. Não movimenta dinheiro.'], 'POST', "financial/entries/{$e['id']}/settle", ['date' => $date, 'accountId' => $account['id']], $e['updatedAt'] ?? null);
     }
 
     private function value(AtendeCall $call): string

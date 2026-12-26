@@ -3,8 +3,9 @@
 namespace App\Modules\SupportMcp;
 
 use App\Core\Shared\Enums;
-use App\Core\Shared\Validators;
 use App\Models\Activity;
+use App\Modules\Calculations\Dates;
+use App\Modules\Subscription\BillingUtil;
 use Illuminate\Support\Carbon;
 
 /** Prazos, eventos e audiências. A data do prazo vem sempre da pessoa: nada aqui calcula prazo. */
@@ -15,8 +16,6 @@ class AtendeAgenda
     public const KINDS = ['evento' => 'EVENT', 'audiencia' => 'HEARING', 'tarefa' => 'TASK'];
 
     private const PAGE = 15;
-
-    private const ZONE = 'America/Sao_Paulo';
 
     private const CHECK = 'A conferência final do prazo é do advogado, na publicação ou no processo.';
 
@@ -29,9 +28,9 @@ class AtendeAgenda
     /** @return array<string, mixed> */
     public function agenda(AtendeCall $call): array
     {
-        $types = $call->has('tipo') ? self::KINDS[$call->choice('tipo', array_keys(self::KINDS))] : 'EVENT,HEARING';
+        $types = $call->has('tipo') ? $call->pick('tipo', self::KINDS) : 'EVENT,HEARING';
 
-        return $this->list($call, ['types' => $types, 'from' => $call->date('de') ?? Carbon::now(self::ZONE)->format('Y-m-d'), 'to' => $call->date('ate')], 'compromissos');
+        return $this->list($call, ['types' => $types, 'from' => $call->date('de') ?? BillingUtil::todaySP(), 'to' => $call->date('ate')], 'compromissos');
     }
 
     /**
@@ -43,8 +42,8 @@ class AtendeAgenda
         if ($call->has('processo_id')) {
             $filters['matterId'] = AtendeMatters::visible($call)['id'];
         }
-        $page = $call->get('activities', $filters + ['status' => self::SITUATIONS[$call->choice('situacao', array_keys(self::SITUATIONS), 'em_aberto')], 'q' => $call->text('busca'), 'limit' => self::PAGE]);
-        [$items, $hidden] = AtendeSecrecy::filter($call->person, Activity::class, AtendeSecrecy::activities(), $page['items']);
+        $page = $call->get('activities', $filters + ['status' => $call->pick('situacao', self::SITUATIONS, 'em_aberto'), 'q' => $call->text('busca'), 'limit' => self::PAGE]);
+        [$items, $hidden] = AtendeSecrecy::filter($call->person, Activity::class, $page['items']);
 
         return [$name => array_map(self::record(...), $items), 'total' => $page['total'] - $hidden] + AtendeSecrecy::note($hidden);
     }
@@ -61,7 +60,7 @@ class AtendeAgenda
             'id' => $a['id'], 'tipo' => Enums::ACTIVITY_TYPE_LABEL[$a['type']] ?? $a['type'], 'titulo' => $a['title'],
             'data' => $a['dueDate'] ?? null, 'inicio' => $a['startAt'] ?? null, 'termino' => $a['endAt'] ?? null, 'dia_inteiro' => ($a['allDay'] ?? false) ?: null,
             'situacao' => Enums::ACTIVITY_STATUS_LABEL[$a['status']] ?? $a['status'], 'atrasado' => ($a['overdue'] ?? false) ?: null, 'local' => $a['location'] ?? null, 'link_da_reuniao' => $a['meetingUrl'] ?? null,
-            'processo' => $matter ? ['id' => $matter['id'], 'titulo' => $matter['title'], 'numero' => ! empty($matter['cnjNumber']) ? Validators::formatCnj($matter['cnjNumber']) : null] : null,
+            'processo' => $matter ? AtendeMatters::label($matter) : null,
         ];
     }
 
@@ -69,7 +68,7 @@ class AtendeAgenda
     private function visible(AtendeCall $call, string $key, string $from, array $types): array
     {
         $a = $call->get('activities/'.$call->id($key, $from));
-        AtendeSecrecy::assertOpen($call->person, Activity::class, AtendeSecrecy::activities(), $a['id']);
+        AtendeSecrecy::assertOpen($call->person, Activity::class, $a['id']);
         if (! in_array($a['type'], $types, true)) {
             throw new SupportToolDenied('Este registro é do tipo '.(Enums::ACTIVITY_TYPE_LABEL[$a['type']] ?? $a['type']).", que esta ferramenta não altera. Procure o id em $from.");
         }
@@ -111,7 +110,7 @@ class AtendeAgenda
             if ($hearing && ! $call->has('processo_id')) {
                 throw new SupportToolDenied('Toda audiência é de um processo. Descubra o processo_id em orvya_buscar_processos.');
             }
-            $end ??= Carbon::parse($start)->addHour()->format('Y-m-d\TH:i:s.v\Z');
+            $end ??= Dates::iso(Carbon::parse($start)->addHour());
 
             return $this->createStep($call, ['type' => $hearing ? 'HEARING' : 'EVENT', 'startAt' => $start, 'endAt' => $end] + $fields, ['inicio' => $start, 'termino' => $end, 'local' => $fields['location'] ?? null, 'link_da_reuniao' => $fields['meetingUrl'] ?? null]);
         }
@@ -123,7 +122,7 @@ class AtendeAgenda
             $fields['startAt'] = $start;
             // Só a hora de início mudou: o compromisso mantém a duração.
             if ($end === null && ! empty($a['startAt']) && ! empty($a['endAt'])) {
-                $end = Carbon::parse($start)->addSeconds((int) Carbon::parse($a['startAt'])->diffInSeconds(Carbon::parse($a['endAt'])))->format('Y-m-d\TH:i:s.v\Z');
+                $end = Dates::iso(Carbon::parse($start)->addSeconds((int) Carbon::parse($a['startAt'])->diffInSeconds(Carbon::parse($a['endAt']))));
             }
         }
 
@@ -192,11 +191,7 @@ class AtendeAgenda
             throw new SupportToolDenied('Este registro já está como '.mb_strtolower(Enums::ACTIVITY_STATUS_LABEL[$a['status']]).'.');
         }
 
-        return new AtendeStep(['acao' => $action, 'registro' => self::record($a), 'observacao' => $call->has('observacao') ? $call->text('observacao') : null, 'efeito' => $effect], static function () use ($call, $a, $path): array {
-            $call->send('POST', "activities/{$a['id']}/$path", $call->has('observacao') ? ['result' => $call->text('observacao')] : []);
-
-            return ['feito' => true];
-        });
+        return AtendeStep::send($call, ['acao' => $action, 'registro' => self::record($a), 'observacao' => $call->has('observacao') ? $call->text('observacao') : null, 'efeito' => $effect], 'POST', "activities/{$a['id']}/$path", $call->has('observacao') ? ['result' => $call->text('observacao')] : []);
     }
 
     /** @param array<string, mixed> $a */
@@ -206,11 +201,7 @@ class AtendeAgenda
             throw new SupportToolDenied('Este prazo já está em aberto.');
         }
 
-        return new AtendeStep(['acao' => 'reabrir o prazo', 'registro' => self::record($a), 'aviso' => self::CHECK], static function () use ($call, $a): array {
-            $call->send('POST', "activities/{$a['id']}/reopen");
-
-            return ['feito' => true];
-        });
+        return AtendeStep::send($call, ['acao' => 'reabrir o prazo', 'registro' => self::record($a), 'aviso' => self::CHECK], 'POST', "activities/{$a['id']}/reopen");
     }
 
     /**

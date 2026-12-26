@@ -93,13 +93,12 @@ class AtendeAccount
             throw new SupportToolDenied('O CPF ou CNPJ informado não é válido.');
         }
 
-        return new AtendeStep(
+        return AtendeStep::send(
+            $call,
             ['escritorio' => $office['name'], 'mudancas' => $changes, 'observacao' => 'O e-mail de login de cada pessoa não muda.'],
-            static function () use ($call, $body): array {
-                $call->send('PUT', 'office', $body);
-
-                return ['feito' => true];
-            },
+            'PUT',
+            'office',
+            $body,
             $body,
         );
     }
@@ -149,13 +148,7 @@ class AtendeAccount
             return $this->invite($call);
         }
         $id = $call->id('usuario_id', 'orvya_usuarios');
-        $member = null;
-        foreach ($call->get('office/members') as $row) {
-            $member = $row['id'] === $id ? $row : $member;
-        }
-        if ($member === null) {
-            throw new SupportToolDenied('Usuário não encontrado neste escritório. Veja os ids em orvya_usuarios.');
-        }
+        $member = AtendeLookup::byId($call->get('office/members'), $id, 'Usuário não encontrado neste escritório. Veja os ids em orvya_usuarios.');
         if ($action === 'enviar_link') {
             return $this->resendInvite($call, $member);
         }
@@ -167,13 +160,11 @@ class AtendeAccount
             'mudar_perfil' => $this->changeProfile($call, $member),
             'bloquear' => $this->block($call, $member),
             'desbloquear' => $this->unblock($call, $member),
-            default => new AtendeStep(
+            default => AtendeStep::send(
+                $call,
                 ['acao' => 'excluir o usuário do escritório', 'usuario' => $member['name'], 'email' => $member['email'], 'atividades_em_aberto' => $member['openActivities'] ?? 0, 'efeito' => 'Ele perde o acesso a este escritório na hora. Os processos e registros continuam no escritório. Se for só uma pausa, bloquear é melhor.'],
-                static function () use ($call, $member): array {
-                    $call->send('DELETE', "office/members/{$member['id']}");
-
-                    return ['feito' => true];
-                },
+                'DELETE',
+                "office/members/{$member['id']}",
             ),
         };
     }
@@ -183,13 +174,13 @@ class AtendeAccount
         $body = [
             'name' => $call->required('nome', 'Informe o nome de quem vai ser convidado.'),
             'email' => mb_strtolower($call->required('email', 'Informe o e-mail de quem vai ser convidado.')),
-            'profile' => self::PROFILES[$call->choice('perfil', array_keys(self::PROFILES))],
+            'profile' => $call->pick('perfil', self::PROFILES),
         ];
         if (! Validators::isValidEmail($body['email'])) {
             throw new SupportToolDenied('O e-mail do convite não é válido.');
         }
         foreach (self::FLAGS as $field => $column) {
-            $body[$column] = $call->choice($field, ['sim', 'nao'], 'nao') === 'sim';
+            $body[$column] = $call->yes($field, 'nao');
         }
         if ($body['profile'] === 'COLLABORATOR' && $body['isAdmin']) {
             throw new SupportToolDenied('O perfil Colaborador não pode ser administrador.');
@@ -227,11 +218,11 @@ class AtendeAccount
     {
         $body = [];
         if ($call->has('perfil')) {
-            $body['profile'] = self::PROFILES[$call->choice('perfil', array_keys(self::PROFILES))];
+            $body['profile'] = $call->pick('perfil', self::PROFILES);
         }
         foreach (self::FLAGS as $field => $column) {
             if ($call->has($field)) {
-                $body[$column] = $call->choice($field, ['sim', 'nao']) === 'sim';
+                $body[$column] = $call->yes($field);
             }
         }
         $body = array_filter($body, static fn ($value, $column) => $member[$column] !== $value, ARRAY_FILTER_USE_BOTH);
@@ -241,13 +232,12 @@ class AtendeAccount
         $after = MembersService::accessAfter($member, $body) + $member;
         $view = static fn (array $m) => array_intersect_key(self::userView($m), ['perfil' => 1] + self::FLAGS);
 
-        return new AtendeStep(
+        return AtendeStep::send(
+            $call,
             ['acao' => 'mudar o perfil', 'usuario' => $member['name'], 'email' => $member['email'], 'de' => $view($member), 'para' => $view($after)],
-            static function () use ($call, $member, $body): array {
-                $call->send('PATCH', "office/members/{$member['id']}", $body);
-
-                return ['feito' => true];
-            },
+            'PATCH',
+            "office/members/{$member['id']}",
+            $body,
         );
     }
 
@@ -258,14 +248,13 @@ class AtendeAccount
             throw new SupportToolDenied('Este usuário já está bloqueado.');
         }
 
-        return new AtendeStep(
+        return AtendeStep::send(
+            $call,
             ['acao' => 'bloquear o usuário', 'usuario' => $member['name'], 'email' => $member['email'], 'atividades_em_aberto' => $member['openActivities'] ?? 0,
                 'efeito' => 'Ele sai do Orvya e não entra mais neste escritório até ser desbloqueado. As atividades em aberto continuam com ele; para passá-las a outra pessoa, o administrador bloqueia pelo app.'],
-            static function () use ($call, $member): array {
-                $call->send('PATCH', "office/members/{$member['id']}", ['status' => 'INACTIVE']);
-
-                return ['feito' => true];
-            },
+            'PATCH',
+            "office/members/{$member['id']}",
+            ['status' => 'INACTIVE'],
             $member['status'],
         );
     }
@@ -280,13 +269,12 @@ class AtendeAccount
             throw new SupportToolDenied('O convite deste usuário foi cancelado antes do aceite. Use acao = enviar_link para mandar outro.');
         }
 
-        return new AtendeStep(
+        return AtendeStep::send(
+            $call,
             ['acao' => 'desbloquear o usuário', 'usuario' => $member['name'], 'email' => $member['email'], 'efeito' => 'Ele volta a entrar no escritório com o perfil que tinha e ocupa uma vaga do plano.'],
-            static function () use ($call, $member): array {
-                $call->send('PATCH', "office/members/{$member['id']}", ['status' => 'ACTIVE']);
-
-                return ['feito' => true];
-            },
+            'PATCH',
+            "office/members/{$member['id']}",
+            ['status' => 'ACTIVE'],
         );
     }
 }

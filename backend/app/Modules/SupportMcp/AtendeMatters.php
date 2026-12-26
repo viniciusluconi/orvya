@@ -42,35 +42,46 @@ class AtendeMatters
         $query = $call->required('busca', 'Informe o número do processo ou o nome de uma parte ou do cliente.');
         $digits = Validators::onlyDigits($query);
         $page = $call->send('POST', 'matters/search', ['status' => 'ALL', 'q' => strlen($digits) === 20 ? $digits : $query, 'limit' => self::PAGE]);
-        [$items, $hidden] = AtendeSecrecy::filter($call->person, Matter::class, AtendeSecrecy::openMatters(), $page['items']);
+        [$items, $hidden] = AtendeSecrecy::filter($call->person, Matter::class, $page['items']);
 
-        return ['processos' => array_map(static fn (array $m) => [
-            'id' => $m['id'], 'titulo' => $m['title'], 'numero' => $m['cnjNumber'] ? Validators::formatCnj($m['cnjNumber']) : null, 'clientes' => $m['clientNames'],
+        return ['processos' => array_map(static fn (array $m) => self::label($m) + [
+            'clientes' => $m['clientNames'],
             'tipo' => Enums::MATTER_TYPE_LABEL[$m['type']], 'situacao' => Enums::MATTER_STATUS_LABEL[$m['status']], 'juizo' => $m['forum'],
             'monitorado' => $m['isMonitored'], 'ultima_movimentacao' => $m['lastMovementAt'],
         ], $items)] + AtendeSecrecy::note($hidden) + (! empty($page['nextCursor']) ? ['orientacao' => 'Há mais resultados. Peça um dado mais específico, como o número do processo.'] : []);
     }
 
     /** O processo que a pessoa vê e que não está em segredo de justiça. @return array<string, mixed> */
-    public static function visible(AtendeCall $call, string $key = 'processo_id'): array
+    public static function visible(AtendeCall $call): array
     {
-        $matter = $call->get('matters/'.$call->id($key, 'orvya_buscar_processos'));
-        AtendeSecrecy::assertMatter($call->person, $matter['id']);
+        return self::open($call->get(self::path($call)));
+    }
 
-        return $matter;
+    private static function path(AtendeCall $call): string
+    {
+        return 'matters/'.$call->id('processo_id', 'orvya_buscar_processos');
+    }
+
+    /**
+     * @param  array<string, mixed>  $matter
+     * @return array<string, mixed>
+     */
+    private static function open(array $matter): array
+    {
+        return $matter['judicialSecrecy'] ? throw new SupportToolDenied(AtendeSecrecy::DENIED) : $matter;
     }
 
     /** @return array<string, mixed> */
     public static function label(array $matter): array
     {
-        return ['id' => $matter['id'], 'titulo' => $matter['title'], 'numero' => $matter['cnjNumber'] ? Validators::formatCnj($matter['cnjNumber']) : null];
+        return ['id' => $matter['id'], 'titulo' => $matter['title'], 'numero' => ! empty($matter['cnjNumber']) ? Validators::formatCnj($matter['cnjNumber']) : null];
     }
 
     /** @return array<string, mixed> */
     public function view(AtendeCall $call): array
     {
-        $m = self::visible($call);
-        $overview = $call->get("matters/{$m['id']}/overview");
+        $overview = $call->get(self::path($call).'/overview');
+        $m = self::open($overview['matter']);
 
         return self::label($m) + [
             'tipo' => Enums::MATTER_TYPE_LABEL[$m['type']], 'situacao' => Enums::MATTER_STATUS_LABEL[$m['status']], 'instancia' => $m['instanceLabel'],
@@ -115,11 +126,8 @@ class AtendeMatters
 
     public function create(AtendeCall $call): AtendeStep
     {
-        $cnj = Validators::onlyDigits($call->required('numero', 'Informe o número CNJ do processo.'));
-        if (! Validators::isValidCnj($cnj)) {
-            throw new SupportToolDenied('O número CNJ não confere. Peça para a pessoa copiar o número completo, com 20 dígitos.');
-        }
-        $monitor = $call->choice('monitorar', ['sim', 'nao'], 'sim') === 'sim';
+        $cnj = self::cnj($call->required('numero', 'Informe o número CNJ do processo.'));
+        $monitor = $call->yes('monitorar', 'sim');
         $existing = $call->send('POST', 'matters/search', ['status' => 'ALL', 'q' => $cnj, 'limit' => 5])['items'];
         foreach ($existing as $row) {
             if ($row['cnjNumber'] === $cnj) {
@@ -153,6 +161,16 @@ class AtendeMatters
                 return $out;
             },
         );
+    }
+
+    private static function cnj(string $text): string
+    {
+        $cnj = Validators::onlyDigits($text);
+        if (! Validators::isValidCnj($cnj)) {
+            throw new SupportToolDenied('O número CNJ não confere. Peça para a pessoa copiar o número completo, com 20 dígitos.');
+        }
+
+        return $cnj;
     }
 
     /**
@@ -198,10 +216,7 @@ class AtendeMatters
             }
         }
         if ($call->has('numero')) {
-            $cnj = Validators::onlyDigits($call->text('numero'));
-            if (! Validators::isValidCnj($cnj)) {
-                throw new SupportToolDenied('O número CNJ não confere. Peça para a pessoa copiar o número completo, com 20 dígitos.');
-            }
+            $cnj = self::cnj($call->text('numero'));
             if ($m['isMonitored'] && $cnj !== $m['cnjNumber']) {
                 throw new SupportToolDenied('O número só muda com o monitoramento desligado. Desligue com orvya_monitoramento_do_processo, corrija o número e ligue de novo.');
             }
@@ -220,11 +235,7 @@ class AtendeMatters
             throw new SupportToolDenied('Informe ao menos um dado diferente do atual: numero, classe, assunto, juizo, valor_da_causa, observacoes ou responsavel.');
         }
 
-        return new AtendeStep(['processo' => self::label($m), 'mudancas' => $changes], static function () use ($call, $m, $body): array {
-            $call->send('PUT', "matters/{$m['id']}", $body);
-
-            return ['feito' => true];
-        }, $m['version']);
+        return AtendeStep::send($call, ['processo' => self::label($m), 'mudancas' => $changes], 'PUT', "matters/{$m['id']}", $body, $m['version']);
     }
 
     public function toggleMonitoring(AtendeCall $call): AtendeStep
@@ -235,14 +246,12 @@ class AtendeMatters
             throw new SupportToolDenied($on ? 'O monitoramento deste processo já está ligado. Veja a última verificação em orvya_ver_processo.' : 'O monitoramento deste processo já está desligado.');
         }
 
-        return new AtendeStep(
+        return AtendeStep::send(
+            $call,
             ['acao' => $on ? 'ligar o monitoramento' : 'desligar o monitoramento', 'processo' => self::label($m),
                 'efeito' => $on ? 'O Orvya passa a consultar o processo no tribunal. Ocupa uma vaga de processo monitorado do plano.' : 'O Orvya para de buscar andamentos deste processo e libera a vaga. Os andamentos já trazidos continuam. As publicações do DJEN seguem pelos nomes e OABs acompanhados.'],
-            static function () use ($call, $m, $on): array {
-                $call->send($on ? 'POST' : 'DELETE', "matters/{$m['id']}/monitor");
-
-                return ['feito' => true];
-            },
+            $on ? 'POST' : 'DELETE',
+            "matters/{$m['id']}/monitor",
         );
     }
 

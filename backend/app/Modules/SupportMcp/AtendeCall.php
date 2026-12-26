@@ -4,6 +4,7 @@ namespace App\Modules\SupportMcp;
 
 use App\Core\Shared\Dates;
 use App\Models\Membership;
+use App\Modules\Calculations\Dates as Instants;
 use Illuminate\Support\Carbon;
 
 /** Uma chamada de ferramenta: a pessoa confirmada, os dados que o modelo mandou e o acesso às rotas do app como ela. */
@@ -43,6 +44,21 @@ final class AtendeCall
         return $value;
     }
 
+    /**
+     * O valor do app para a opção escolhida.
+     *
+     * @param  array<string, string>  $map
+     */
+    public function pick(string $key, array $map, string $default = ''): string
+    {
+        return $map[$this->choice($key, array_keys($map), $default)];
+    }
+
+    public function yes(string $key, string $default = ''): bool
+    {
+        return $this->choice($key, ['sim', 'nao'], $default) === 'sim';
+    }
+
     /** Um dia em AAAA-MM-DD, ou null se o dado não veio. */
     public function date(string $key): ?string
     {
@@ -66,7 +82,7 @@ final class AtendeCall
             throw new SupportToolDenied("Informe $key em AAAA-MM-DD HH:MM, no horário de Brasília.");
         }
 
-        return Carbon::parse("$m[1] $m[2]:$m[3]", 'America/Sao_Paulo')->utc()->format('Y-m-d\TH:i:s.v\Z');
+        return Instants::iso(Carbon::parse("$m[1] $m[2]:$m[3]", 'America/Sao_Paulo'));
     }
 
     /** O vínculo da pessoa, exigindo que ela administre o escritório. */

@@ -4,6 +4,8 @@ namespace App\Modules\SupportMcp;
 
 use App\Core\Errors\AppError;
 use App\Core\Services\RateLimitService;
+use App\Core\Shared\Validators;
+use App\Core\Support\Phone;
 use App\Models\OdsignEnvelope;
 
 /** Documentos para assinatura (ODSign) que a pessoa vê no Orvya. Nada aqui altera um documento já assinado. */
@@ -20,8 +22,8 @@ class AtendeSignatures
     /** @return array<string, mixed> */
     public function search(AtendeCall $call): array
     {
-        $page = $call->get('odsign/envelopes', ['q' => $call->text('busca'), 'period' => '12m', 'limit' => self::PAGE, 'status' => $call->has('situacao') ? self::SITUATIONS[$call->choice('situacao', array_keys(self::SITUATIONS))] : null]);
-        [$items, $hidden] = AtendeSecrecy::filter($call->person, OdsignEnvelope::class, AtendeSecrecy::envelopes(), $page['items']);
+        $page = $call->get('odsign/envelopes', ['q' => $call->text('busca'), 'period' => '12m', 'limit' => self::PAGE, 'status' => $call->has('situacao') ? $call->pick('situacao', self::SITUATIONS) : null]);
+        [$items, $hidden] = AtendeSecrecy::filter($call->person, OdsignEnvelope::class, $page['items']);
 
         return ['documentos' => array_map(self::label(...), $items), 'total' => $page['total'] - $hidden, 'periodo' => 'últimos 12 meses'] + AtendeSecrecy::note($hidden);
     }
@@ -39,7 +41,7 @@ class AtendeSignatures
     private function visible(AtendeCall $call): array
     {
         $e = $call->get('odsign/envelopes/'.$call->id('documento_id', 'orvya_buscar_documentos_assinatura'));
-        AtendeSecrecy::assertOpen($call->person, OdsignEnvelope::class, AtendeSecrecy::envelopes(), $e['id']);
+        AtendeSecrecy::assertOpen($call->person, OdsignEnvelope::class, $e['id']);
 
         return $e;
     }
@@ -64,7 +66,7 @@ class AtendeSignatures
 
     private static function maskPhone(?string $phone): ?string
     {
-        return $phone ? '(…) …'.substr((string) preg_replace('/\D+/', '', $phone), -4) : null;
+        return $phone ? '(…) …'.Phone::last4(Validators::onlyDigits($phone)) : null;
     }
 
     /** @return array<string, mixed> */
@@ -97,13 +99,12 @@ class AtendeSignatures
             throw new SupportToolDenied('Só dá para anular um documento em curso. Situação atual: '.$e['statusLabel'].'. Documento concluído não é alterado nem anulado.');
         }
 
-        return new AtendeStep(
+        return AtendeStep::send(
+            $call,
             ['acao' => 'anular o documento', 'documento' => $e['subject'], 'destinatarios' => $e['recipientsText'], 'motivo' => $reason, 'efeito' => 'Ninguém mais consegue assinar, e quem já recebeu é avisado. Não tem volta.'],
-            static function () use ($call, $e, $reason): array {
-                $call->send('POST', "odsign/envelopes/{$e['id']}/void", ['reason' => $reason]);
-
-                return ['feito' => true];
-            },
+            'POST',
+            "odsign/envelopes/{$e['id']}/void",
+            ['reason' => $reason],
             $e['status'],
         );
     }

@@ -3,7 +3,10 @@
 namespace App\Modules\SupportMcp;
 
 use App\Core\Shared\Money;
+use App\Core\Support\Reports;
 use App\Modules\Plans\PlansService;
+use App\Modules\Subscription\BillingUtil;
+use App\Modules\Subscription\TenantLifecycleService;
 
 /**
  * Plano e cobranças do escritório, só para administradores. Tudo passa pelas rotas de Configurações › Plano de uso. Desconto,
@@ -13,11 +16,7 @@ class AtendePlan
 {
     private const CYCLES = ['mensal' => 'MONTHLY', 'anual' => 'YEARLY'];
 
-    private const CYCLE_LABEL = ['MONTHLY' => 'mensal', 'YEARLY' => 'anual'];
-
     public const METHODS = ['pix' => 'PIX', 'boleto' => 'BOLETO', 'cartao' => 'CREDIT_CARD'];
-
-    private const METHOD_LABEL = ['PIX' => 'Pix', 'BOLETO' => 'boleto', 'CREDIT_CARD' => 'cartão de crédito'];
 
     private const SUBSCRIPTION_STATUS = ['TRIAL' => 'teste grátis', 'ACTIVE' => 'ativa', 'PENDING_PAYMENT' => 'aguardando o pagamento da contratação', 'PAST_DUE' => 'pagamento atrasado', 'SUSPENDED' => 'suspensa', 'CANCELED' => 'cancelada'];
 
@@ -27,7 +26,7 @@ class AtendePlan
 
     private const PAID_SUBSCRIPTION = ['ACTIVE', 'PAST_DUE', 'SUSPENDED'];
 
-    public function __construct(private PlansService $plans, private SupportBilling $billing) {}
+    public function __construct(private PlansService $plans, private SupportBilling $billing, private TenantLifecycleService $lifecycle) {}
 
     /** @return array<string, mixed> */
     public function plans(): array
@@ -61,9 +60,9 @@ class AtendePlan
         return [
             'situacao' => self::SUBSCRIPTION_STATUS[$s['status']] ?? $s['status'],
             'plano' => $s['plan']['name'],
-            'cobranca' => self::CYCLE_LABEL[$s['cycle']] ?? null,
+            'cobranca' => BillingUtil::CYCLE_LABEL[$s['cycle']] ?? null,
             'valor' => $s['value'] !== null ? Money::formatBRL($s['value']) : null,
-            'forma_de_pagamento' => self::METHOD_LABEL[$s['billingType'] ?? ''] ?? null,
+            'forma_de_pagamento' => SupportBilling::METHOD_LABELS[$s['billingType'] ?? ''] ?? null,
             'cortesia' => $s['isComplimentary'] ?: null,
             'periodo_atual_ate' => $s['currentPeriodEnd'],
             'cancelamento_marcado_para' => $s['status'] === 'CANCELED' ? null : $s['cancelAt'],
@@ -78,7 +77,7 @@ class AtendePlan
 
         return [
             'id' => $i['id'], 'descricao' => $i['description'], 'valor' => Money::formatBRL($i['value']), 'vencimento' => $i['dueDate'],
-            'situacao' => self::INVOICE_STATUS[$i['status']] ?? 'em análise pela equipe', 'forma_de_pagamento' => self::METHOD_LABEL[$i['billingType'] ?? ''] ?? null,
+            'situacao' => self::INVOICE_STATUS[$i['status']] ?? 'em análise pela equipe', 'forma_de_pagamento' => SupportBilling::METHOD_LABELS[$i['billingType'] ?? ''] ?? null,
             'paga_em' => $i['paidAt'], 'link_da_fatura' => $open ? $i['invoiceUrl'] : null,
         ];
     }
@@ -97,12 +96,8 @@ class AtendePlan
     {
         $call->admin();
         $id = $call->id('cobranca_id', 'orvya_cobrancas');
-        foreach ($call->get('subscription/invoices') as $row) {
-            if ($row['id'] === $id) {
-                return $row;
-            }
-        }
-        throw new SupportToolDenied('Cobrança não encontrada neste escritório. Veja os ids em orvya_cobrancas.');
+
+        return AtendeLookup::byId($call->get('subscription/invoices'), $id, 'Cobrança não encontrada neste escritório. Veja os ids em orvya_cobrancas.');
     }
 
     /** @return array<string, mixed> */
@@ -138,7 +133,7 @@ class AtendePlan
         }
 
         return $out + ['orientacao' => $method === 'CREDIT_CARD'
-            ? 'Esta cobrança é no cartão: a pessoa paga em '.self::planUrl().', e os dados do cartão nunca passam pelo chat.'
+            ? 'Esta cobrança é no cartão: a pessoa paga em '.$this->lifecycle->planUrl().', e os dados do cartão nunca passam pelo chat.'
             : 'Mande o Pix ou a linha digitável sozinhos na mensagem, para a pessoa copiar.'];
     }
 
@@ -154,9 +149,8 @@ class AtendePlan
 
     public function changePlan(AtendeCall $call): AtendeStep|array
     {
-        $call->admin();
-        $change = ['planCode' => $call->required('plano', 'Informe o plano, com o código que aparece em orvya_planos_disponiveis.'), 'cycle' => self::CYCLES[$call->choice('cobranca', array_keys(self::CYCLES), 'mensal')]];
-        $subscription = $call->get('subscription')['subscription'];
+        $subscription = $this->subscription($call);
+        $change = ['planCode' => $call->required('plano', 'Informe o plano, com o código que aparece em orvya_planos_disponiveis.'), 'cycle' => $call->pick('cobranca', self::CYCLES, 'mensal')];
         if ($subscription['isComplimentary']) {
             throw new SupportToolDenied('O plano deste escritório é uma cortesia, e a mudança dele é feita pela equipe. Passe a conversa para a equipe.');
         }
@@ -180,9 +174,9 @@ class AtendePlan
         return new AtendeStep(
             [
                 'acao' => 'mudar de plano',
-                'de' => ['plano' => $quote['current']['planName'], 'cobranca' => self::CYCLE_LABEL[$quote['current']['cycle']] ?? null, 'valor' => Money::formatBRL($quote['current']['price'])],
-                'para' => ['plano' => $quote['next']['planName'], 'cobranca' => self::CYCLE_LABEL[$quote['next']['cycle']] ?? null, 'valor' => Money::formatBRL($quote['next']['price'])],
-                'quando' => $now ? 'agora' : 'no próximo vencimento, em '.$this->day($quote['effectiveAt']),
+                'de' => ['plano' => $quote['current']['planName'], 'cobranca' => BillingUtil::CYCLE_LABEL[$quote['current']['cycle']] ?? null, 'valor' => Money::formatBRL($quote['current']['price'])],
+                'para' => ['plano' => $quote['next']['planName'], 'cobranca' => BillingUtil::CYCLE_LABEL[$quote['next']['cycle']] ?? null, 'valor' => Money::formatBRL($quote['next']['price'])],
+                'quando' => $now ? 'agora' : 'no próximo vencimento, em '.Reports::fmtDate($quote['effectiveAt']),
                 'cobrado_agora' => $now ? Money::formatBRL($quote['prorationAmount']) : 'nada',
                 'proxima_renovacao' => $quote['renewalAt'],
                 'acima_dos_limites_do_plano_novo' => $quote['excess'] ?: null,
@@ -219,9 +213,9 @@ class AtendePlan
 
         return new AtendeStep(
             [
-                'acao' => 'contratar o plano', 'plano' => $quote['planName'], 'cobranca' => self::CYCLE_LABEL[$quote['cycle']] ?? null,
+                'acao' => 'contratar o plano', 'plano' => $quote['planName'], 'cobranca' => BillingUtil::CYCLE_LABEL[$quote['cycle']] ?? null,
                 'valor' => Money::formatBRL($quote['value']), 'desconto' => (float) $quote['discount'] > 0 ? Money::formatBRL($quote['discount']) : null, 'cupom' => $quote['coupon']['code'] ?? null,
-                'vencimento' => $quote['dueDate'], 'forma_de_pagamento' => self::METHOD_LABEL[self::METHODS[$method]], 'cobranca_em_nome_de' => $customer['name'],
+                'vencimento' => $quote['dueDate'], 'forma_de_pagamento' => SupportBilling::METHOD_LABELS[self::METHODS[$method]], 'cobranca_em_nome_de' => $customer['name'],
                 'efeito' => 'O plano vale depois do pagamento e renova sozinho até ser cancelado.',
             ],
             static function () use ($call, $change, $quote, $method, $customer): array {
@@ -238,7 +232,7 @@ class AtendePlan
     /** @return array<string, mixed> */
     private function cardOnly(): array
     {
-        return ['feito' => false, 'pagina' => self::planUrl(), 'orientacao' => 'O cartão é digitado só pela própria pessoa, na página do plano dentro do app. Mande o link e nunca aceite dados de cartão no chat.'];
+        return ['feito' => false, 'pagina' => $this->lifecycle->planUrl(), 'orientacao' => 'O cartão é digitado só pela própria pessoa, na página do plano dentro do app. Mande o link e nunca aceite dados de cartão no chat.'];
     }
 
     public function dropScheduledChange(AtendeCall $call): AtendeStep
@@ -273,7 +267,7 @@ class AtendePlan
             throw new SupportToolDenied('Esta já é a forma de pagamento da assinatura.');
         }
 
-        return $this->step($call, ['acao' => 'trocar a forma de pagamento', 'de' => self::METHOD_LABEL[$subscription['billingType'] ?? ''] ?? 'não definida', 'para' => self::METHOD_LABEL[self::METHODS[$method]], 'efeito' => 'Vale para as cobranças em aberto e para as próximas.'],
+        return $this->step($call, ['acao' => 'trocar a forma de pagamento', 'de' => SupportBilling::METHOD_LABELS[$subscription['billingType'] ?? ''] ?? 'não definida', 'para' => SupportBilling::METHOD_LABELS[self::METHODS[$method]], 'efeito' => 'Vale para as cobranças em aberto e para as próximas.'],
             'POST', 'subscription/billing-type', ['billingType' => self::METHODS[$method]]);
     }
 
@@ -321,19 +315,8 @@ class AtendePlan
     private function step(AtendeCall $call, array $preview, string $method, string $path, array $body = []): AtendeStep
     {
         return new AtendeStep($preview, static function () use ($call, $method, $path, $body): array {
-            $call->send($method, $path, $body);
-
-            return ['feito' => true, 'assinatura' => self::subscriptionView($call->get('subscription')['subscription'])];
+            // Estas rotas devolvem a assinatura como ficou.
+            return ['feito' => true, 'assinatura' => self::subscriptionView($call->send($method, $path, $body))];
         }, $body);
-    }
-
-    private function day(string $iso): string
-    {
-        return implode('/', array_reverse(explode('-', substr($iso, 0, 10))));
-    }
-
-    private static function planUrl(): string
-    {
-        return config('orvya.app_url').'/app/plan';
     }
 }

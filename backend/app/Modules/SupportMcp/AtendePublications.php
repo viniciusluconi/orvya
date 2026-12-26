@@ -4,6 +4,7 @@ namespace App\Modules\SupportMcp;
 
 use App\Core\Shared\Validators;
 use App\Models\Publication;
+use App\Modules\Alerts\AlertMail;
 use App\Modules\Publications\PublicationsService;
 use Illuminate\Support\Carbon;
 
@@ -23,8 +24,8 @@ class AtendePublications
     /** @return array<string, mixed> */
     public function search(AtendeCall $call): array
     {
-        $statuses = $call->has('situacao') ? [self::STATUSES[$call->choice('situacao', array_keys(self::STATUSES))]] : array_values(self::STATUSES);
-        $period = self::PERIODS[$call->choice('periodo', array_keys(self::PERIODS), '30_dias')];
+        $statuses = $call->has('situacao') ? [$call->pick('situacao', self::STATUSES)] : array_values(self::STATUSES);
+        $period = $call->pick('periodo', self::PERIODS, '30_dias');
         $query = $call->has('processo') ? $call->text('processo') : $call->text('busca');
         $rows = [];
         $total = 0;
@@ -33,7 +34,7 @@ class AtendePublications
             array_push($rows, ...$page['items']);
             $total += $page['total'] ?? count($page['items']);
         }
-        [$items, $hidden] = AtendeSecrecy::filter($call->person, Publication::class, AtendeSecrecy::publications(), $rows);
+        [$items, $hidden] = AtendeSecrecy::filter($call->person, Publication::class, $rows);
         usort($items, static fn (array $a, array $b) => $b['publishedAt'] <=> $a['publishedAt']);
         $shown = array_slice($items, 0, 10);
 
@@ -60,7 +61,7 @@ class AtendePublications
     public function view(AtendeCall $call): array
     {
         $p = $call->get('publications/'.$call->id('publicacao_id', 'orvya_buscar_publicacoes'));
-        AtendeSecrecy::assertOpen($call->person, Publication::class, AtendeSecrecy::publications(), $p['id']);
+        AtendeSecrecy::assertOpen($call->person, Publication::class, $p['id']);
         $text = self::plain((string) $p['content']);
 
         return self::label($p) + [
@@ -121,35 +122,21 @@ class AtendePublications
                 });
         }
         $id = $call->id('oab_id', 'orvya_diagnostico_djen');
-        $row = null;
-        foreach ($call->get('publication-searches')['items'] as $item) {
-            $row = $item['id'] === $id ? $item : $row;
-        }
-        if ($row === null) {
-            throw new SupportToolDenied('Nome não encontrado entre os acompanhados. Veja os ids em orvya_diagnostico_djen.');
-        }
+        $row = AtendeLookup::byId($call->get('publication-searches')['items'], $id, 'Nome não encontrado entre os acompanhados. Veja os ids em orvya_diagnostico_djen.');
         if ($action === 'retirar') {
-            return new AtendeStep(['acao' => 'parar de acompanhar no DJEN', 'nome' => $row['name'], 'oab' => self::oab($row), 'efeito' => 'As publicações novas deste nome deixam de chegar ao Orvya. As que já chegaram continuam.'],
-                static function () use ($call, $id): array {
-                    $call->send('DELETE', "publication-searches/$id");
-
-                    return ['feito' => true];
-                }, $row['isActive']);
+            return AtendeStep::send($call, ['acao' => 'parar de acompanhar no DJEN', 'nome' => $row['name'], 'oab' => self::oab($row), 'efeito' => 'As publicações novas deste nome deixam de chegar ao Orvya. As que já chegaram continuam.'],
+                'DELETE', "publication-searches/$id", state: $row['isActive']);
         }
         $body = array_intersect_key($row, array_flip(self::SEARCH_BODY));
-        $after = array_merge($body, $call->has('nome') ? ['name' => $call->text('nome')] : [], $this->oabOf($call, false), $call->has('ligado') ? ['isActive' => $call->choice('ligado', ['sim', 'nao']) === 'sim'] : []);
+        $after = array_merge($body, $call->has('nome') ? ['name' => $call->text('nome')] : [], $this->oabOf($call, false), $call->has('ligado') ? ['isActive' => $call->yes('ligado')] : []);
         if ($after === $body) {
             throw new SupportToolDenied('Informe o que muda: nome, oab_numero, oab_uf ou ligado. Os dados mandados já são os atuais.');
         }
         $view = static fn (array $s) => ['nome' => $s['name'], 'oab' => self::oab($s), 'ligado' => $s['isActive'] ? 'sim' : 'não'];
         $terms = $after['name'] !== $body['name'] || $after['oabNumber'] !== $body['oabNumber'] || $after['oabUf'] !== $body['oabUf'];
 
-        return new AtendeStep(['acao' => 'corrigir o nome acompanhado no DJEN', 'de' => $view($body), 'para' => $view($after), 'efeito' => $terms ? $wait : 'Vale na próxima captura.'],
-            static function () use ($call, $id, $after): array {
-                $call->send('PUT', "publication-searches/$id", $after);
-
-                return ['feito' => true];
-            }, $body);
+        return AtendeStep::send($call, ['acao' => 'corrigir o nome acompanhado no DJEN', 'de' => $view($body), 'para' => $view($after), 'efeito' => $terms ? $wait : 'Vale na próxima captura.'],
+            'PUT', "publication-searches/$id", $after, $body);
     }
 
     /** @return array<string, string> */
@@ -168,8 +155,6 @@ class AtendePublications
 
     private static function plain(string $html): string
     {
-        $text = html_entity_decode(strip_tags((string) preg_replace('#<br\s*/?>|</(p|div|tr|li)>#i', "\n", $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        return trim((string) preg_replace(['/[ \t\x{00A0}]+/u', '/\s*\n\s*/u'], [' ', "\n"], $text));
+        return trim((string) preg_replace(['/[ \t\x{00A0}]+/u', '/\s*\n\s*/u'], [' ', "\n"], AlertMail::plain($html, true)));
     }
 }

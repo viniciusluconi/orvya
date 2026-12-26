@@ -20,6 +20,9 @@ final class SupportPerson
     /** Identifica o atendimento nas sessões temporárias e na auditoria. */
     public const USER_AGENT = 'Orvya Atendimento (assistente)';
 
+    /** @var list<string>|null as equipes da pessoa neste escritório, lidas uma vez */
+    private ?array $teamIds = null;
+
     /** @param Collection<int, Membership> $memberships vínculos em escritórios não excluídos */
     private function __construct(
         public readonly User $user,
@@ -108,9 +111,9 @@ final class SupportPerson
         $ctx->userName = $this->user->name;
         $ctx->platformRole = $this->user->platformRole;
         if ($this->membership) {
-            $teamIds = TeamMember::admin()->where('tenantId', $this->membership->tenantId)->where('userId', $this->user->id)->pluck('teamId')->all();
+            $this->teamIds ??= TeamMember::admin()->where('tenantId', $this->membership->tenantId)->where('userId', $this->user->id)->pluck('teamId')->all();
             $ctx->tenantId = $this->membership->tenantId;
-            $ctx->member = MemberCtx::from($this->membership, $teamIds);
+            $ctx->member = MemberCtx::from($this->membership, $this->teamIds);
         }
 
         return Ctx::run($ctx, $fn);

@@ -43,7 +43,7 @@ class SupportBilling
 
     private const DUPLICATE = 'duplicidade';
 
-    private const METHOD_LABELS = ['PIX' => 'Pix', 'BOLETO' => 'boleto', 'CREDIT_CARD' => 'cartão de crédito'];
+    public const METHOD_LABELS = ['PIX' => 'Pix', 'BOLETO' => 'boleto', 'CREDIT_CARD' => 'cartão de crédito'];
 
     public function __construct(
         private AppAsPerson $app,
