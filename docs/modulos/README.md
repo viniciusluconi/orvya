@@ -60,7 +60,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Marketing` | Origem dos cadastros, visitas do site e conversões de anúncios enviadas pelo servidor |
 | `PublicSite` | API do site público ([detalhes](site-externo.md)) |
 | `PublicTools` | Busca pública pela OAB, usada pelo site; sem rotas próprias |
-| `SupportMcp` | Ferramentas para o assistente do atendimento; desligadas sem o token |
+| `SupportMcp` | Ferramentas para o assistente do atendimento ([detalhes](atendimento.md)); desligadas sem o token |
 | `Repository` | Git pelo painel, com o executor do perfil `review`; ferramenta de desenvolvimento |
 | `Install` | Instalação inicial em `/install` |
 | `Health` | Situação do serviço, configurações públicas e acompanhamento de jobs |

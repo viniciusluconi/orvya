@@ -176,6 +176,7 @@ final class AuditLabels
         'support.identity' => 'Identidade confirmada no atendimento automático',
         'support.invoice.due_date' => 'Vencimento da fatura alterado no atendimento automático',
         'support.refund' => 'Fatura estornada no atendimento automático',
+        'support.tool' => 'Ferramenta usada no atendimento automático',
 
         // Sistema, versões e banco de dados
         'system.job.run' => 'Tarefa executada manualmente',

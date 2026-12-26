@@ -15,8 +15,11 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Quem conversa com o atendimento do atende.orvya.net (Libredesk). A identidade vem só dos cabeçalhos que o servidor do
  * Libredesk acrescenta a cada chamada de ferramenta, que o modelo não vê nem altera: o login assinado pelo Orvya no widget
- * (id externo do contato) ou o código que o Orvya mandou ao e-mail cadastrado, confirmado na conversa e guardado por contato
- * do Libredesk. O e-mail do contato no Libredesk nunca basta: no WhatsApp, ele é só o que alguém digitou.
+ * (id externo do contato) ou o código que o Orvya mandou ao e-mail cadastrado, confirmado e guardado só para aquele contato
+ * naquela conversa. O e-mail do contato no Libredesk nunca basta: no WhatsApp, ele é só o que alguém digitou.
+ *
+ * O Orvya não tem verificação em duas etapas no login. Se passar a ter, o código por e-mail não pode valer mais que o segundo
+ * fator: quem a usa só pode ser atendido com o chat aberto dentro do app.
  */
 final class AtendeIdentity
 {
@@ -31,24 +34,28 @@ final class AtendeIdentity
 
     private const CODES_PER_EMAIL_PER_DAY = 6;
 
-    /** Validade da confirmação: no widget, o visitante é um navegador; no WhatsApp, o número é da pessoa. */
-    public const LINK_SECONDS = ['visitor' => 12 * 3600, 'contact' => 30 * 86400];
+    /** Validade da confirmação por código, dentro da conversa em que ela foi feita. */
+    public const LINK_SECONDS = 12 * 3600;
+
+    private const CONTACT_TYPES = ['visitor', 'contact'];
 
     private function __construct(
         public readonly int $contactId,
         public readonly string $contactType,
         private readonly string $externalId,
+        public readonly string $conversation,
     ) {}
 
     public static function fromRequest(Request $request): ?self
     {
         $id = trim((string) $request->header('X-Libredesk-Contact-Id'));
         $type = trim((string) $request->header('X-Libredesk-Contact-Type'));
-        if (! preg_match('/^[1-9][0-9]{0,17}$/D', $id) || ! isset(self::LINK_SECONDS[$type])) {
+        $conversation = strtolower(trim((string) $request->header('X-Libredesk-Conversation-UUID')));
+        if (! preg_match('/^[1-9][0-9]{0,17}$/D', $id) || ! in_array($type, self::CONTACT_TYPES, true) || ! preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $conversation)) {
             return null;
         }
 
-        return new self((int) $id, $type, trim((string) $request->header('X-Libredesk-Contact-External-Id')));
+        return new self((int) $id, $type, trim((string) $request->header('X-Libredesk-Contact-External-Id')), $conversation);
     }
 
     /**
@@ -108,7 +115,7 @@ final class AtendeIdentity
 
         return [
             'feito' => true,
-            'orientacao' => 'Se o e-mail for de uma conta do Orvya, chegou nele um código de 6 dígitos, válido por 10 minutos. Peça o código à pessoa e use confirmar_codigo. Se não chegar em alguns minutos, peça para conferir o spam e se ela entra no Orvya com outro e-mail.',
+            'orientacao' => 'Se o e-mail for de uma conta do Orvya, chegou nele um código de 6 dígitos, válido por 10 minutos. Peça o código à pessoa e use orvya_confirmar_codigo. Se não chegar em alguns minutos, peça para conferir o spam e se ela entra no Orvya com outro e-mail.',
         ];
     }
 
@@ -117,7 +124,7 @@ final class AtendeIdentity
     {
         $pending = Cache::get($this->key('code'));
         if (! is_array($pending)) {
-            throw new SupportToolDenied('Não há código pendente nesta conversa, ou ele venceu. Peça o e-mail de novo e use identificar_pessoa.');
+            throw new SupportToolDenied('Não há código pendente nesta conversa, ou ele venceu. Peça o e-mail de novo e use orvya_identificar_pessoa.');
         }
         try {
             app(RateLimitService::class)->hit('atende:code-attempts:'.$pending['nonce'], self::CODE_ATTEMPTS, self::CODE_SECONDS);
@@ -126,7 +133,7 @@ final class AtendeIdentity
                 throw $e;
             }
             Cache::forget($this->key('code'));
-            throw new SupportToolDenied('O código foi digitado errado muitas vezes e foi cancelado. Use identificar_pessoa para mandar outro.');
+            throw new SupportToolDenied('O código foi digitado errado muitas vezes e foi cancelado. Use orvya_identificar_pessoa para mandar outro.');
         }
         $digits = preg_replace('/\D+/', '', $code) ?? '';
         $user = is_string($pending['userId']) && hash_equals($pending['hash'], self::codeHash($pending['nonce'], $digits)) ? User::admin()->find($pending['userId']) : null;
@@ -135,17 +142,18 @@ final class AtendeIdentity
         }
         $person = SupportPerson::find($user->id, null);
         Cache::forget($this->key('code'));
-        Cache::put($this->key('link'), ['userId' => $user->id], self::LINK_SECONDS[$this->contactType]);
+        AtendePreviews::forget($this->conversationKey());
+        Cache::put($this->key('link'), ['userId' => $user->id], self::LINK_SECONDS);
         $person->run(fn () => app(AuditService::class)->log([
             'action' => 'support.identity', 'entity' => 'User', 'entityId' => $user->id,
-            'after' => ['canal' => $this->contactType === 'visitor' ? 'chat do site' : 'WhatsApp', 'contato_no_atendimento' => $this->contactId],
+            'after' => ['canal' => $this->contactType === 'visitor' ? 'chat do site' : 'WhatsApp', 'contato_no_atendimento' => $this->contactId, 'conversa' => $this->conversation],
             'reason' => 'Código confirmado pela própria pessoa no atendimento',
         ]));
 
         return [
             'confirmado' => true,
             'pessoa' => ['nome' => $user->name, 'email' => $user->email],
-            'orientacao' => 'As outras ferramentas já agem na conta desta pessoa. Comece por resumo_da_conta.',
+            'orientacao' => 'As outras ferramentas já agem na conta desta pessoa. Comece por orvya_resumo_da_conta.',
         ];
     }
 
@@ -154,6 +162,7 @@ final class AtendeIdentity
     {
         Cache::forget($this->key('link'));
         Cache::forget($this->key('code'));
+        AtendePreviews::forget($this->conversationKey());
         $signed = $this->userId() !== null;
 
         return [
@@ -164,9 +173,15 @@ final class AtendeIdentity
         ];
     }
 
+    /** A conversa daquele contato: a identidade e a prévia de uma não valem em outra. */
+    public function conversationKey(): string
+    {
+        return "{$this->contactId}:{$this->conversation}";
+    }
+
     private function key(string $what): string
     {
-        return "atende:$what:{$this->contactId}";
+        return "atende:$what:{$this->conversationKey()}";
     }
 
     private static function signature(string $userId): string
