@@ -24,6 +24,9 @@ use Throwable;
 #[SkipCsrf]
 class AtendeToolsController extends Controller
 {
+    /** Limite de todas as conversas juntas; os de cada ação ficam nas ferramentas. */
+    public const LIMIT = 'atende-tools';
+
     private const CALLS_PER_MINUTE = 240;
 
     private const MAX_INPUT = 2000;
@@ -50,10 +53,10 @@ class AtendeToolsController extends Controller
         if (! in_array($name, AtendeTools::names(), true)) {
             throw Errors::notFound('Ferramenta desconhecida.');
         }
-        $this->rate->hit('atende-tools', self::CALLS_PER_MINUTE, 60);
         $identity = null;
         $userId = null;
         try {
+            $this->rate->hit(self::LIMIT, self::CALLS_PER_MINUTE, 60);
             $input = self::input($request, $name);
             $identity = AtendeIdentity::fromRequest($request) ?? throw new SupportToolDenied('O atendimento não informou de quem é esta conversa. Ofereça passar para a equipe.');
             if ($name === AtendeTools::PUBLIC) {

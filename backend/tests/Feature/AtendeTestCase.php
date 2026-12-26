@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\RateLimitService;
 use App\Models\OutboundMessage;
 use App\Modules\SupportMcp\AtendeIdentity;
 use App\Modules\SupportMcp\AtendePreviews;
+use App\Modules\SupportMcp\AtendeToolsController;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use stdClass;
@@ -19,6 +21,8 @@ abstract class AtendeTestCase extends TestCase
     {
         parent::setUp();
         config(['orvya.atende_tools_token_hash' => hash('sha256', self::TOKEN)]);
+        // O limite soma todas as conversas: sem zerar, os testes seguidos o estourariam.
+        app(RateLimitService::class)->reset(AtendeToolsController::LIMIT);
     }
 
     /**
