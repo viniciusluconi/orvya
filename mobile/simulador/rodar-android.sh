@@ -67,7 +67,16 @@ ready() {
 }
 ready
 step 'Reiniciando em português'
-"$adb" root > /dev/null && sleep 3 && timeout 60 "$adb" wait-for-device
+# O `root` reinicia o adb do aparelho, e logo depois de ligar a conexão pode cair no meio: insiste até ele voltar como root.
+root() {
+  for _ in $(seq 10); do
+    timeout 20 "$adb" root > /dev/null 2>&1 || true
+    sleep 3
+    if [ "$(timeout 10 "$adb" shell id -u 2> /dev/null | tr -d '\r')" = 0 ]; then return 0; fi
+  done
+  echo 'O aparelho não voltou como root.' && exit 1
+}
+root
 "$adb" shell 'setprop persist.sys.locale pt-BR; setprop persist.sys.timezone America/Sao_Paulo'
 "$adb" shell 'stop; setprop sys.boot_completed 0; start'
 ready
@@ -94,8 +103,10 @@ step 'Instalando o app'
 flows=$(mktemp -d)
 cp -R "$here/roteiros/." "$flows"
 grep -rl 'appId: net.orvya.ios' "$flows" | xargs sed -i "s/appId: net.orvya.ios/appId: $app/"
-# O menu lateral se puxa um pouco depois da borda, que é do gesto de voltar do sistema.
-sed -i 's/start: 0%, 50%/start: 12%, 50%/' "$flows/08-contatos.yaml"
+# O menu lateral se puxa um pouco depois da borda, que é do gesto de voltar do sistema. E um pouco abaixo do meio: com o recorte
+# da câmera no alto da tela, o meio cai junto do círculo de concluir da primeira atividade, e não no corpo da linha.
+sed -i 's/start: 0%, 50%/start: 12%, 55%/; s/end: 85%, 50%/end: 85%, 55%/' "$flows/08-contatos.yaml"
+grep -q 'start: 12%, 55%' "$flows/08-contatos.yaml"
 
 # Do Android 13 em diante, quem avisa o que foi copiado é o sistema, e não o app.
 node -e '

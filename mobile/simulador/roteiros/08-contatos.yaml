@@ -5,8 +5,6 @@ name: Contatos
 - extendedWaitUntil:
     visible: 'Hoje, .*'
     timeout: 120000
-# A lista ainda monta quando a data aparece, e o aparelho lento perde um gesto feito nessa hora.
-- waitForAnimationToEnd
 # O menu também abre puxando da borda esquerda.
 - swipe:
     start: 0%, 50%
