@@ -15,7 +15,6 @@ import {
   listContextOf,
   matterTitle,
   originNote,
-  pendingInMany,
   pendingWarning,
   publicationDate,
   publicationError,
@@ -205,13 +204,6 @@ describe('regras', () => {
       label: 'Falha na busca',
       tone: 'danger',
     });
-  });
-
-  test('aviso de prazo em várias: só afirma o que se sabe', () => {
-    expect(pendingInMany(1, 45)).toBe(
-      'O texto de ao menos 1 das 45 publicações indica prazo. Concluir agora não cria nenhuma atividade na agenda.',
-    );
-    expect(pendingInMany(2, 2)).toMatch(/^O texto das 2 publicações indica prazo\./);
   });
 
   test('os erros do servidor usam as palavras do app', () => {

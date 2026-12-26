@@ -162,13 +162,6 @@ export function pendingWarning(
   return `O texto indica ${found}. ${NOT_CREATED}`;
 }
 
-/**
- * O mesmo aviso para as marcadas na lista: `pending` das `count` têm prazo e nada na agenda. "Ao menos" porque só se sabe
- * das que o Assistente já leu e a lista já trouxe.
- */
-export const pendingInMany = (pending: number, count: number) =>
-  `O texto ${pending < count ? `de ao menos ${pending} das` : 'das'} ${count} publicações indica prazo. ${NOT_CREATED}`;
-
 /** Situação de um nome acompanhado: a primeira que valer. `now` é o instante atual. */
 export function searchStatus(
   search: Pick<PublicationSearch, 'isActive' | 'activeFrom' | 'lastError'>,
