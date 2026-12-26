@@ -1,6 +1,5 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router, useCanGoBack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +17,7 @@ import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { useAuth, useAuthState } from '@/lib/auth';
 import { SITE_LINKS } from '@/lib/config';
+import { openExternalLink } from '@/lib/links';
 import { errorMessage, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { lastLogin, type LoginMethod } from '@/lib/last-login';
@@ -320,7 +320,7 @@ export default function SignInScreen() {
               variant="strong"
               tone="primary"
               accessibilityRole="link"
-              onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.signup)}
+              onPress={() => void openExternalLink(SITE_LINKS.signup)}
             >
               Criar conta
             </Text>
@@ -335,7 +335,7 @@ export default function SignInScreen() {
           <Text
             style={styles.link}
             accessibilityRole="link"
-            onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.terms)}
+            onPress={() => void openExternalLink(SITE_LINKS.terms)}
           >
             Termos de Uso
           </Text>{' '}
@@ -343,7 +343,7 @@ export default function SignInScreen() {
           <Text
             style={styles.link}
             accessibilityRole="link"
-            onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.privacy)}
+            onPress={() => void openExternalLink(SITE_LINKS.privacy)}
           >
             Política de Privacidade
           </Text>{' '}

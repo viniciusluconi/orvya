@@ -12,7 +12,7 @@ export function SchemeProvider({ children }: { children: ReactNode }) {
 
 export const useScheme = () => use(SchemeContext);
 
-/** Dá a cor já escolhida para o tema de agora: os desenhos em SVG e o tom do vidro não aceitam a que troca sozinha. */
+/** Dá a cor já escolhida para o tema de agora: os desenhos em SVG não aceitam a que troca sozinha. */
 export function useShade() {
   const scheme = useScheme();
   return (color: Color) => shadesOf(color)[scheme];

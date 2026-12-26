@@ -50,11 +50,9 @@ const soft = (color: string) => mix(color, 0.24, NIGHT[1]);
 export const colors = {
   /** Fundo do app: listas, formulários, conversa, barras e folhas. */
   background: layers.page[0],
-  /** Atrás dos blocos. */
-  grouped: layers.page[0],
   /** Menu lateral: o fundo de que a tela se destaca. */
   sidebar: layers.page[1],
-  /** O que flutua sem ser vidro, como o balão de um gráfico. */
+  /** O que flutua sobre a tela: as barras, a pesquisa e o balão de um gráfico. */
   raised: layers.white[2],
 
   text: themed(ink, mist),
@@ -80,7 +78,6 @@ export const colors = {
   primaryText: themed(token['identity-captain-800'], token['identity-sky']),
   primarySoft: themed(token['identity-primary-50'], mix(deep, 0.12, NIGHT[1])),
   primary100: themed(token['identity-primary-100'], token['identity-primary-dark-soft']),
-  primary200: themed(token['identity-primary-200'], token['identity-captain-800']),
 
   /** Preenchimento discreto, que serve a qualquer fundo: trilhos, controles, linha selecionada. */
   neutral: themed(fade(ink, 0.05), fade(white, 0.1)),
@@ -98,10 +95,8 @@ export const colors = {
   /** Cobre a tela ao lado do menu aberto. */
   dim: themed(fade(black, 0.36), fade(black, 0.6)),
 
-  /** Tom dos vidros: branco no claro e grafite no escuro, sem tirar a transparência. */
-  glass: themed(fade(white, 0.7), fade(NIGHT[2], 0.6)),
-  /** Por cima do vidro de uma folha: segura as cores fortes do que está atrás. */
-  veil: themed(fade(PAGE, SETTINGS_LOOK ? 0.9 : 0.6), fade(NIGHT[1], 0.6)),
+  /** Fundo das folhas: o das telas no claro e, no escuro, entre o bloco e o que fica dentro dele. */
+  sheet: themed(PAGE, mix(NIGHT[1], 0.6, NIGHT[2])),
   /** Fio de luz do vidro onde o sistema não o desenha. */
   glassEdge: themed(fade(black, 0.05), fade(white, 0.1)),
   /** Marca da aba atual, dentro da barra de vidro. */

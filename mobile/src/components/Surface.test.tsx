@@ -37,7 +37,7 @@ test('no claro, o bloco é branco, e o que fica dentro dele alterna com o cinza;
     </Page>,
   );
   expect(at('tela')).toEqual({
-    backdrop: shadesOf(colors.grouped),
+    backdrop: shadesOf(colors.background),
     fill: shadesOf(layers.white[1]),
     grouped: true,
   });

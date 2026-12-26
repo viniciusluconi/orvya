@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +8,7 @@ import { Logo } from '@/components/Logo';
 import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { SITE_LINKS } from '@/lib/config';
+import { openExternalLink } from '@/lib/links';
 import { usePublicSettings } from '@/lib/publicSettings';
 import { colors, radius, space } from '@/theme';
 
@@ -130,7 +130,7 @@ export default function WelcomeScreen() {
               accessibilityHint="Abre o cadastro no navegador"
               size="lg"
               style={styles.action}
-              onPress={() => void WebBrowser.openBrowserAsync(SITE_LINKS.signup)}
+              onPress={() => void openExternalLink(SITE_LINKS.signup)}
               testID="boas-vindas-criar-conta"
             />
           )}

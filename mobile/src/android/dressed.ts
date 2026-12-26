@@ -1,4 +1,3 @@
-import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import { Stack, Tabs } from 'expo-router';
 import { createElement, type ComponentType, type ElementType } from 'react';
@@ -132,7 +131,6 @@ const plain = [
   ActivityIndicator,
   Animated.View,
   Image,
-  BlurView,
   GestureHandlerRootView,
   KeyboardAvoidingView,
   KeyboardAwareScrollView,

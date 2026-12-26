@@ -17,10 +17,8 @@ import {
   pillShadow,
   SETTINGS_LOOK,
   size,
-  useScheme,
   type Color,
 } from '@/theme';
-import { Blur } from './Blur';
 import { Menu, type MenuContent } from './Menu';
 import { PressScale } from './PressScale';
 import { useOnBlock } from './Surface';
@@ -42,7 +40,7 @@ export const SystemGlass = ({ children }: { children: ReactNode }) => (
 
 /**
  * Superfície que flutua sobre a tela: a barra de abas, as seções, a pesquisa, a caixa de mensagem e os grupos de botões do
- * cabeçalho. No iPhone, no mesmo branco dos blocos; no Android, no tom da marca.
+ * cabeçalho. Tem o mesmo branco dos blocos; no escuro do Android, um degrau mais claro que eles.
  */
 export function Glass({
   inline,
@@ -55,42 +53,17 @@ export function Glass({
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
-  const tint = useBlurTint();
-  const { borderRadius, borderCurve } = StyleSheet.flatten(style) ?? {};
-  if (SETTINGS_LOOK)
-    return (
-      <View {...props} style={[styles.surface, styles.solid, inline && styles.inline, style]}>
-        <SystemGlass>{children}</SystemGlass>
-      </View>
-    );
   return (
-    <View {...props} style={[styles.surface, inline && pillShadow, style]}>
-      <Blur
-        intensity={80}
-        tint={tint}
-        style={[StyleSheet.absoluteFill, styles.blur, { borderRadius, borderCurve }]}
-      >
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.glass }]} />
-      </Blur>
+    <View {...props} style={[styles.surface, inline && styles.inline, style]}>
       <SystemGlass>{children}</SystemGlass>
     </View>
   );
 }
 
 /** Só o fundo de uma folha: o conteúdo fica por cima. No iPhone, a cor das telas, para os campos se destacarem igual. */
-export function GlassBackdrop({ style }: { style?: StyleProp<ViewStyle> }) {
-  const tint = useBlurTint();
-  const look = [StyleSheet.absoluteFill, style];
-  if (SETTINGS_LOOK) return <View style={[look, { backgroundColor: colors.background }]} />;
-  return (
-    <Blur intensity={90} tint={tint} style={[look, styles.blur]}>
-      <View style={[StyleSheet.absoluteFill, styles.veil]} />
-    </Blur>
-  );
-}
-
-/** O material das barras do iPhone, no tema de agora. */
-const useBlurTint = () => (useScheme() === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight');
+export const GlassBackdrop = ({ style }: { style?: StyleProp<ViewStyle> }) => (
+  <View style={[StyleSheet.absoluteFill, style, { backgroundColor: colors.sheet }]} />
+);
 
 /** `plain`, branco; `primary`, a ação principal; `danger`, a que destrói. */
 export type GlassTone = 'plain' | 'primary' | 'danger';
@@ -187,13 +160,13 @@ export const gloss = (color: Color): ViewStyle =>
       };
 
 const styles = StyleSheet.create({
-  surface: { borderWidth: hairline, borderColor: colors.glassEdge, ...glassShadow },
-  // O branco dos blocos, para nada na tela ter outro tom.
-  solid: { backgroundColor: layers.white[1] },
-  inline: { borderWidth: 0, ...pillShadow },
-  // Atrás de tudo o que está no vidro, também na prévia do navegador.
-  blur: { overflow: 'hidden', zIndex: -1 },
-  veil: { backgroundColor: colors.veil },
+  surface: {
+    borderWidth: hairline,
+    borderColor: colors.glassEdge,
+    backgroundColor: colors.raised,
+    ...glassShadow,
+  },
+  inline: { borderWidth: SETTINGS_LOOK ? 0 : hairline, ...pillShadow },
   content: { alignItems: 'center', justifyContent: 'center' },
   centered: { justifyContent: 'center' },
   plain: SETTINGS_LOOK

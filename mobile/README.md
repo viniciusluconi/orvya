@@ -80,7 +80,7 @@ O arquivo do Firebase (`android/app/google-services.json`) nunca é versionado: 
 ## Simulador e capturas
 
 `simulador/rodar.sh` abre o app no simulador, percorre `simulador/roteiros` (Maestro) e guarda as capturas: no iPhone e no iPad,
-nos temas claro e escuro, com a troca de tema e de posição com o app aberto. Roda no
+com o aparelho no tema claro e no escuro, em que o app continua claro, e com a troca de posição com o app aberto. Roda no
 workflow **App móvel** do GitHub, a cada mudança num PR, e em **iOS – Capturas no simulador** do Codemagic, à mão; as
 imagens ficam no resultado da execução. As respostas são de `simulador/dados.json`, gravadas da base de demonstração, que
 é fictícia:

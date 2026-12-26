@@ -49,7 +49,7 @@ Com o menu aberto, a página atrás dele escurece (`dim`); fixo ao lado da tela,
   | Preto    | `strong`, branco no escuro, com `onStrong` em cima | `action` e `text` |
 
 - Fundo suave na cor de uma atividade: `wash(cor)`. Degradê: `gradient(...)`. Sombra: só as do tema.
-- Um desenho em SVG e o tom do vidro não trocam sozinhos: peça a cor já escolhida a `useShade()`. `Icon` e `Glass` já fazem isso.
+- Um desenho em SVG não troca sozinho: peça a cor já escolhida a `useShade()`. `Icon` já faz isso.
 - Cor que vem dentro de um texto (Word, tribunal) passa por `paintOf`, que a clareia até ser lida.
 - Cor nova é um par, `themed(clara, escura)`, em `src/theme/index.ts`. O teste do tema confere o contraste das duas.
 

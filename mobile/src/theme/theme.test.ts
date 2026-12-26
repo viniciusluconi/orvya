@@ -39,7 +39,7 @@ test('no claro, as cores da identidade em uso no web', () => {
 test('no claro, os blocos são brancos, e a tela e o menu têm o fundo dos Ajustes no iPhone e branco no Android', () => {
   expect(layers.white.map(light)).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF']);
   const page = SETTINGS_LOOK ? '#F2F2F7' : '#FFFFFF';
-  expect([colors.background, colors.grouped, colors.sidebar].map(light)).toEqual([page, page, page]);
+  expect([colors.background, colors.sheet, colors.sidebar].map(light)).toEqual([page, page, page]);
   for (const gray of layers.fill) {
     expect(contrast(light(gray), '#FFFFFF')).toBeGreaterThan(1);
     // Mais claro que o fundo dos Ajustes, que tem 1,12.
