@@ -5,6 +5,7 @@ namespace App\Modules\SupportMcp;
 use App\Core\Services\RateLimitService;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Validators;
+use App\Modules\Office\MembersService;
 use App\Modules\Tenants\PlanLimitsService;
 
 /** Conta, acesso da própria pessoa e usuários do escritório, pelas mesmas rotas e serviços das telas. */
@@ -237,7 +238,7 @@ class AtendeAccount
         if ($body === []) {
             throw new SupportToolDenied('Informe o perfil ou a permissão que muda. Os dados mandados já são os atuais.');
         }
-        $after = array_merge($member, $body);
+        $after = MembersService::accessAfter($member, $body) + $member;
         $view = static fn (array $m) => array_intersect_key(self::userView($m), ['perfil' => 1] + self::FLAGS);
 
         return new AtendeStep(

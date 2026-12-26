@@ -346,6 +346,29 @@ class MembersService
         return ['ok' => true, 'inviteExpiresAt' => $inv['inviteExpiresAt']];
     }
 
+    /**
+     * O perfil e as permissões que valem depois da mudança: o Colaborador nunca administra o escritório.
+     *
+     * @param  array<string, mixed>  $current
+     * @param  array<string, mixed>  $input
+     * @return array{profile: string, isAdmin: bool, canAccessFinancial: bool, canAccessHonoraries: bool}
+     */
+    public static function accessAfter(array $current, array $input): array
+    {
+        $after = [];
+        foreach (['profile', 'isAdmin', 'canAccessFinancial', 'canAccessHonoraries'] as $field) {
+            $after[$field] = $input[$field] ?? $current[$field];
+        }
+        if ($after['profile'] === 'COLLABORATOR') {
+            if (($input['isAdmin'] ?? null) === true) {
+                throw Errors::field('isAdmin', 'O perfil Colaborador não pode ser administrador.');
+            }
+            $after['isAdmin'] = false;
+        }
+
+        return $after;
+    }
+
     public function update(string $id, array $input): array
     {
         $m = $this->findMember($id);
@@ -360,17 +383,9 @@ class MembersService
             if (! $current) {
                 throw Errors::notFound('Usuário não encontrado.');
             }
-            $profile = $input['profile'] ?? $current->profile;
-            $isAdmin = $input['isAdmin'] ?? $current->isAdmin;
-            if ($profile === 'COLLABORATOR') {
-                if (($input['isAdmin'] ?? null) === true) {
-                    throw Errors::field('isAdmin', 'O perfil Colaborador não pode ser administrador.');
-                }
-                $isAdmin = false;
-            }
-            if ($current->isCustomerPortal) {
-                $isAdmin = false;
-            }
+            $access = self::accessAfter($pick($current), $input);
+            $profile = $access['profile'];
+            $isAdmin = $access['isAdmin'] && ! $current->isCustomerPortal;
             $status = $input['status'] ?? $current->status;
             // Como na exclusão (SELF_DELETE): quem desativaria o próprio acesso pede a outro administrador.
             if ($status === 'INACTIVE' && $current->status !== 'INACTIVE' && $current->userId === Ctx::userId()) {
@@ -409,12 +424,9 @@ class MembersService
             $before = $pick($current);
             $previousStatus = $current->status;
             $current->update([
-                'profile' => $profile,
                 'isAdmin' => $isAdmin,
-                'canAccessFinancial' => $input['canAccessFinancial'] ?? $current->canAccessFinancial,
-                'canAccessHonoraries' => $input['canAccessHonoraries'] ?? $current->canAccessHonoraries,
                 'status' => $status,
-            ] + ($status === 'INACTIVE' ? ['inviteTokenHash' => null, 'inviteExpiresAt' => null] : []));
+            ] + $access + ($status === 'INACTIVE' ? ['inviteTokenHash' => null, 'inviteExpiresAt' => null] : []));
             $action = $status !== $previousStatus ? 'membership.'.($status === 'INACTIVE' ? 'deactivate' : 'activate') : 'membership.update';
             $this->audit->log(['action' => $action, 'entity' => 'Membership', 'entityId' => $id, 'before' => $before, 'after' => $pick($current)], 'pgsql');
 

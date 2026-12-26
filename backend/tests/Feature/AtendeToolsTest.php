@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Modules\SupportMcp\AtendeIdentity;
 use App\Modules\SupportMcp\AtendePreviews;
 use App\Modules\SupportMcp\AtendeTools;
+use ReflectionClass;
 
 /** Ferramentas do atende.orvya.net: acesso, identidade por conversa, prévia e confirmação, perfil e auditoria. */
 class AtendeToolsTest extends AtendeTestCase
@@ -35,6 +36,14 @@ class AtendeToolsTest extends AtendeTestCase
             $this->assertEmpty(array_diff($tool['parameters']['required'], array_keys((array) $tool['parameters']['properties'])), $tool['name']);
             $this->assertDoesNotMatchRegularExpression('/estorno|cortesia|extens/i', $tool['name']);
         }
+    }
+
+    public function test_toda_ferramenta_anunciada_tem_quem_a_execute(): void
+    {
+        $class = new ReflectionClass(AtendeTools::class);
+        $handlers = array_keys($class->getConstant('HANDLERS'));
+        $this->assertEqualsCanonicalizing(array_diff(AtendeTools::names(), [...AtendeTools::IDENTITY, AtendeTools::PUBLIC, AtendeTools::CONFIRM]), $handlers);
+        $this->assertEmpty(array_diff($class->getConstant('IMMEDIATE'), $handlers));
     }
 
     public function test_sem_identificacao_so_os_planos_respondem(): void
@@ -231,6 +240,21 @@ class AtendeToolsTest extends AtendeTestCase
         $this->assertStringContainsString('não encontrado', $this->refused('orvya_gerenciar_usuario', ['acao' => 'excluir', 'usuario_id' => $foreign], $talk));
         $own = Membership::admin()->where('userId', $owner['user']->id)->value('id');
         $this->refused('orvya_gerenciar_usuario', ['acao' => 'bloquear', 'usuario_id' => $own], $talk);
+    }
+
+    public function test_a_previa_do_perfil_mostra_o_acesso_que_vai_valer(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $talk = $this->signedIn($owner['user']->id);
+        $id = Membership::admin()->where('userId', $this->addMember($owner['tenant']->id, 'AUTONOMOUS_LAWYER', ['isAdmin' => true])['user']->id)->value('id');
+        $change = ['acao' => 'mudar_perfil', 'usuario_id' => $id, 'perfil' => 'colaborador'];
+        // O Colaborador nunca administra o escritório: a prévia diz que a permissão sai, e é o que é gravado.
+        $preview = $this->ok('orvya_gerenciar_usuario', $change, $talk)['previa'];
+        $this->assertTrue($preview['de']['administrador']);
+        $this->assertFalse($preview['para']['administrador']);
+        $this->confirmed('orvya_gerenciar_usuario', $change, $this->next($talk));
+        $this->assertFalse(Membership::admin()->findOrFail($id)->isAdmin);
+        $this->assertStringContainsString('não pode ser administrador', $this->refused('orvya_gerenciar_usuario', ['acao' => 'mudar_perfil', 'usuario_id' => $id, 'administrador' => 'sim'], $this->next($talk)));
     }
 
     public function test_envia_o_link_de_senha_uma_vez_por_mensagem(): void
