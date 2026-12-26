@@ -15,12 +15,15 @@ use Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks;
 use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 $application = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         api: __DIR__.'/../routes/api.php',
         apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
+        // Fora do /api/v1: o endereço combinado com o painel do atendimento, no mesmo formato do ODSign.
+        then: static fn () => Route::middleware('api')->prefix('api')->group(app_path('Modules/SupportMcp/atende.php')),
     )
     ->withCommands([__DIR__.'/../app/Core/Console'])
     ->withMiddleware(function (Middleware $middleware): void {
