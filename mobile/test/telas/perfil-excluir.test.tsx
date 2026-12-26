@@ -71,7 +71,7 @@ test('exclusão imediata: explica, pede a senha, mostra a recusa e volta à entr
   await confirm('segredo');
   expect(await screen.findByText('Sua conta foi excluída.')).toBeTruthy();
   expect(server.sent(POST)[1].body).toEqual({ password: 'segredo', reason: 'Mudei de escritório.' });
-  await waitFor(() => expect(screen).toHavePathname('/entrar'));
+  await waitFor(() => expect(screen).toHavePathname('/boas-vindas'));
   // Nem o acesso nem o e-mail da conta que não existe mais ficam no aparelho.
   expect(deviceValues('expo-secure-store').has('sessao')).toBe(false);
   expect(screen.queryByText('Continuar como')).toBeNull();

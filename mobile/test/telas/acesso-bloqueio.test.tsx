@@ -102,7 +102,7 @@ test('sair pelo bloqueio pergunta antes e encerra o acesso no servidor', async (
   expect(screen.getByText(LOCKED)).toBeTruthy();
   expect(server.sent('POST /auth/logout')).toEqual([]);
   await answerAlert('Sair');
-  expect(await screen.findByText('Entrar no Orvya')).toBeTruthy();
+  expect(await screen.findByTestId('boas-vindas-entrar')).toBeTruthy();
   expect(server.sent('POST /auth/logout')).toHaveLength(1);
   expect(screen.queryByText(LOCKED)).toBeNull();
 });

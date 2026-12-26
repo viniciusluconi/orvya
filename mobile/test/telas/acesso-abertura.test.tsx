@@ -39,7 +39,7 @@ test('quem sai na abertura, sem internet, deixa de receber avisos neste iPhone',
   server.offline = true;
   await start();
   await act(async () => fireEvent.press(await screen.findByText('Sair')));
-  expect(await screen.findByText('Entrar no Orvya')).toBeTruthy();
+  expect(await screen.findByTestId('boas-vindas-entrar')).toBeTruthy();
   expect(phone).toMatchObject({ badge: 0, delivered: [], registered: false });
   expect(storage.get('avisos-de')).toBeUndefined();
 });

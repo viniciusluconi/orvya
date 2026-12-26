@@ -78,7 +78,7 @@ flows() {
   step "O simulador perdeu o toque: de novo ${again[*]##*/}"
   run "$1-de-novo" "${again[@]}"
 }
-# Com o app aberto: as cores têm de trocar na hora, sem ele ser reaberto.
+# Com o aparelho no escuro, o app do iPhone e do iPad continua claro: as capturas daqui em diante têm de sair claras.
 darken() {
   step 'Passando para o tema escuro'
   xcrun simctl ui "$id" appearance dark

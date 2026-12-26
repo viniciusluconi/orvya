@@ -9,7 +9,7 @@ import { Divider, useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { dateTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { activityColors, colors, hairline, radius, size, space, wash } from '@/theme';
+import { activityColors, colors, hairline, radius, SETTINGS_LOOK, size, space, wash } from '@/theme';
 import { processNumber, publicationDate } from './rules';
 import type { HighlightKind, TextBlock } from './text';
 import type { PublicationDetail } from './types';
@@ -207,13 +207,17 @@ export const TextCardBottom = () => <View style={[styles.bottom, { backgroundCol
 const DEADLINE = activityColors.DEADLINE;
 const DATE = activityColors.TASK;
 
-/** O bloco do texto vem em pedaços, e uma sombra em cada um marcaria as emendas: o que o separa da página é uma linha fina. */
-const sides = { borderLeftWidth: hairline, borderRightWidth: hairline, borderColor: colors.border } as const;
+/**
+ * O bloco do texto vem em pedaços, e uma sombra em cada um marcaria as emendas: na página branca do Android, o que o separa é
+ * uma linha fina. No iPhone, o fundo dos Ajustes basta.
+ */
+const EDGE = SETTINGS_LOOK ? 0 : hairline;
+const sides = { borderLeftWidth: EDGE, borderRightWidth: EDGE, borderColor: colors.border } as const;
 
 const styles = StyleSheet.create({
   top: {
     ...sides,
-    borderTopWidth: hairline,
+    borderTopWidth: EDGE,
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
     paddingBottom: space.md,
@@ -250,7 +254,7 @@ const styles = StyleSheet.create({
   match: { backgroundColor: colors.neutral },
   bottom: {
     ...sides,
-    borderBottomWidth: hairline,
+    borderBottomWidth: EDGE,
     height: space.lg,
     borderBottomLeftRadius: radius.card,
     borderBottomRightRadius: radius.card,

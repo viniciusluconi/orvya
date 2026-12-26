@@ -1,20 +1,23 @@
 import { Stack } from 'expo-router';
 import { createContext, use, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { blockLift, colors, hairline, layers, radius, space, type Color } from '@/theme';
+import { blockLift, colors, hairline, layers, radius, SETTINGS_LOOK, space, type Color } from '@/theme';
 
 /**
- * O que está atrás: `white`, o branco do app; `page`, o branco das telas em blocos; `fill`, o cinza de um bloco dentro do
- * branco; `glass`, o vidro das folhas. No claro, um bloco ou um campo é o oposto do que tem atrás, sem contorno; na página em
- * blocos, os dois são brancos, e uma sombra leve os separa (`useBlockLift`). No escuro, em que não há oposto, ele é um degrau
- * mais claro, e `depth` conta os degraus.
+ * O que está atrás: `white`, o branco; `page`, o fundo das telas em blocos; `fill`, o cinza de um bloco dentro do branco;
+ * `glass`, o vidro das folhas. No claro, um bloco ou um campo é o oposto do que tem atrás, sem contorno. No iPhone, toda tela é
+ * em blocos, com o fundo dos Ajustes; no Android, a página é branca, e uma sombra leve separa os blocos (`useBlockLift`). No
+ * escuro, em que não há oposto, ele é um degrau mais claro, e `depth` conta os degraus.
  */
 interface Surface {
   tone: 'white' | 'page' | 'fill' | 'glass';
   depth: number;
 }
 
-const SurfaceContext = createContext<Surface>({ tone: 'white', depth: 0 });
+/** O fundo de uma tela que não pede blocos: no iPhone, o mesmo das que pedem. */
+const PLAIN = SETTINGS_LOOK ? 'page' : 'white';
+
+const SurfaceContext = createContext<Surface>({ tone: PLAIN, depth: 0 });
 /** Camada em que as telas começam: a folha do iPhone fica um degrau à frente da tela. */
 const BaseContext = createContext(0);
 
@@ -23,7 +26,7 @@ const colorOf = ({ tone, depth }: Surface): Color => (tone === 'glass' ? 'transp
 /** O bloco colocado num fundo. No vidro, que já está à frente da tela, ele começa um degrau acima. */
 const blockOn = ({ tone, depth }: Surface): Surface =>
   tone === 'glass'
-    ? { tone: 'fill', depth: 2 }
+    ? { tone: SETTINGS_LOOK ? 'white' : 'fill', depth: 2 }
     : { tone: tone === 'white' ? 'fill' : 'white', depth: Math.min(depth + 1, layers.white.length - 1) };
 
 /** Cor do que está atrás, para barras fixas e esmaecidos se confundirem com a tela. */
@@ -32,7 +35,7 @@ export const useBackdrop = () => colorOf(use(SurfaceContext));
 /** Cor de um bloco ou campo colocado aqui. */
 export function useFill() {
   const surface = use(SurfaceContext);
-  return surface.tone === 'glass' ? colors.neutral : colorOf(blockOn(surface));
+  return surface.tone === 'glass' && !SETTINGS_LOOK ? colors.neutral : colorOf(blockOn(surface));
 }
 
 /** Numa página em blocos ou dentro de um deles, em que as linhas também formam blocos. */
@@ -40,6 +43,9 @@ export function useGrouped() {
   const { tone } = use(SurfaceContext);
   return tone === 'page' || tone === 'fill';
 }
+
+/** Em cima de um bloco branco, onde um botão branco sumiria: ali, como no iOS, ele é cinza e sem vidro. */
+export const useOnBlock = () => use(SurfaceContext).tone === 'white' && SETTINGS_LOOK;
 
 /** O destaque de um bloco colocado direto na página. */
 export const useBlockLift = () => use(SurfaceContext).tone === 'page' && blockLift;
@@ -73,7 +79,7 @@ export const RaisedScreen = ({ children }: { children: ReactNode }) => (
     <SurfaceContext value={RAISED}>{children}</SurfaceContext>
   </BaseContext>
 );
-const RAISED: Surface = { tone: 'white', depth: 1 };
+const RAISED: Surface = { tone: PLAIN, depth: 1 };
 
 /** A barra do iPhone na cor da tela, também quando o mesmo endereço troca de uma para outra. */
 export const barOf = (backgroundColor: Color) => ({
@@ -83,7 +89,7 @@ export const barOf = (backgroundColor: Color) => ({
 
 /**
  * Fundo da tela. `grouped` nas que mostram blocos (o registro aberto, ajustes, perfil, painéis, financeiro,
- * processos): cada bloco ganha uma sombra leve. As outras listas, os formulários e a conversa não têm blocos.
+ * processos). No iPhone, todas são assim; no Android, as outras listas, os formulários e a conversa não têm blocos.
  */
 export function Page({
   grouped,
@@ -99,7 +105,7 @@ export function Page({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const surface: Surface = { tone: grouped ? 'page' : 'white', depth: use(BaseContext) };
+  const surface: Surface = { tone: grouped ? 'page' : PLAIN, depth: use(BaseContext) };
   const backgroundColor = colorOf(surface);
   return (
     <SurfaceContext value={surface}>
@@ -118,8 +124,8 @@ export interface BlockProps extends ViewProps {
 }
 
 /**
- * Bloco de conteúdo, no lugar dos cartões com contorno: branco com sombra na página em blocos e, dentro de outro bloco ou numa
- * tela sem blocos, cinza.
+ * Bloco de conteúdo, no lugar dos cartões com contorno: branco na página em blocos e, dentro de outro bloco ou numa tela sem
+ * blocos, cinza.
  */
 export function Block({ children, padded, style, ...props }: BlockProps) {
   const surface = use(SurfaceContext);

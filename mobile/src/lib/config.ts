@@ -3,8 +3,9 @@ export const ORVYA_URL = (process.env.EXPO_PUBLIC_ORVYA_URL || 'https://app.orvy
 
 export const API_URL = `${ORVYA_URL}/api/v1`;
 
-/** Páginas públicas do site, abertas no navegador do sistema. */
+/** Páginas públicas, abertas no navegador do sistema. */
 export const SITE_LINKS = {
+  signup: `${ORVYA_URL}/signup`,
   terms: 'https://orvya.net/termos',
   privacy: 'https://orvya.net/privacidade',
   help: 'https://orvya.net/ajuda',

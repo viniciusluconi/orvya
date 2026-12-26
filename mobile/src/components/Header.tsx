@@ -16,7 +16,11 @@ function Pill({ text, children }: { text?: boolean; children: ReactNode }) {
   const onGlass = useOnGlass();
   if (onGlass) return children;
   if (LIQUID_GLASS) return <SystemGlass>{children}</SystemGlass>;
-  return <Glass style={[styles.pill, text && styles.textPill]}>{children}</Glass>;
+  return (
+    <Glass testID="pilula" style={[styles.pill, text && styles.textPill]}>
+      {children}
+    </Glass>
+  );
 }
 
 /** Botão de voltar, antes do iOS 26: o do sistema não teria a pílula. */
@@ -56,7 +60,7 @@ export const useHeaderLeft = () => (use(AreaScreen) ? noBack : stackHeaderOption
 
 /** Formulário longo: folha nativa do iPhone, que fecha arrastando para baixo, sem botão na barra. */
 export const modalOptions = {
-  ...barOf(layers.white[1]),
+  ...barOf(layers.page[1]),
   presentation: 'modal',
   headerLeft: noBack,
   ...nativeModal,

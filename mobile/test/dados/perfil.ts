@@ -4,6 +4,7 @@ import { Alert, type AlertButton } from 'react-native';
 import RootLayout from '@/app/_layout';
 import RestrictedLayout from '@/app/acesso-restrito/_layout';
 import RestrictedScreen from '@/app/acesso-restrito';
+import WelcomeScreen from '@/app/boas-vindas';
 import SignInScreen from '@/app/entrar';
 import OpeningScreen from '@/app/index';
 import { DeleteAccountScreen } from '@/features/perfil/DeleteAccountScreen';
@@ -14,18 +15,18 @@ import { PasswordStep } from '@/features/perfil/recovery/PasswordStep';
 import { RecoveryLayout } from '@/features/perfil/recovery/RecoveryLayout';
 import type { Me } from '@/lib/me';
 import { secureStore } from '@/lib/secure-store';
-import { act, ME } from '../telas';
+import { act, fireEvent, ME, screen } from '../telas';
 import { server, type ServerAnswer } from '../servidor';
 
 const Blank = () => null;
 
 /**
  * Abre o app pela raiz de verdade, com as guardas de acesso: entrada, recuperação de senha, acesso restrito e app. Sem
- * `signedIn`, não há sessão guardada no aparelho.
+ * `signedIn`, não há sessão guardada no aparelho, e o teste começa na entrada, já passada a apresentação; com `welcome`, nela.
  */
 export async function openApp(
   answers: Record<string, ServerAnswer> = {},
-  { signedIn = false, me = ME }: { signedIn?: boolean; me?: Me } = {},
+  { signedIn = false, welcome = false, me = ME }: { signedIn?: boolean; welcome?: boolean; me?: Me } = {},
 ) {
   server.on({
     'GET /auth/me': me,
@@ -38,10 +39,12 @@ export async function openApp(
   });
   deviceValues('@/lib/storage').set('instalado', true);
   if (signedIn) await secureStore.set('sessao', 'sessao-ficticia-para-os-testes-123');
-  return renderRouter(
+  const stored = deviceValues('expo-secure-store').has('sessao');
+  const app = await renderRouter(
     {
       _layout: RootLayout,
       index: OpeningScreen,
+      'boas-vindas': WelcomeScreen,
       entrar: SignInScreen,
       // Antes do acesso restrito de propósito: a tela sem guarda não pode ser a que abre sozinha.
       'recuperar-senha/_layout': RecoveryLayout,
@@ -59,7 +62,12 @@ export async function openApp(
     },
     { initialUrl: '/' },
   );
+  if (!stored && !welcome) await passWelcome();
+  return app;
 }
+
+/** Da apresentação para a entrada. */
+export const passWelcome = async () => fireEvent.press(await screen.findByTestId('boas-vindas-entrar'));
 
 /** O que os substitutos do aparelho guardaram: preferências (`@/lib/storage`) e Keychain (`expo-secure-store`). */
 export const deviceValues = (module: '@/lib/storage' | 'expo-secure-store') =>
