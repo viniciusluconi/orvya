@@ -1,5 +1,7 @@
 # Histórico de versões
 
+## [2.18.1] — 25/12/2026
+
 ## [2.18.0] — 24/12/2026
 
 - Seleção em lote na Agenda e no Início, com a barra de ações fixa na parte inferior da tela
